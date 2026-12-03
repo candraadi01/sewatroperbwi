@@ -274,7 +274,9 @@ test("022 and 023 upgrade in place with quota, booking order and no legacy repla
     $$;
     GRANT SELECT ON public.profiles TO authenticated;
     CREATE TABLE public.bookings (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, user_id uuid,
-      booking_code text, status text, amount_paid int DEFAULT 0, outstanding int DEFAULT 850000);
+      booking_code text, status text, amount_paid int DEFAULT 0, outstanding int DEFAULT 850000,
+      service_date date, start_time time, approved_at timestamptz, approval_expires_at timestamptz);
+    CREATE TABLE public.payment_attempts (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, booking_id uuid, purpose text, status text, expires_at timestamptz, expected_amount integer);
     CREATE TABLE public.payment_ledger (booking_id uuid, entry_type text, description text,
       amount int, balance_after int, created_at timestamptz DEFAULT now());
     CREATE TABLE public.payout_requests (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, owner_id uuid, status text);
@@ -375,4 +377,97 @@ test("022 and 023 upgrade in place with quota, booking order and no legacy repla
   assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "Balance new" }]);
   await db.exec("RESET ROLE; DELETE FROM user_roles; SET ROLE authenticated");
   await assert.rejects(db.query("SELECT get_email_delivery_quota()"), /Akses Admin/);
+
+  await db.exec("RESET ROLE");
+  await t.test("024 schedules actual WIB reminders, expires stale jobs and routes changes only to Buyer and Admin", async () => {
+    await db.exec("UPDATE transactional_email_outbox SET failed_at=now() WHERE sent_at IS NULL AND failed_at IS NULL");
+    const migration = await readFile(new URL("../supabase/migrations/024_booking_email_lifecycle.sql", import.meta.url), "utf8");
+    await db.exec(migration);
+    assert.equal((await db.query("SELECT setting_key FROM email_notification_settings WHERE enabled AND setting_key LIKE '%trip%'")).rows.length, 0);
+    await db.query("INSERT INTO auth.users VALUES ($1,'active-admin@example.invalid',now()),($2,'owner@example.invalid',now())", [ids.admin, ids.owner]);
+    await db.query("INSERT INTO profiles VALUES ($1,'active'),($2,'active')", [ids.admin, ids.owner]);
+    await db.query("INSERT INTO user_roles VALUES ($1,'admin'),($2,'owner')", [ids.admin, ids.owner]);
+    await db.exec("UPDATE email_notification_settings SET enabled=(setting_key='all' OR setting_key LIKE '%trip_%' OR setting_key='buyer_payment_due')");
+
+    const due = "00000000-0000-4000-8000-000000000010";
+    const trip = "00000000-0000-4000-8000-000000000011";
+    const rejected = "00000000-0000-4000-8000-000000000012";
+    const noInvoice = "00000000-0000-4000-8000-000000000013";
+    await db.query(`INSERT INTO bookings (id,user_id,booking_code,status,approval_expires_at,service_date,start_time)
+      VALUES ($1,$5,'QA-DUE','approved',now()+interval '2 hours',current_date+5,'08:00'),
+        ($2,$5,'QA-TRIP','confirmed',NULL,'2028-05-20','08:00'),
+        ($3,$5,'QA-REJECT','pending_review',NULL,current_date+5,'08:00'),
+        ($4,$5,'QA-NOINVOICE','approved',now()+interval '2 hours',current_date+5,'08:00')`, [due, trip, rejected, noInvoice, ids.buyer]);
+    await db.query("INSERT INTO payment_attempts (booking_id,purpose,status,expires_at) VALUES ($1,'dp','pending',now()+interval '1 hour')", [due]);
+    await db.exec("SELECT enqueue_scheduled_booking_email_notices('2028-05-19 00:59:00+00')");
+    assert.equal((await db.query("SELECT id FROM transactional_email_outbox WHERE notice_kind='trip_reminder'")).rows.length, 0);
+    await db.exec("SELECT enqueue_scheduled_booking_email_notices('2028-05-19 01:00:00+00'); SELECT enqueue_scheduled_booking_email_notices('2028-05-19 02:00:00+00');");
+    const tomorrow = await db.query<{recipient_role:string; valid:boolean; stale:boolean}>(`SELECT o.recipient_role,
+      booking_email_notice_relevant(o,'2028-05-19 01:15:00+00') AS valid,
+      booking_email_notice_relevant(o,'2028-05-19 17:00:00+00') AS stale
+      FROM transactional_email_outbox o WHERE notice_kind='trip_reminder' ORDER BY recipient_role`);
+    assert.deepEqual(tomorrow.rows, [{recipient_role:"admin",valid:true,stale:false},{recipient_role:"buyer",valid:true,stale:false}]);
+
+    await db.exec("SET ROLE service_role");
+    const dueBatch = (await db.query<{id:string;attempts:number;subject:string}>("SELECT id,attempts,subject FROM claim_transactional_emails()")).rows;
+    assert.deepEqual(dueBatch.map(x=>x.subject), ["Pengingat tenggat pembayaran QA-DUE"]);
+    await db.exec("RESET ROLE");
+    const dueEmail = (await db.query<{body:string; instant:Date}>(
+      "SELECT body,notice_deadline AS instant FROM transactional_email_outbox WHERE id=$1", [dueBatch[0].id])).rows[0];
+    const deadline = (await db.query<{expires_at:Date}>("SELECT expires_at FROM payment_attempts WHERE booking_id=$1", [due])).rows[0];
+    assert.deepEqual(dueEmail.instant, deadline.expires_at);
+    assert.match(dueEmail.body, /WIB/);
+    await db.query("UPDATE payment_attempts SET status='settlement' WHERE booking_id=$1", [due]);
+    await db.exec("SET ROLE service_role");
+    assert.deepEqual((await db.query("SELECT start_transactional_email($1,$2) AS started", [dueBatch[0].id,dueBatch[0].attempts])).rows,
+      [{started:null}]);
+    await db.exec("RESET ROLE");
+    assert.deepEqual((await db.query("SELECT last_error FROM transactional_email_outbox WHERE id=$1", [dueBatch[0].id])).rows,
+      [{last_error:"notice_irrelevant"}]);
+
+    await db.query("UPDATE bookings SET status='payment_received',amount_paid=150000,outstanding=700000 WHERE id=$1", [due]);
+    const invoice = (await db.query<{id:string}>(`INSERT INTO payment_attempts (booking_id,purpose,status,expires_at,expected_amount)
+      VALUES ($1,'balance','pending','2028-05-19 05:00:00+00',700000) RETURNING id`, [due])).rows[0];
+    await db.query(`INSERT INTO payment_attempts (booking_id,purpose,status,expires_at,expected_amount)
+      VALUES ($1,'balance','pending',NULL,700000),($1,'balance','pending','2028-05-19 05:00:00+00',1)`, [due]);
+    await db.exec("SELECT enqueue_scheduled_booking_email_notices('2028-05-19 01:59:59+00')");
+    assert.equal((await db.query("SELECT id FROM transactional_email_outbox WHERE subject LIKE 'Pengingat tenggat pelunasan%'")).rows.length, 0);
+    await db.exec("SELECT enqueue_scheduled_booking_email_notices('2028-05-19 02:00:00+00'); SELECT enqueue_scheduled_booking_email_notices('2028-05-19 02:05:00+00');");
+    await db.query("UPDATE payment_attempts SET expires_at='2028-05-19 06:00:00+00' WHERE id=$1", [invoice.id]);
+    await db.exec("SELECT enqueue_scheduled_booking_email_notices('2028-05-19 03:00:00+00')");
+    const balance = (await db.query<{id:string;notice_invoice_id:string;notice_deadline:Date}>(
+      "SELECT id,notice_invoice_id,notice_deadline FROM transactional_email_outbox WHERE subject='Pengingat tenggat pelunasan QA-DUE'")).rows;
+    assert.equal(balance.length, 1);
+    assert.equal(balance[0].notice_invoice_id, invoice.id);
+    assert.deepEqual(balance[0].notice_deadline, new Date("2028-05-19T06:00:00Z"));
+    await db.query("UPDATE transactional_email_outbox SET sent_at=now() WHERE id=$1", [balance[0].id]);
+    await db.query("UPDATE payment_attempts SET expires_at='2028-05-19 07:00:00+00' WHERE id=$1", [invoice.id]);
+    await db.exec("SELECT enqueue_scheduled_booking_email_notices('2028-05-19 04:00:00+00')");
+    assert.equal((await db.query("SELECT id FROM transactional_email_outbox WHERE subject='Pengingat tenggat pelunasan QA-DUE'")).rows.length, 1);
+
+    await db.query("UPDATE bookings SET service_date=current_date+5,start_time='10:00' WHERE id=$1", [trip]);
+    await db.query("UPDATE bookings SET start_time='11:30' WHERE id=$1", [trip]);
+    await db.query("UPDATE bookings SET start_time='11:30' WHERE id=$1", [trip]);
+    const changes = await db.query<{body:string}>("SELECT body FROM transactional_email_outbox WHERE notice_kind='schedule_changed' AND failed_at IS NULL");
+    assert.equal(changes.rows.length, 2);
+    assert.ok(changes.rows.every(row=>row.body.includes("11:30 WIB")));
+    assert.equal((await db.query("SELECT id FROM transactional_email_outbox WHERE last_error='notice_superseded'")).rows.length, 2);
+    await db.query("UPDATE bookings SET status='cancelled_by_admin' WHERE id=$1", [rejected]);
+    await db.query("UPDATE bookings SET status='cancelled_by_buyer' WHERE id=$1", [trip]);
+    await db.query("UPDATE bookings SET status='cancelled_by_buyer' WHERE id=$1", [trip]);
+    await db.query("UPDATE bookings SET status='refund_pending' WHERE id=$1", [trip]);
+    await db.exec("SET ROLE service_role");
+    const cancelled = (await db.query<{id:string;attempts:number;subject:string}>("SELECT id,attempts,subject FROM claim_transactional_emails()")).rows;
+    assert.deepEqual(cancelled.map(x=>x.subject), ["Booking dibatalkan QA-TRIP", "Booking dibatalkan QA-TRIP"]);
+    const start = await db.query<{started:Date}>("SELECT start_transactional_email($1,$2) AS started", [cancelled[0].id,cancelled[0].attempts]);
+    assert.ok(start.rows[0].started);
+    assert.deepEqual((await db.query("SELECT start_transactional_email($1,$2) AS started", [cancelled[0].id,cancelled[0].attempts])).rows,
+      [{started:null}]);
+    await db.exec("RESET ROLE; SET ROLE authenticated");
+    await assert.rejects(db.query("SELECT start_transactional_email(NULL,1)"), /permission denied/);
+    await db.exec("RESET ROLE");
+    assert.deepEqual((await db.query("SELECT DISTINCT recipient_role FROM transactional_email_outbox WHERE notice_kind='cancelled' ORDER BY recipient_role")).rows, [
+      {recipient_role:"admin"}, {recipient_role:"buyer"},
+    ]);
+  });
 });

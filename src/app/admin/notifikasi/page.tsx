@@ -6,6 +6,13 @@ import { saveEmailSettings } from "./actions";
 
 const categories = [
   { key: "buyer_booking", label: "Buyer · Pengajuan, persetujuan, dan penolakan" },
+  { key: "buyer_payment_due", label: "Buyer ? Pengingat tenggat pembayaran" },
+  { key: "buyer_trip_reminder", label: "Buyer ? Pengingat perjalanan H-1" },
+  { key: "admin_trip_reminder", label: "Admin ? Pengingat perjalanan H-1" },
+  { key: "buyer_trip_change", label: "Buyer ? Perubahan jadwal" },
+  { key: "admin_trip_change", label: "Admin ? Perubahan jadwal" },
+  { key: "buyer_trip_cancelled", label: "Buyer ? Pembatalan booking" },
+  { key: "admin_trip_cancelled", label: "Admin ? Pembatalan booking" },
   { key: "buyer_payment", label: "Buyer · DP dan pembayaran lunas" },
   { key: "admin_booking", label: "Admin · Pengajuan booking baru" },
   { key: "admin_payment", label: "Admin · Pembayaran berhasil" },
@@ -93,7 +100,7 @@ export default async function NotificationSettingsPage({
         <ul className="mt-3 divide-y divide-slate-200">
           {history.data?.map((email) => {
             const outcome = email.sent_at ? "Diterima SMTP" : email.needs_review_at ? "Perlu pemeriksaan"
-              : email.failed_at ? "Gagal" : email.started_at ? "Sedang dikirim" : email.attempts ? "Menunggu percobaan ulang" : "Dalam antrean";
+              : email.failed_at ? (email.last_error === "notice_irrelevant" || email.last_error === "notice_superseded" ? "Dilewati" : "Gagal") : email.started_at ? "Sedang dikirim" : email.attempts ? "Menunggu percobaan ulang" : "Dalam antrean";
             return (
               <li key={email.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div className="min-w-0">

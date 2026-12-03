@@ -56,14 +56,12 @@ async function processEmailQueue({ fromAddress, password, fromName, origin }: {
 
     const transport = createGmailTransport(fromAddress, password);
     const results = await Promise.all((data as QueuedEmail[]).map(async (job) => {
-      const startedAt = new Date().toISOString();
-      const { data: started, error: startError } = await db.from("transactional_email_outbox")
-        .update({ started_at: startedAt })
-        .eq("id", job.id).eq("attempts", job.attempts).gt("available_at", startedAt)
-        .is("started_at", null).is("sent_at", null).is("failed_at", null).is("needs_review_at", null)
-        .select("id").maybeSingle();
+      const { data: startedAt, error: startError } = await db.rpc("start_transactional_email", {
+        p_id: job.id,
+        p_attempts: job.attempts,
+      });
       if (startError) return "unrecorded";
-      if (!started) return "skipped";
+      if (typeof startedAt !== "string") return "skipped";
 
       const delivery = await sendTransactionalEmail(job, { fromAddress, fromName, origin }, (message) => transport.sendMail(message));
       const now = new Date().toISOString();
