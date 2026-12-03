@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import nodemailer, { type SendMailOptions } from "nodemailer";
 import { emailSiteOrigin, sendTransactionalEmail, type QueuedEmail } from "../src/lib/services/transactional-email";
 import { GET as processQueue } from "../src/app/api/cron/transactional-email/route";
 
@@ -202,12 +203,81 @@ test("authenticated worker falls back to trusted domains when the explicit URL i
   assert.equal(fetchMock.mock.callCount(), 2);
   process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION = "false";
   const sandbox = await processQueue(new Request("https://sewatroperbwi.vercel.app/api/cron/transactional-email", { headers }));
-  assert.deepEqual(await sandbox.json(), { paused: true });
+  assert.equal((await sandbox.json()).sent, 0);
   process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION = "true";
   process.env.TRANSACTIONAL_EMAIL_PAUSED = "true";
   const paused = await processQueue(new Request("https://sewatroperbwi.vercel.app/api/cron/transactional-email", { headers }));
   assert.deepEqual(await paused.json(), { paused: true });
-  assert.equal(fetchMock.mock.callCount(), 2);
+  assert.equal(fetchMock.mock.callCount(), 3);
+});
+
+test("email labels follow the stored payment rather than the current Midtrans mode", async (t) => {
+  const config = {
+    EMAIL_CRON_SECRET: "a".repeat(32),
+    GMAIL_SMTP_USER: "sender@example.invalid",
+    GMAIL_SMTP_APP_PASSWORD: "fixture-only-pass",
+    NEXT_PUBLIC_SITE_URL: "https://trooper.example.invalid",
+    NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: "true",
+    NEXT_PUBLIC_SUPABASE_URL: "https://supabase.example.invalid",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key",
+    TRANSACTIONAL_EMAIL_PAUSED: "false",
+  };
+  for (const [key, value] of Object.entries(config)) {
+    const old = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (old === undefined) delete process.env[key];
+      else process.env[key] = old;
+    });
+  }
+  const jobs = [
+    { id: ids.buyer, email: "buyer@example.invalid", subject: "DP diterima" },
+    { id: ids.admin, email: "admin@example.invalid", subject: "Pembayaran lunas" },
+    { id: ids.owner, email: "owner@example.invalid", subject: "Status pencairan dana" },
+  ].map(job => ({ ...job, attempts: 1, body: "Rincian transaksi.", target_path: "/pesanan/test" }));
+  const messages: SendMailOptions[] = [];
+  t.mock.method(nodemailer, "createTransport", () => ({
+    sendMail: async (message: SendMailOptions) => {
+      messages.push(message);
+      return { accepted: [message.to] };
+    },
+  }));
+  const time = "2026-12-03T02:00:00Z";
+  t.mock.method(globalThis, "fetch", async (input: string | URL, init: RequestInit) => {
+    const url = new URL(input);
+    assert.equal(url.origin, "https://supabase.example.invalid");
+    switch (url.pathname) {
+      case "/rest/v1/rpc/claim_transactional_emails": return Response.json(jobs);
+      case "/rest/v1/rpc/start_transactional_email": return Response.json(time);
+      case "/rest/v1/payment_ledger": {
+        const booking = url.searchParams.get("booking_id");
+        const host = booking === "eq." + ids.buyer ? "app.sandbox.midtrans.com" : "app.midtrans.com";
+        return Response.json([{ payment_attempts: { snap_redirect_url: "https://" + host + "/snap/test" } }]);
+      }
+      case "/rest/v1/transactional_email_outbox": {
+        if (init.method === "PATCH") {
+          assert.equal(url.searchParams.get("started_at"), "eq." + time);
+          return Response.json({ id: url.searchParams.get("id")?.slice(3) });
+        }
+        return Response.json([
+          { id: ids.buyer, event_key: "booking:" + ids.buyer + ":paid:150000" },
+          { id: ids.admin, event_key: "booking:" + ids.admin + ":paid:500000" },
+        ]);
+      }
+      default: assert.fail("Unexpected worker HTTP route: " + url.pathname);
+    }
+  });
+  const result = await processQueue(new Request("https://trooper.example.invalid/api/cron/transactional-email", {
+    headers: { Authorization: "Bearer " + config.EMAIL_CRON_SECRET },
+  }));
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).sent, 3);
+  const simulation = messages.find(email => email.subject === "[SIMULASI] DP diterima");
+  assert.match(String(simulation?.text), /simulasi pembayaran Midtrans Sandbox/);
+  assert.ok(messages.some(email => email.subject === "Pembayaran lunas"));
+  assert.ok(messages.some(email => email.subject === "Status pencairan dana"));
+  assert.equal(new Set(messages.map(email => email.messageId)).size, 3);
 });
 
 test("Supabase Cron uses one HTTPS job with a Vault-only bearer secret", async (t) => {

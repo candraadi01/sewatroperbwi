@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { midtransIsLive } from "@/lib/midtrans/mode";
+import { getMidtransCheckoutEnvironment } from "@/lib/midtrans/mode";
 import { createGmailTransport, emailSiteOrigin, sendTransactionalEmail, type QueuedEmail } from "@/lib/services/transactional-email";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!midtransIsLive() || process.env.TRANSACTIONAL_EMAIL_PAUSED === "true") {
+  if (process.env.TRANSACTIONAL_EMAIL_PAUSED === "true") {
     return NextResponse.json({ paused: true });
   }
 
@@ -59,8 +59,40 @@ async function processEmailQueue({ fromAddress, password, fromName, origin }: {
     const { data, error } = await db.rpc("claim_transactional_emails");
     if (error) throw new Error("claim_failed");
 
+    const jobs = data as QueuedEmail[];
+    const eventKeys = new Map<string, string>();
+    if (jobs.length) {
+      const paymentEvents = await db.from("transactional_email_outbox").select("id,event_key")
+        .in("id", jobs.map(job => job.id)).in("setting_key", ["buyer_payment", "admin_payment"]);
+      if (paymentEvents.error) throw new Error("payment_email_lookup_failed");
+      for (const row of paymentEvents.data) eventKeys.set(row.id, row.event_key);
+    }
+
     const transport = createGmailTransport(fromAddress, password);
-    const results = await Promise.all((data as QueuedEmail[]).map(async (job) => {
+    const results = await Promise.all(jobs.map(async (job) => {
+      let email = job;
+      const eventKey = eventKeys.get(job.id);
+      if (eventKey) {
+        const payment = /^booking:([0-9a-f-]{36}):paid:([0-9]{1,10})$/i.exec(eventKey);
+        if (!payment) return "unrecorded";
+        const [, bookingId, balanceAfter] = payment;
+        const ledger = await db.from("payment_ledger")
+          .select("payment_attempts(snap_redirect_url)")
+          .eq("booking_id", bookingId).eq("entry_type", "payment")
+          .eq("balance_after", Number(balanceAfter)).maybeSingle();
+        if (ledger.error) return "unrecorded";
+        const attempt = ledger.data?.payment_attempts as { snap_redirect_url?: string } | null | undefined;
+        const mode = getMidtransCheckoutEnvironment(attempt?.snap_redirect_url);
+        if (mode === "sandbox") email = {
+          ...job,
+          subject: "[SIMULASI] " + job.subject,
+          body: job.body + "\n\nIni simulasi pembayaran Midtrans Sandbox. Tidak ada dana nyata yang diterima.",
+        };
+        else if (mode === "unknown") email = {
+          ...job,
+          body: job.body + "\n\nMode pembayaran belum dapat diverifikasi. Periksa rincian transaksi di portal.",
+        };
+      }
       const { data: startedAt, error: startError } = await db.rpc("start_transactional_email", {
         p_id: job.id,
         p_attempts: job.attempts,
@@ -68,7 +100,7 @@ async function processEmailQueue({ fromAddress, password, fromName, origin }: {
       if (startError) return "unrecorded";
       if (typeof startedAt !== "string") return "skipped";
 
-      const delivery = await sendTransactionalEmail(job, { fromAddress, fromName, origin }, (message) => transport.sendMail(message));
+      const delivery = await sendTransactionalEmail(email, { fromAddress, fromName, origin }, (message) => transport.sendMail(message));
       const now = new Date().toISOString();
       let status: "sent" | "retry" | "failed" | "review" = delivery.status;
       let update;

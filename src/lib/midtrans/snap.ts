@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { midtransIsLive } from "./mode";
+import { getMidtransCheckoutEnvironment, midtransIsLive } from "./mode";
 export interface CreateSnapTransactionParams {
   orderId: string;
   bookingCode: string;
@@ -82,19 +82,10 @@ export async function createSnapTransaction(
   return { token: data.token, redirect_url: data.redirect_url };
 }
 export function isMidtransPaymentUrl(value: string) {
-  try {
-    const u = new URL(value);
-    return (
-      u.protocol === "https:" &&
-      ["app.midtrans.com", "app.sandbox.midtrans.com"].includes(u.hostname)
-    );
-  } catch {
-    return false;
-  }
+  return getMidtransCheckoutEnvironment(value) !== "unknown";
 }
 export function isMidtransCheckoutForMode(value: string) {
-  if (!isMidtransPaymentUrl(value)) return false;
-  return new URL(value).hostname === (midtransIsLive() ? "app.midtrans.com" : "app.sandbox.midtrans.com");
+  return getMidtransCheckoutEnvironment(value) === (midtransIsLive() ? "production" : "sandbox");
 }
 
 export function verifyMidtransSignature(

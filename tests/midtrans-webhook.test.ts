@@ -147,6 +147,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     "023_email_dispatch_quota.sql",
     "024_booking_email_lifecycle.sql",
     "025_unblock_payment_email_when_booking_disabled.sql",
+    "026_sandbox_test_email_scope.sql",
   ]) {
     await db.exec(await readFile(new URL(migration, migrations), "utf8"));
   }
@@ -395,6 +396,56 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       await db.exec("ROLLBACK");
     }
   });
+  await t.test("Sandbox claims only recent jobs for an allowlisted booking and recipients", async () => {
+    await db.exec("BEGIN");
+    try {
+      const outside = randomUUID();
+      await db.query("INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,'outside@example.test',now())", [outside]);
+      await db.query("UPDATE bookings SET user_id=$1 WHERE id<>$2", [outside, dp.id]);
+      await db.query(
+        "UPDATE transactional_email_outbox SET created_at=now()-interval '1 day' WHERE recipient_id=$1 AND event_key=$2",
+        [buyer, "booking:" + dp.id + ":submitted"],
+      );
+      await db.query(
+        "UPDATE transactional_email_outbox SET attempts=6,available_at=now()-interval '1 minute' WHERE event_key LIKE $1",
+        ["booking:" + full.id + ":%"],
+      );
+      const otherJobs = async () => (await db.query(
+        "SELECT id,attempts,claimed_at,failed_at,needs_review_at FROM transactional_email_outbox WHERE event_key LIKE $1 OR created_at<now()-interval '1 hour' ORDER BY id",
+        ["booking:" + full.id + ":%"],
+      )).rows;
+      const before = await otherJobs();
+      assert.ok(before.length > 1);
+      const query = "SELECT * FROM claim_demo_transactional_emails($1,now()-interval '10 minutes')";
+      const emails = ["buyer@example.test", "admin@example.test"];
+      await db.exec("SET LOCAL ROLE authenticated; SAVEPOINT claim_acl");
+      await assert.rejects(db.query(query, [emails]), /permission denied/);
+      await db.exec("ROLLBACK TO claim_acl; RESET ROLE; SET LOCAL ROLE service_role");
+      assert.deepEqual((await db.query(query, [null])).rows, []);
+      const run = (allowed: string[] = emails) => db.query<QueuedEmail>(query, [allowed]);
+      const first = await run();
+      assert.deepEqual(first.rows.map(job => job.subject).sort(), [
+        "Pengajuan baru " + dp.code, "Pesanan disetujui " + dp.code,
+      ]);
+      assert.deepEqual((await run()).rows, []);
+      for (const job of first.rows) {
+        await db.query("SELECT start_transactional_email($1,$2)", [job.id, job.attempts]);
+        await db.query("UPDATE transactional_email_outbox SET sent_at=now() WHERE id=$1", [job.id]);
+      }
+      const buyerOnly = await run(["buyer@example.test"]);
+      assert.deepEqual(buyerOnly.rows.map(job => [job.subject, job.email]), [
+        ["DP diterima " + dp.code, "buyer@example.test"],
+      ]);
+      const adminJob = await run();
+      assert.deepEqual(adminJob.rows.map(job => [job.subject, job.email]), [
+        ["DP diterima " + dp.code, "admin@example.test"],
+      ]);
+      assert.deepEqual(await otherJobs(), before);
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  });
+
   await t.test("paused booking email does not block Buyer or Admin payment and held jobs remain pending", async () => {
     await db.exec("BEGIN");
     try {

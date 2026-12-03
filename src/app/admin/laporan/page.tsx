@@ -1,44 +1,61 @@
 import { requireAdmin } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { formatIDR } from "@/lib/utils/currency";
+import { getMidtransCheckoutEnvironment, type PaymentEnvironment } from "@/lib/midtrans/mode";
+
+type CheckoutReference = { snap_redirect_url: string | null };
+type ReportEntry = {
+  id: string;
+  entry_type: "payment" | "refund";
+  amount: number;
+  created_at: string;
+  attempt: CheckoutReference | null;
+  refund: { attempt: CheckoutReference | null } | null;
+};
+const modeLabels: Record<PaymentEnvironment, string> = {
+  production: "Pembayaran nyata",
+  sandbox: "Simulasi Sandbox",
+  unknown: "Mode belum terverifikasi",
+};
 export default async function Page() {
   await requireAdmin();
   const db = await createClient();
   const { data, error } = await db
     .from("payment_ledger")
-    .select("id,entry_type,amount,created_at,booking_id")
+    .select("id,entry_type,amount,created_at,attempt:payment_attempts(snap_redirect_url),refund:refunds(attempt:payment_attempts(snap_redirect_url))")
     .order("created_at", { ascending: false })
-    .limit(500);
+    .limit(500).overrideTypes<ReportEntry[], { merge: false }>();
   if (error)
     return (
       <p className="notice-error">Laporan belum dapat dimuat dari database.</p>
     );
-  const paid = (data ?? [])
-      .filter((r) => r.entry_type === "payment")
-      .reduce((n, r) => n + r.amount, 0),
-    refund = (data ?? [])
-      .filter((r) => r.entry_type === "refund")
-      .reduce((n, r) => n - r.amount, 0);
+  const totals = {
+    production: { paid: 0, refund: 0 },
+    sandbox: { paid: 0, refund: 0 },
+    unknown: { paid: 0, refund: 0 },
+  };
+  const rows = (data ?? []).map(entry => {
+    const mode = getMidtransCheckoutEnvironment(entry.attempt?.snap_redirect_url ?? entry.refund?.attempt?.snap_redirect_url);
+    if (entry.entry_type === "payment") totals[mode].paid += entry.amount;
+    else totals[mode].refund += Math.abs(entry.amount);
+    return { ...entry, mode };
+  });
   return (
     <div className="space-y-7">
       <header>
         <p className="eyebrow">Catatan keuangan</p>
         <h1 className="heading-1 mt-3">Laporan pembayaran</h1>
         <p className="mt-3 text-neutral-500">
-          Ringkasan maksimal 500 entri ledger terbaru. Angka ini bukan laporan
-          laba atau saldo rekening.
+          Ringkasan maksimal 500 entri terbaru. Nominal simulasi dan transaksi lama yang belum terverifikasi dihitung terpisah dari pembayaran nyata.
         </p>
       </header>
       <div className="grid sm:grid-cols-3 gap-4">
-        {[
-          ["Pembayaran tercatat", paid],
-          ["Refund tercatat", refund],
-          ["Selisih", paid - refund],
-        ].map(([l, n]) => (
-          <div className="admin-panel" key={l}>
-            <p className="text-sm text-neutral-500">{l}</p>
-            <p className="text-2xl font-semibold mt-3">
-              {formatIDR(Number(n))}
+        {(Object.keys(totals) as PaymentEnvironment[]).map(mode => (
+          <div className="admin-panel" key={mode}>
+            <p className="text-sm text-neutral-500">{modeLabels[mode]}</p>
+            <p className="text-2xl font-semibold mt-3">{formatIDR(totals[mode].paid - totals[mode].refund)}</p>
+            <p className="mt-2 text-xs text-neutral-500">
+              Masuk {formatIDR(totals[mode].paid)} ? Refund {formatIDR(totals[mode].refund)}
             </p>
           </div>
         ))}
@@ -49,11 +66,12 @@ export default async function Page() {
             <tr>
               <th className="p-3">Waktu</th>
               <th className="p-3">Jenis</th>
+              <th className="p-3">Mode</th>
               <th className="p-3">Nominal</th>
             </tr>
           </thead>
           <tbody>
-            {data?.map((r) => (
+            {rows.map((r) => (
               <tr key={r.id} className="border-t border-neutral-200">
                 <td className="p-3">
                   {new Date(r.created_at).toLocaleString("id-ID", {
@@ -61,12 +79,13 @@ export default async function Page() {
                   })}
                 </td>
                 <td className="p-3">{r.entry_type}</td>
+                <td className="p-3">{modeLabels[r.mode]}</td>
                 <td className="p-3 whitespace-nowrap">{formatIDR(r.amount)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!data?.length && (
+        {rows.length === 0 && (
           <p className="text-neutral-500 py-5">
             Belum ada pembayaran terverifikasi.
           </p>
