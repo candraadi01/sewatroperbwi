@@ -162,6 +162,38 @@ test("email queue endpoint rejects requests without the scheduler secret", async
   assert.equal(response.status, 401);
 });
 
+test("authenticated worker reads the Vercel production domain when the explicit URL is absent", async (t) => {
+  const config = {
+    EMAIL_CRON_SECRET: "a".repeat(32),
+    GMAIL_SMTP_USER: "sender@example.invalid",
+    GMAIL_SMTP_APP_PASSWORD: "fixture-only-pass",
+    VERCEL_ENV: "production",
+    VERCEL_PROJECT_PRODUCTION_URL: "trooper.example.invalid",
+    NEXT_PUBLIC_SITE_URL: "",
+    NEXT_PUBLIC_SUPABASE_URL: "https://supabase.example.invalid",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key",
+  };
+  for (const [key, value] of Object.entries(config)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  const fetchMock = t.mock.method(globalThis, "fetch", async (input: string | URL) => {
+    assert.equal(String(input), "https://supabase.example.invalid/rest/v1/rpc/claim_transactional_emails");
+    return Response.json([]);
+  });
+  const response = await processQueue(new Request("https://trooper.example.invalid/api/cron/transactional-email", {
+    headers: { Authorization: "Bearer " + config.EMAIL_CRON_SECRET },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).sent, 0);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
 test("Supabase Cron registration references Vault secrets and rejects a readable HTTP queue", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());

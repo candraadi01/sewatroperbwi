@@ -18,8 +18,16 @@ export async function GET(request: Request) {
   const fromAddress = process.env.GMAIL_SMTP_USER?.trim();
   const password = process.env.GMAIL_SMTP_APP_PASSWORD?.replace(/\s/g, "");
   const fromName = process.env.TRANSACTIONAL_EMAIL_FROM_NAME?.trim() || "Sewa Trooper Banyuwangi";
-  const origin = emailSiteOrigin(process.env.NEXT_PUBLIC_SITE_URL);
+  // Read the URL at request time so Next.js does not freeze it into the server bundle.
+  const runtimeEnv = process.env;
+  const productionDomain = runtimeEnv.VERCEL_ENV === "production" && runtimeEnv.VERCEL_PROJECT_PRODUCTION_URL;
+  const origin = emailSiteOrigin(runtimeEnv.NEXT_PUBLIC_SITE_URL?.trim() || (productionDomain ? "https://" + productionDomain : undefined));
   if (!fromAddress || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromAddress) || !password || !origin) {
+    console.warn("[transactional-email] incomplete runtime configuration", {
+      senderValid: Boolean(fromAddress && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromAddress)),
+      passwordSet: Boolean(password),
+      originValid: Boolean(origin),
+    });
     return NextResponse.json({ error: "Email delivery is not configured" }, { status: 503 });
   }
 
