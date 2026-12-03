@@ -54,7 +54,7 @@ test("least privilege for payouts, offline schedules, favorites and content", as
     const audit = await readFile(new URL("../scripts/check-migrations-014-016-020.sql", import.meta.url), "utf8");
     const inspect = async () => (await db.exec(audit)).flatMap((result) => result.rows);
     await db.exec("BEGIN");
-    for (const name of files.filter((name) => name >= "016")) await apply(name);
+    for (const name of files.filter((name) => name >= "016" && name < "021")) await apply(name);
     // The audit opens its own transaction and ends with ROLLBACK.
     const expected = await inspect();
     await db.exec(`ALTER TABLE products ALTER COLUMN default_start_time SET DEFAULT '08:00:00'::time;

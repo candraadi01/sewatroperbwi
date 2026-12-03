@@ -85,14 +85,8 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
   }
 
   await t.test("isolated staging applies the complete package and enforces effective privileges", async () => {
-    const grantCsv = await readFile(new URL("../scripts/cloud_grants_audit.csv", import.meta.url), "utf8");
-    for (const line of grantCsv.split(/\r?\n/)) {
-      const grant = /^table,public\.([a-z_]+),(anon|authenticated|service_role),(SELECT|INSERT|UPDATE|DELETE|REFERENCES|TRIGGER|TRUNCATE|MAINTAIN),/.exec(line);
-      if (!grant) continue;
-      const [, table, role, privilege] = grant;
-      const { rows: [existing] } = await db.query<{ present: boolean }>("SELECT to_regclass($1) IS NOT NULL AS present", [`public.${table}`]);
-      if (existing.present) await db.exec(`GRANT ${privilege} ON public.${table} TO ${role}`);
-    }
+    // Simulate Supabase's broad legacy table grants without a private Cloud export.
+    await db.exec("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role");
     const pending = await reserve("dp", "2027-01-02");
     const snapshot = async () => (await db.query(`SELECT
       (SELECT jsonb_agg(to_jsonb(b) ORDER BY id) FROM bookings b) AS bookings,
@@ -143,6 +137,18 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     assert.deepEqual((await db.query("SELECT status FROM bookings WHERE id=$1", [pending.id])).rows, [{status:"approved"}]);
 
   });
+
+  await db.exec("ALTER TABLE auth.users ADD COLUMN email_confirmed_at timestamptz");
+  await db.exec(await readFile(new URL("021_transactional_email.sql", migrations), "utf8"));
+  await asAuthenticated(admin, () => db.query("SELECT save_email_notification_settings(ARRAY['all','buyer_booking','buyer_payment','admin_booking','admin_payment'])"));
+
+  async function emailEvents(booking: { id: string }, event: string) {
+    const { rows } = await db.query<{recipient_role: string; subject: string}>(
+      "SELECT recipient_role, subject FROM transactional_email_outbox WHERE event_key LIKE $1 ORDER BY event_key, recipient_role",
+      [`booking:${booking.id}:${event}`],
+    );
+    return rows.map(({ recipient_role, subject }) => [recipient_role, subject]);
+  }
 
   const transactions = new Map<string, Record<string, string>>();
   let rpcCalls = 0;
@@ -255,6 +261,11 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     await asAuthenticated(admin, () => db.query("SELECT reject_booking($1,'Armada tidak tersedia')", [rejected.id]));
     const { rows } = await db.query("SELECT status, rejection_reason FROM bookings WHERE id=$1", [rejected.id]);
     assert.deepEqual(rows, [{ status: "cancelled_by_admin", rejection_reason: "Armada tidak tersedia" }]);
+    assert.deepEqual(await emailEvents(dp, "submitted"), [
+      ["admin", "Pengajuan baru " + dp.code], ["buyer", "Pengajuan diterima " + dp.code],
+    ]);
+    assert.deepEqual(await emailEvents(dp, "approved"), [["buyer", "Pesanan disetujui " + dp.code]]);
+    assert.deepEqual(await emailEvents(rejected, "rejected"), [["buyer", "Pengajuan tidak disetujui " + rejected.code]]);
   });
 
   await t.test("invalid signature, mismatched identifiers or amounts and unaccepted provider status cannot credit", async () => {
@@ -270,6 +281,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     publish(dp.order, 150000, "pending", "201");
     assert.equal((await notify(payment)).status, 200);
     assert.deepEqual(await state(dp), { status: "approved", amount_paid: 0, outstanding: 500000, credits: 0 });
+    assert.deepEqual(await emailEvents(dp, "paid:%"), []);
   });
 
   await t.test("approved DP is partial and capture, settlement and retries credit once", async () => {
@@ -284,6 +296,9 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     assert.deepEqual(await state(dp), { status: "payment_received", amount_paid: 150000, outstanding: 350000, credits: 1 });
     const { rows: [attempt] } = await db.query<{ status: string }>("SELECT status FROM payment_attempts WHERE midtrans_order_id=$1", [dp.order]);
     assert.equal(attempt.status, "settlement");
+    assert.deepEqual(await emailEvents(dp, "paid:%"), [
+      ["admin", "DP diterima " + dp.code], ["buyer", "DP diterima " + dp.code],
+    ]);
   });
 
   await t.test("approved full payment clears outstanding and keeps vehicle confirmation separate", async () => {
@@ -298,6 +313,9 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     }
     assert.equal((await notify(settlement)).status, 200);
     assert.deepEqual(await state(full), { status: "confirmed", amount_paid: 500000, outstanding: 0, credits: 1 });
+    assert.deepEqual(await emailEvents(full, "paid:%"), [
+      ["admin", "Pembayaran lunas " + full.code], ["buyer", "Pembayaran lunas " + full.code],
+    ]);
   });
 
   await t.test("failed balance attempts preserve DP and a verified balance completes payment", async () => {
@@ -315,6 +333,9 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       }
     }
     assert.deepEqual(await state(dp), { status: "payment_received", amount_paid: 500000, outstanding: 0, credits: 2 });
+    assert.deepEqual(await emailEvents(dp, "paid:500000"), [
+      ["admin", "Pembayaran lunas " + dp.code], ["buyer", "Pembayaran lunas " + dp.code],
+    ]);
   });
   await t.test("client session identities cannot escalate or execute backend RPCs", async () => {
     for (const role of ["anon", "authenticated"]) {

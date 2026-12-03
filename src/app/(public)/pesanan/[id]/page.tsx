@@ -117,7 +117,7 @@ export default async function Order({
 
           <p className="mt-1.5 text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
             {isCancelled ? (
-              b.cancellation_reason || "Reservasi ini telah dibatalkan."
+              b.rejection_reason || "Reservasi ini telah dibatalkan."
             ) : isPaid ? (
               <>Pembayaran {formatIDR(b.amount_paid)} telah diverifikasi. Jadwal trip Anda resmi terkunci.</>
             ) : b.booking_status === "approved" ? (

@@ -248,7 +248,6 @@ export function BuyerPortalLayout({
           user={user}
           portalType="buyer"
           badgeLabel={t("buyer_portal_title", "Portal Pelanggan")}
-          onToggleMobileMenu={() => setMobileOpen(!mobileOpen)}
         />
 
         {/* Mobile Drawer Overlay */}

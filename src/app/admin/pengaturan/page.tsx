@@ -14,10 +14,18 @@ import {
   Compass,
   Newspaper,
   Camera,
+  Mail,
 } from "lucide-react";
 
 export default function SettingsPage() {
   const settingsCategories = [
+    {
+      label: "Notifikasi Email",
+      href: "/admin/notifikasi",
+      icon: Mail,
+      active: false,
+      description: "Pengaturan pengiriman dan riwayat email",
+    },
     {
       label: "Usaha & Tentang",
       href: "/admin/pengaturan",
