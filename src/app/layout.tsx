@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Urbanist, Inter } from "next/font/google";
+import { midtransIsLive } from "@/lib/midtrans/mode";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -80,6 +81,11 @@ export default function RootLayout({
           <a href="#main-content" className="skip-link">
             Langsung ke konten utama
           </a>
+          {!midtransIsLive() && (
+            <aside aria-label="Mode pengujian" className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+              Mode demo Sandbox. Gunakan data dan metode pembayaran uji.
+            </aside>
+          )}
           {children}
         </LanguageProvider>
       </body>

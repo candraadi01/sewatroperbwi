@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { midtransIsLive } from "@/lib/midtrans/mode";
 import { createGmailTransport, emailSiteOrigin, sendTransactionalEmail, type QueuedEmail } from "@/lib/services/transactional-email";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,10 @@ export async function GET(request: Request) {
   const expected = Buffer.from("Bearer " + secret);
   if (!secret || secret.length < 32 || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!midtransIsLive() || process.env.TRANSACTIONAL_EMAIL_PAUSED === "true") {
+    return NextResponse.json({ paused: true });
   }
 
   const fromAddress = process.env.GMAIL_SMTP_USER?.trim();

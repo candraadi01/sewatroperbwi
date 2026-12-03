@@ -1,6 +1,6 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/auth/helpers";
-import { createSnapTransaction } from "@/lib/midtrans/snap";
+import { createSnapTransaction, isMidtransCheckoutForMode } from "@/lib/midtrans/snap";
 import { RequestError } from "@/lib/security/http";
 export interface BookingRecord {
   id: string;
@@ -167,7 +167,7 @@ export function mapBooking(b: StoredBooking): BookingRecord {
         : undefined,
     payment_url:
       b.payment_attempts?.find(
-        (a) => a.status === "pending" && a.snap_redirect_url,
+        (a) => a.status === "pending" && a.snap_redirect_url && isMidtransCheckoutForMode(a.snap_redirect_url),
       )?.snap_redirect_url ?? undefined,
   };
 }
@@ -202,11 +202,14 @@ export async function preparePayment(
   booking: StoredBooking,
   attempt: PaymentAttempt,
 ) {
-  if (attempt.snap_redirect_url && attempt.snap_token)
+  if (attempt.snap_redirect_url && attempt.snap_token) {
+    if (!isMidtransCheckoutForMode(attempt.snap_redirect_url))
+      throw new RequestError("Tagihan ini dibuat pada mode pembayaran lain. Hubungi Admin.", 409);
     return {
       token: attempt.snap_token,
       redirect_url: attempt.snap_redirect_url,
     };
+  }
   if (attempt.paid_amount > 0) throw new RequestError("Tagihan ini sudah dibayar.", 409);
   const result = await createSnapTransaction({
     orderId: attempt.midtrans_order_id,

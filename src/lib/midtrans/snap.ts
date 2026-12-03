@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { midtransIsLive } from "./mode";
 export interface CreateSnapTransactionParams {
   orderId: string;
   bookingCode: string;
@@ -25,13 +26,20 @@ export async function createSnapTransaction(
     !/^TRP-\d{8}-[A-Z0-9]{10}$/.test(p.bookingCode)
   ) throw new Error("URL kembali dari pembayaran tidak valid.");
   const finishUrl = new URL("/pesanan/" + p.bookingCode, site).href;
-  const live = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true";
+  const live = midtransIsLive();
+  const sandboxWebhook = !live && process.env.MIDTRANS_SANDBOX_WEBHOOK_URL?.trim();
+  if (sandboxWebhook) {
+    const webhook = new URL(sandboxWebhook);
+    if (webhook.protocol !== "https:" || webhook.href !== new URL("/api/webhooks/midtrans", site).href)
+      throw new Error("URL webhook Sandbox tidak valid.");
+  }
   const response = await fetch(
     `https://app.${live ? "" : "sandbox."}midtrans.com/snap/v1/transactions`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(sandboxWebhook ? { "X-Override-Notification": sandboxWebhook } : {}),
         Authorization: `Basic ${Buffer.from(process.env.MIDTRANS_SERVER_KEY + ":").toString("base64")}`,
       },
       body: JSON.stringify({
@@ -68,7 +76,7 @@ export async function createSnapTransaction(
   if (
     !data.token ||
     !data.redirect_url ||
-    !isMidtransPaymentUrl(data.redirect_url)
+    !isMidtransCheckoutForMode(data.redirect_url)
   )
     throw new Error("Respons gateway tidak valid.");
   return { token: data.token, redirect_url: data.redirect_url };
@@ -84,6 +92,11 @@ export function isMidtransPaymentUrl(value: string) {
     return false;
   }
 }
+export function isMidtransCheckoutForMode(value: string) {
+  if (!isMidtransPaymentUrl(value)) return false;
+  return new URL(value).hostname === (midtransIsLive() ? "app.midtrans.com" : "app.sandbox.midtrans.com");
+}
+
 export function verifyMidtransSignature(
   orderId: string,
   statusCode: string,
@@ -107,7 +120,7 @@ export function verifyMidtransSignature(
 /** Fetch canonical provider state: notification signature does not bind transaction_status. */
 export async function getMidtransStatus(orderId: string) {
   if (!midtransConfigured()) throw new Error("Gateway belum dikonfigurasi.");
-  const live = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true";
+  const live = midtransIsLive();
   const response = await fetch(
     `https://api.${live ? "" : "sandbox."}midtrans.com/v2/${encodeURIComponent(orderId)}/status`,
     {

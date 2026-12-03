@@ -153,6 +153,7 @@ test("webhook requires the signature secret and rejects API-key signatures", (t)
 test("Snap checkout directs the Buyer back to the booking detail", async (t) => {
   for (const [key, value] of Object.entries({
     NEXT_PUBLIC_SITE_URL: "https://trooper.example.test",
+    MIDTRANS_SANDBOX_WEBHOOK_URL: "https://trooper.example.test/api/webhooks/midtrans",
     MIDTRANS_SERVER_KEY: "fixture-server-key",
     NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: "false",
   })) {
@@ -169,6 +170,7 @@ test("Snap checkout directs the Buyer back to the booking detail", async (t) => 
     assert.equal(String(input), "https://app.sandbox.midtrans.com/snap/v1/transactions");
     const body = JSON.parse(String(init?.body));
     assert.equal(body.callbacks.finish, finish);
+    assert.equal(new Headers(init?.headers).get("x-override-notification"), "https://trooper.example.test/api/webhooks/midtrans");
     assert.deepEqual(body.gopay, { enable_callback: true, callback_url: finish });
     return Response.json({ token: "fixture-token", redirect_url: "https://app.sandbox.midtrans.com/snap/fixture" });
   });
@@ -178,6 +180,12 @@ test("Snap checkout directs the Buyer back to the booking detail", async (t) => 
     items: [{ id: "trip", name: "Jeep", price: 150000, quantity: 1 }],
   };
   await createSnapTransaction(request);
+  process.env.MIDTRANS_SANDBOX_WEBHOOK_URL = "https://other.example.test/api/webhooks/midtrans";
+  await assert.rejects(createSnapTransaction(request), /URL webhook/);
+  process.env.MIDTRANS_SANDBOX_WEBHOOK_URL = "https://trooper.example.test/api/webhooks/midtrans";
+  await assert.rejects(preparePayment({} as StoredBooking, {
+    snap_token: "old-test-token", snap_redirect_url: "https://app.midtrans.com/snap/live-checkout",
+  } as PaymentAttempt), /mode pembayaran lain/);
   await assert.rejects(createSnapTransaction({ ...request, bookingCode: "../other" }), /URL kembali/);
   process.env.NEXT_PUBLIC_SITE_URL = "https://user:password@trooper.example.test";
   await assert.rejects(createSnapTransaction(request), /URL kembali/);

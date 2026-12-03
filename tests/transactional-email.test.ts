@@ -168,6 +168,8 @@ test("authenticated worker falls back to trusted domains when the explicit URL i
     GMAIL_SMTP_USER: "sender@example.invalid",
     GMAIL_SMTP_APP_PASSWORD: "fixture-only-pass",
     VERCEL_ENV: "production",
+    NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: "true",
+    TRANSACTIONAL_EMAIL_PAUSED: "false",
     VERCEL_PROJECT_PRODUCTION_URL: "trooper.example.invalid",
     NEXT_PUBLIC_SITE_URL: "http://invalid.example.invalid",
     NEXT_PUBLIC_SUPABASE_URL: "https://supabase.example.invalid",
@@ -197,6 +199,14 @@ test("authenticated worker falls back to trusted domains when the explicit URL i
   assert.equal(canonical.status, 200);
   const untrusted = await processQueue(new Request("https://sewatroperbwi.vercel.app.example.invalid/api/cron/transactional-email", { headers }));
   assert.equal(untrusted.status, 503);
+  assert.equal(fetchMock.mock.callCount(), 2);
+  process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION = "false";
+  const sandbox = await processQueue(new Request("https://sewatroperbwi.vercel.app/api/cron/transactional-email", { headers }));
+  assert.deepEqual(await sandbox.json(), { paused: true });
+  process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION = "true";
+  process.env.TRANSACTIONAL_EMAIL_PAUSED = "true";
+  const paused = await processQueue(new Request("https://sewatroperbwi.vercel.app/api/cron/transactional-email", { headers }));
+  assert.deepEqual(await paused.json(), { paused: true });
   assert.equal(fetchMock.mock.callCount(), 2);
 });
 
