@@ -210,6 +210,7 @@ export async function preparePayment(
   if (attempt.paid_amount > 0) throw new RequestError("Tagihan ini sudah dibayar.", 409);
   const result = await createSnapTransaction({
     orderId: attempt.midtrans_order_id,
+    bookingCode: booking.booking_code,
     grossAmount: attempt.expected_amount,
     customerName: booking.contact_name,
     customerEmail: booking.contact_email,

@@ -12,6 +12,7 @@ const clientSchema = z.object({
 const serverSchema = clientSchema.extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   MIDTRANS_SERVER_KEY: z.string().min(1),
+  MIDTRANS_SIGNATURE_SECRET_KEY: z.string().trim().min(1),
   MIDTRANS_MERCHANT_ID: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().min(1),
   CLOUDINARY_API_SECRET: z.string().min(1),

@@ -4,12 +4,14 @@ import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { POST } from "../src/app/api/webhooks/midtrans/route";
+import { sendTransactionalEmail, type QueuedEmail } from "../src/lib/services/transactional-email";
 
 test("Midtrans webhook verifies and applies payment transitions", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   const env = {
-    MIDTRANS_SERVER_KEY: "test-midtrans-key",
+    MIDTRANS_SERVER_KEY: "test-midtrans-api-key",
+    MIDTRANS_SIGNATURE_SECRET_KEY: "test-midtrans-signature-secret",
     MIDTRANS_MERCHANT_ID: "test-merchant",
     NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: "false",
     NEXT_PUBLIC_SUPABASE_URL: "https://supabase.example.test",
@@ -139,7 +141,16 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
   });
 
   await db.exec("ALTER TABLE auth.users ADD COLUMN email_confirmed_at timestamptz");
-  await db.exec(await readFile(new URL("021_transactional_email.sql", migrations), "utf8"));
+  for (const migration of [
+    "021_transactional_email.sql",
+    "022_upgrade_transactional_email_gmail.sql",
+    "023_email_dispatch_quota.sql",
+    "024_booking_email_lifecycle.sql",
+    "025_unblock_payment_email_when_booking_disabled.sql",
+  ]) {
+    await db.exec(await readFile(new URL(migration, migrations), "utf8"));
+  }
+  await db.query("UPDATE auth.users SET email_confirmed_at=now() WHERE id IN ($1,$2,$3)", [buyer, admin, owner]);
   await asAuthenticated(admin, () => db.query("SELECT save_email_notification_settings(ARRAY['all','buyer_booking','buyer_payment','admin_booking','admin_payment'])"));
 
   async function emailEvents(booking: { id: string }, event: string) {
@@ -156,6 +167,8 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: string | URL, init: RequestInit) => {
     const url = new URL(input);
     if (url.hostname === "api.sandbox.midtrans.com") {
+      const authorization = "Basic " + Buffer.from(env.MIDTRANS_SERVER_KEY + ":").toString("base64");
+      assert.equal(new Headers(init.headers).get("authorization"), authorization);
       providerCalls++;
       const order = decodeURIComponent(url.pathname.split("/")[2]);
       return Response.json(transactions.get(order));
@@ -187,7 +200,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
 
   function notify(data: ReturnType<typeof publish>, validSignature = true) {
     const signature = createHash("sha512")
-      .update(data.order_id + data.status_code + data.gross_amount + env.MIDTRANS_SERVER_KEY).digest("hex");
+      .update(data.order_id + data.status_code + data.gross_amount + env.MIDTRANS_SIGNATURE_SECRET_KEY).digest("hex");
     return POST(new Request("https://app.example.test/api/webhooks/midtrans", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...data, signature_key: validSignature ? signature : "0".repeat(128) }),
@@ -335,6 +348,142 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
     assert.deepEqual(await state(dp), { status: "payment_received", amount_paid: 500000, outstanding: 0, credits: 2 });
     assert.deepEqual(await emailEvents(dp, "paid:500000"), [
       ["admin", "Pembayaran lunas " + dp.code], ["buyer", "Pembayaran lunas " + dp.code],
+    ]);
+  });
+  await t.test("verified DP, full and balance reach only Buyer and Admin without duplicate sends", async () => {
+    await db.exec("BEGIN; SET LOCAL ROLE service_role");
+    try {
+      const delivered: { email: string; subject: string; messageId: string }[] = [];
+      for (let batch = 0; batch < 10; batch++) {
+        const { rows } = await db.query<QueuedEmail>("SELECT * FROM claim_transactional_emails()");
+        if (rows.length === 0) break;
+        for (const job of rows) {
+          const startJob = () => db.query<{ started_at: Date | null }>(
+            "SELECT start_transactional_email($1,$2) AS started_at", [job.id, job.attempts],
+          );
+          const { rows: [{ started_at }] } = await startJob();
+          assert.ok(started_at);
+          assert.deepEqual((await startJob()).rows, [{ started_at: null }]);
+          const result = await sendTransactionalEmail(job, {
+            fromName: "Trooper QA", fromAddress: "sender@example.test", origin: "https://trooper.example.test",
+          }, async (message) => {
+            assert.deepEqual(message.to, { name: "", address: job.email });
+            assert.equal(message.subject, job.subject);
+            assert.equal(message.messageId, '<trooper-email-' + job.id + '@trooper.example.test>');
+            delivered.push({ email: job.email, subject: job.subject, messageId: String(message.messageId) });
+            return { accepted: [job.email] };
+          });
+          assert.equal(result.status, "sent");
+          const recorded = await db.query(
+            "UPDATE transactional_email_outbox SET sent_at=clock_timestamp() WHERE id=$1 AND attempts=$2 AND started_at=$3 AND sent_at IS NULL RETURNING id",
+            [job.id, job.attempts, started_at.toISOString()],
+          );
+          assert.deepEqual(recorded.rows, [{ id: job.id }]);
+        }
+      }
+      assert.deepEqual((await db.query("SELECT id FROM claim_transactional_emails()")).rows, []);
+      assert.equal(new Set(delivered.map(item => item.messageId)).size, delivered.length);
+      for (const email of ["buyer@example.test", "admin@example.test"]) {
+        const subjects = delivered.filter(item => item.email === email).map(item => item.subject);
+        assert.deepEqual(subjects.filter(subject => subject.endsWith(dp.code) && /^(DP diterima|Pembayaran lunas)/.test(subject)), [
+          "DP diterima " + dp.code, "Pembayaran lunas " + dp.code,
+        ]);
+        assert.equal(subjects.filter(subject => subject === "Pembayaran lunas " + full.code).length, 1);
+      }
+      assert.equal(delivered.filter(item => /^(DP diterima|Pembayaran lunas)/.test(item.subject)).length, 6);
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  });
+  await t.test("paused booking email does not block Buyer or Admin payment and held jobs remain pending", async () => {
+    await db.exec("BEGIN");
+    try {
+      await asAuthenticated(admin, () => db.query(
+        "SELECT save_email_notification_settings(ARRAY['all','buyer_payment','admin_payment'])",
+      ));
+      const select = () => db.query<QueuedEmail>("SELECT * FROM claim_transactional_emails()");
+      const { rows } = await select();
+      const dpMail = rows.filter(job => job.subject === "DP diterima " + dp.code);
+      assert.deepEqual(dpMail.map(job => job.email).sort(), ["admin@example.test", "buyer@example.test"]);
+      assert.equal(rows.some(job => job.subject === "Pembayaran lunas " + dp.code), false);
+      assert.ok((await select()).rows.every(job => !rows.some(leased => leased.id === job.id)));
+
+      const { rows: held } = await db.query(
+        "SELECT attempts, failed_at, sent_at FROM transactional_email_outbox WHERE recipient_id=$1 AND event_key=$2",
+        [buyer, "booking:" + dp.id + ":submitted"],
+      );
+      assert.deepEqual(held, [{ attempts: 0, failed_at: null, sent_at: null }]);
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  });
+
+  await t.test("an in-flight booking email remains a predecessor when Admin disables its category", async () => {
+    await db.exec("BEGIN");
+    try {
+      const { rows: [inFlight] } = await db.query<{id: string}>(
+        "SELECT id FROM transactional_email_outbox WHERE recipient_id=$1 AND event_key=$2",
+        [buyer, "booking:" + dp.id + ":submitted"],
+      );
+      await db.query(
+        "UPDATE transactional_email_outbox SET started_at=now(), available_at=now()+interval '5 minutes' WHERE id=$1",
+        [inFlight.id],
+      );
+      await asAuthenticated(admin, () => db.query("SELECT save_email_notification_settings(ARRAY['all','buyer_payment'])"));
+      const select = () => db.query<QueuedEmail>("SELECT * FROM claim_transactional_emails()");
+      assert.ok((await select()).rows.every(job => !job.subject.endsWith(dp.code)));
+      await db.query("UPDATE transactional_email_outbox SET sent_at=now() WHERE id=$1", [inFlight.id]);
+      assert.ok((await select()).rows.some(job => job.subject === "DP diterima " + dp.code));
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  });
+  await t.test("active Admin can configure payout mail, while the Owner receives only their payout outcomes", async () => {
+    const blocked = (await db.query<{id: string}>("SELECT id FROM auth.users WHERE email='blocked@example.test'")).rows[0].id;
+    for (const user of [buyer, owner, blocked]) {
+      await asAuthenticated(user, async () => {
+        await assert.rejects(db.query("SELECT save_email_notification_settings(ARRAY['all'])"), /Akses Admin/);
+        await assert.rejects(db.query("SELECT get_email_delivery_quota()"), /Akses Admin/);
+      });
+    }
+    await asAuthenticated(admin, async () => {
+      await db.query("SELECT save_email_notification_settings(ARRAY['all','admin_payout','owner_payout'])");
+      assert.deepEqual((await db.query("SELECT get_email_delivery_quota() AS quota")).rows, [{ quota: { used: 0, limit: 250 } }]);
+    });
+
+    const submit = async () => (await asAuthenticated(owner, () => db.query<{id: string}>(
+      "INSERT INTO payout_requests(owner_id,amount,bank_name,account_number,account_holder) VALUES($1,100000,'Test','1234','Test Owner') RETURNING id",
+      [owner],
+    ))).rows[0].id;
+    const approved = await submit();
+    const rejected = await submit();
+    const change = (id: string, status: string) =>
+      db.query("UPDATE payout_requests SET status=$2 WHERE id=$1 RETURNING id", [id, status]);
+    assert.deepEqual((await asAuthenticated(owner, () => change(approved, "approved"))).rows, []);
+    await asAuthenticated(admin, async () => {
+      for (const status of ["approved", "approved", "transferred"]) {
+        assert.deepEqual((await change(approved, status)).rows, [{ id: approved }]);
+      }
+      assert.deepEqual((await change(rejected, "rejected")).rows, [{ id: rejected }]);
+    });
+    const emails = await db.query(
+      "SELECT event_key,recipient_id,recipient_role FROM transactional_email_outbox WHERE event_key LIKE 'payout:%'",
+    );
+    assert.deepEqual(emails.rows.map(row => JSON.stringify(row)).sort(), [
+      { event_key: 'payout:' + approved + ':pending', recipient_id: admin, recipient_role: "admin" },
+      { event_key: 'payout:' + approved + ':approved', recipient_id: owner, recipient_role: "owner" },
+      { event_key: 'payout:' + approved + ':transferred', recipient_id: owner, recipient_role: "owner" },
+      { event_key: 'payout:' + rejected + ':pending', recipient_id: admin, recipient_role: "admin" },
+      { event_key: 'payout:' + rejected + ':rejected', recipient_id: owner, recipient_role: "owner" },
+    ].map(row => JSON.stringify(row)).sort());
+
+    await asAuthenticated(admin, () => db.query("SELECT save_email_notification_settings(ARRAY['all','admin_payout'])"));
+    const claimed = await db.query("SELECT email FROM claim_transactional_emails()");
+    assert.deepEqual(claimed.rows, [{ email: "admin@example.test" }, { email: "admin@example.test" }]);
+    assert.deepEqual((await db.query("SELECT email FROM claim_transactional_emails()")).rows, []);
+    await asAuthenticated(admin, () => db.query("SELECT save_email_notification_settings(ARRAY['all','owner_payout'])"));
+    assert.deepEqual((await db.query("SELECT email FROM claim_transactional_emails()")).rows, [
+      { email: "owner@example.test" }, { email: "owner@example.test" }, { email: "owner@example.test" },
     ]);
   });
   await t.test("client session identities cannot escalate or execute backend RPCs", async () => {

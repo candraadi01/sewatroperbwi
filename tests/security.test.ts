@@ -11,6 +11,7 @@ import { preparePayment, type PaymentAttempt, type StoredBooking } from "../src/
 import {
   verifyMidtransSignature,
   isMidtransPaymentUrl,
+  createSnapTransaction,
   getMidtransStatus,
 } from "../src/lib/midtrans/snap";
 import { calculateAmounts } from "../src/lib/pricing/calculation";
@@ -56,7 +57,7 @@ test("Snap failure returns a safe error before any database write", async (t) =>
     else process.env.MIDTRANS_SERVER_KEY = key;
   });
   const booking: StoredBooking = {
-    id: "booking-test", booking_code: "TEST", user_id: "buyer-test",
+    id: "booking-test", booking_code: "TRP-20261203-AB12345678", user_id: "buyer-test",
     product_id: "product-test", product_snapshot: { name: "Paket Test" },
     service_date: "2027-01-01", start_time: "08:00", num_units: 1,
     num_passengers: 1, contact_name: "Test", contact_phone: "081000000000",
@@ -113,10 +114,20 @@ test("OAuth cancellation returns to the login form without using an external red
   assert.equal(result.status, 307);
   assert.equal(result.headers.get("location"), "http://localhost:3000/auth/login?error=access_denied&redirectTo=%2F");
 });
-test("webhook signature is mandatory, bound to amount and exact bytes", () => {
-  process.env.MIDTRANS_SERVER_KEY = "unit-test-key";
+test("webhook requires the signature secret and rejects API-key signatures", (t) => {
+  for (const [name, value] of [
+    ["MIDTRANS_SERVER_KEY", "unit-test-api-key"],
+    ["MIDTRANS_SIGNATURE_SECRET_KEY", "unit-test-signature-secret"],
+  ]) {
+    const previous = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+  }
   const hash = createHash("sha512")
-    .update("order200165000.00unit-test-key")
+    .update("order200165000.00unit-test-signature-secret")
     .digest("hex");
   assert.equal(
     verifyMidtransSignature("order", "200", "165000.00", hash),
@@ -124,7 +135,9 @@ test("webhook signature is mandatory, bound to amount and exact bytes", () => {
   );
   assert.equal(verifyMidtransSignature("order", "200", "1.00", hash), false);
   assert.equal(verifyMidtransSignature("order", "200", "165000.00", ""), false);
-  delete process.env.MIDTRANS_SERVER_KEY;
+  const signedWithApiKey = createHash("sha512").update("order200165000.00unit-test-api-key").digest("hex");
+  assert.equal(verifyMidtransSignature("order", "200", "165000.00", signedWithApiKey), false);
+  delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
   assert.equal(
     verifyMidtransSignature("order", "200", "165000.00", hash),
     false,
@@ -136,6 +149,39 @@ test("webhook signature is mandatory, bound to amount and exact bytes", () => {
     }).success,
     false,
   );
+});
+test("Snap checkout directs the Buyer back to the booking detail", async (t) => {
+  for (const [key, value] of Object.entries({
+    NEXT_PUBLIC_SITE_URL: "https://trooper.example.test",
+    MIDTRANS_SERVER_KEY: "fixture-server-key",
+    NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: "false",
+  })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  const bookingCode = "TRP-20261203-AB12345678";
+  const finish = "https://trooper.example.test/pesanan/" + bookingCode;
+  const fetchMock = t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
+    assert.equal(String(input), "https://app.sandbox.midtrans.com/snap/v1/transactions");
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.callbacks.finish, finish);
+    assert.deepEqual(body.gopay, { enable_callback: true, callback_url: finish });
+    return Response.json({ token: "fixture-token", redirect_url: "https://app.sandbox.midtrans.com/snap/fixture" });
+  });
+  const request = {
+    orderId: bookingCode + "-1", bookingCode, grossAmount: 150000,
+    customerName: "Buyer Test", customerEmail: "buyer@example.test", customerPhone: "081000000000",
+    items: [{ id: "trip", name: "Jeep", price: 150000, quantity: 1 }],
+  };
+  await createSnapTransaction(request);
+  await assert.rejects(createSnapTransaction({ ...request, bookingCode: "../other" }), /URL kembali/);
+  process.env.NEXT_PUBLIC_SITE_URL = "https://user:password@trooper.example.test";
+  await assert.rejects(createSnapTransaction(request), /URL kembali/);
+  assert.equal(fetchMock.mock.callCount(), 1);
 });
 test("only official payment hosts accepted", () => {
   assert.equal(

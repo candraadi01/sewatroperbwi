@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 export interface CreateSnapTransactionParams {
   orderId: string;
+  bookingCode: string;
   grossAmount: number;
   customerName: string;
   customerEmail: string;
@@ -17,6 +18,13 @@ export async function createSnapTransaction(
   p: CreateSnapTransactionParams,
 ): Promise<{ token: string; redirect_url: string }> {
   if (!midtransConfigured()) throw new Error("Pembayaran belum dikonfigurasi.");
+  const site = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");
+  if (
+    (site.protocol !== "https:" && !(site.protocol === "http:" && site.hostname === "localhost")) ||
+    site.username || site.password ||
+    !/^TRP-\d{8}-[A-Z0-9]{10}$/.test(p.bookingCode)
+  ) throw new Error("URL kembali dari pembayaran tidak valid.");
+  const finishUrl = new URL("/pesanan/" + p.bookingCode, site).href;
   const live = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true";
   const response = await fetch(
     `https://app.${live ? "" : "sandbox."}midtrans.com/snap/v1/transactions`,
@@ -42,6 +50,8 @@ export async function createSnapTransaction(
           name: i.name.slice(0, 50),
         })),
         credit_card: { secure: true },
+        callbacks: { finish: finishUrl },
+        gopay: { enable_callback: true, callback_url: finishUrl },
       }),
       signal: AbortSignal.timeout(15000),
       cache: "no-store",
@@ -80,8 +90,8 @@ export function verifyMidtransSignature(
   grossAmount: string,
   signatureKey: string,
 ) {
-  const key = process.env.MIDTRANS_SERVER_KEY;
-  if (!midtransConfigured() || !key || !/^[a-f0-9]{128}$/i.test(signatureKey))
+  const key = process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim();
+  if (!key || /placeholder|xxxxx|your-/i.test(key) || !/^[a-f0-9]{128}$/i.test(signatureKey))
     return false;
   const expected = crypto
     .createHash("sha512")
