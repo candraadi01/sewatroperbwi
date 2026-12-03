@@ -162,14 +162,14 @@ test("email queue endpoint rejects requests without the scheduler secret", async
   assert.equal(response.status, 401);
 });
 
-test("authenticated worker reads the Vercel production domain when the explicit URL is absent", async (t) => {
+test("authenticated worker falls back to trusted domains when the explicit URL is invalid", async (t) => {
   const config = {
     EMAIL_CRON_SECRET: "a".repeat(32),
     GMAIL_SMTP_USER: "sender@example.invalid",
     GMAIL_SMTP_APP_PASSWORD: "fixture-only-pass",
     VERCEL_ENV: "production",
     VERCEL_PROJECT_PRODUCTION_URL: "trooper.example.invalid",
-    NEXT_PUBLIC_SITE_URL: "",
+    NEXT_PUBLIC_SITE_URL: "http://invalid.example.invalid",
     NEXT_PUBLIC_SUPABASE_URL: "https://supabase.example.invalid",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-anon-key",
     SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key",
@@ -191,7 +191,13 @@ test("authenticated worker reads the Vercel production domain when the explicit 
   }));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).sent, 0);
-  assert.equal(fetchMock.mock.callCount(), 1);
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const headers = { Authorization: "Bearer " + config.EMAIL_CRON_SECRET };
+  const canonical = await processQueue(new Request("https://sewatroperbwi.vercel.app/api/cron/transactional-email", { headers }));
+  assert.equal(canonical.status, 200);
+  const untrusted = await processQueue(new Request("https://sewatroperbwi.vercel.app.example.invalid/api/cron/transactional-email", { headers }));
+  assert.equal(untrusted.status, 503);
+  assert.equal(fetchMock.mock.callCount(), 2);
 });
 
 test("Supabase Cron registration references Vault secrets and rejects a readable HTTP queue", async (t) => {

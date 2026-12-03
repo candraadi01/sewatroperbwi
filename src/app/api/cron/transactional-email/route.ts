@@ -21,7 +21,10 @@ export async function GET(request: Request) {
   // Read the URL at request time so Next.js does not freeze it into the server bundle.
   const runtimeEnv = process.env;
   const productionDomain = runtimeEnv.VERCEL_ENV === "production" && runtimeEnv.VERCEL_PROJECT_PRODUCTION_URL;
-  const origin = emailSiteOrigin(runtimeEnv.NEXT_PUBLIC_SITE_URL?.trim() || (productionDomain ? "https://" + productionDomain : undefined));
+  const canonicalOrigin = "https://sewatroperbwi.vercel.app";
+  const origin = emailSiteOrigin(runtimeEnv.NEXT_PUBLIC_SITE_URL)
+    ?? (productionDomain ? emailSiteOrigin("https://" + productionDomain) : null)
+    ?? (emailSiteOrigin(request.url) === canonicalOrigin ? canonicalOrigin : null);
   if (!fromAddress || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromAddress) || !password || !origin) {
     console.warn("[transactional-email] incomplete runtime configuration", {
       senderValid: Boolean(fromAddress && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromAddress)),
