@@ -200,47 +200,61 @@ test("authenticated worker falls back to trusted domains when the explicit URL i
   assert.equal(fetchMock.mock.callCount(), 2);
 });
 
-test("Supabase Cron registration references Vault secrets and rejects a readable HTTP queue", async (t) => {
+test("Supabase Cron uses one HTTPS job with a Vault-only bearer secret", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
     CREATE ROLE anon;
     CREATE ROLE authenticated;
     CREATE SCHEMA cron;
-    CREATE SCHEMA net;
     CREATE SCHEMA vault;
-    CREATE TABLE net.http_request_queue (headers jsonb);
+    CREATE SCHEMA extensions;
     CREATE TABLE vault.decrypted_secrets (name text, decrypted_secret text);
-    CREATE TABLE cron.jobs (name text PRIMARY KEY, schedule text, command text);
+    CREATE TABLE cron.job (jobid bigint DEFAULT 1, jobname text PRIMARY KEY, schedule text, command text, active boolean DEFAULT true);
+    CREATE TABLE extensions.http_calls (url text, auth_header text, dispatch text);
+    CREATE FUNCTION cron.alter_job(id bigint, active boolean) RETURNS void LANGUAGE sql AS $$
+      UPDATE cron.job SET active=$2 WHERE jobid=id
+    $$;
+    CREATE TYPE extensions.http_header AS (field text, value text);
+    CREATE FUNCTION extensions.http_header(field text, value text)
+    RETURNS extensions.http_header LANGUAGE sql AS $$ SELECT ROW(field, value)::extensions.http_header $$;
+    CREATE TYPE extensions.http_request AS (method text, uri text, headers extensions.http_header[], content_type text, content text);
     CREATE FUNCTION cron.schedule(job_name text, cadence text, query text) RETURNS bigint LANGUAGE sql AS $$
-      INSERT INTO cron.jobs (name,schedule,command) VALUES (job_name,cadence,query)
-        ON CONFLICT (name) DO UPDATE SET schedule=EXCLUDED.schedule, command=EXCLUDED.command
+      INSERT INTO cron.job (jobname,schedule,command) VALUES (job_name,cadence,query)
+        ON CONFLICT (jobname) DO UPDATE SET schedule=EXCLUDED.schedule, command=EXCLUDED.command
       RETURNING 1::bigint;
     $$;
-    CREATE FUNCTION net.http_get(url text, headers jsonb, timeout_milliseconds integer) RETURNS bigint LANGUAGE sql AS $$
-      INSERT INTO net.http_request_queue (headers) VALUES (headers) RETURNING 1::bigint;
+    CREATE FUNCTION extensions.http(request extensions.http_request)
+    RETURNS TABLE(status int) LANGUAGE plpgsql AS $$
+    BEGIN
+      INSERT INTO extensions.http_calls VALUES (request.uri, (request.headers[1]).value, (request.headers[2]).value);
+      RETURN QUERY SELECT 202;
+    END;
     $$;
     INSERT INTO vault.decrypted_secrets VALUES
-      ('trooper_email_worker_url','https://trooper.example.invalid/api/cron/transactional-email'),
+      ('trooper_email_worker_url','https://sewatroperbwi.vercel.app/api/cron/transactional-email'),
       ('trooper_email_cron_secret', repeat('a',32));
-    GRANT SELECT (headers) ON net.http_request_queue TO PUBLIC;
+    GRANT SELECT ON vault.decrypted_secrets TO PUBLIC;
   `);
-  const scheduleSql = await readFile(new URL("../scripts/schedule-transactional-email.sql", import.meta.url), "utf8");
-  await assert.rejects(db.exec(scheduleSql), /Antrean pg_net dapat dibaca/);
-  await db.exec("ROLLBACK; REVOKE SELECT (headers) ON net.http_request_queue FROM PUBLIC; GRANT SELECT ON vault.decrypted_secrets TO anon;");
-  await assert.rejects(db.exec(scheduleSql), /Vault dapat dibaca/);
-  await db.exec("ROLLBACK; REVOKE SELECT ON vault.decrypted_secrets FROM anon;");
-  await db.exec(scheduleSql);
-  await db.exec(scheduleSql);
-  const { rows: [job] } = await db.query<{ schedule: string; command: string }>("SELECT schedule, command FROM cron.jobs");
-  assert.equal(job.schedule, "* * * * *");
-  assert.doesNotMatch(job.command, /trooper\.example|a{32}/);
-  await db.exec(job.command);
-  assert.deepEqual((await db.query("SELECT headers->>'Authorization' AS authorization FROM net.http_request_queue")).rows,
-    [{ authorization: "Bearer " + "a".repeat(32) }]);
+  const schedule = await readFile(new URL("../scripts/schedule-transactional-email.sql", import.meta.url), "utf8");
+  await assert.rejects(db.exec(schedule), /Vault dapat dibaca/);
+  await db.exec("ROLLBACK; REVOKE SELECT ON vault.decrypted_secrets FROM PUBLIC;");
+  await db.exec("INSERT INTO cron.job (jobname,schedule,command) VALUES ('another-job', '* * * * *', 'SELECT trooper_email_worker_url')");
+  await assert.rejects(db.exec(schedule), /sudah dijadwalkan dengan nama lain/);
+  await db.exec("ROLLBACK; DELETE FROM cron.job WHERE jobname='another-job';");
+  await db.exec(schedule);
+  await db.exec(schedule);
+  const { rows } = await db.query<{ schedule: string; command: string; active: boolean }>("SELECT schedule, command, active FROM cron.job");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].schedule, "* * * * *");
+  assert.equal(rows[0].active, false);
+  assert.doesNotMatch(rows[0].command, /a{32}/);
+  await db.exec(rows[0].command);
+  assert.deepEqual((await db.query("SELECT url,auth_header,dispatch FROM extensions.http_calls")).rows,
+    [{ url: "https://sewatroperbwi.vercel.app/api/cron/transactional-email", auth_header: "Bearer " + "a".repeat(32), dispatch: "background" }]);
 });
 
-test("022 upgrades the deployed 021 in place, with delivery disabled and legacy jobs preserved", async (t) => {
+test("022 and 023 upgrade in place with quota, booking order and no legacy replay", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -312,4 +326,53 @@ test("022 upgrades the deployed 021 in place, with delivery disabled and legacy 
   await db.query("INSERT INTO bookings (user_id,booking_code,status) VALUES ($1,'TRP-GMAIL','pending_review')", [ids.buyer]);
   await db.exec("SET ROLE service_role");
   assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "Pengajuan diterima TRP-GMAIL" }]);
+
+  await db.exec("RESET ROLE");
+  const quotaMigration = await readFile(new URL("../supabase/migrations/023_email_dispatch_quota.sql", import.meta.url), "utf8");
+  await db.exec(quotaMigration);
+  assert.deepEqual((await db.query("SELECT enabled FROM email_notification_settings WHERE setting_key='all'")).rows, [{ enabled: false }]);
+  assert.deepEqual((await db.query("SELECT DISTINCT last_error FROM transactional_email_outbox WHERE sent_at IS NULL")).rows, [
+    { last_error: "pre_activation_hold" },
+  ]);
+  await db.query(`INSERT INTO transactional_email_outbox (event_key,recipient_id,recipient_role,setting_key,subject,body,target_path,sent_at)
+    SELECT 'fixture:' || n,$1,'buyer','buyer_booking','Fixture delivered','Fixture','/',now()
+    FROM generate_series(1,248) AS n`, [ids.buyer]);
+  await db.query(`INSERT INTO transactional_email_outbox (event_key,recipient_id,recipient_role,setting_key,subject,body,target_path,created_at)
+    SELECT event,$1,'buyer',category,title,'Fixture','/',age
+    FROM (VALUES
+      ('booking:one:submitted','buyer_booking','Submitted new',now() - interval '26 hours'),
+      ('booking:one:approved','buyer_booking','Approved new',now()),
+      ('booking:one:paid:95000','buyer_payment','DP new',now()),
+      ('booking:one:paid:150000','buyer_payment','Balance new',now()),
+      ('payout:one:approved','owner_payout','Payout',now() - interval '2 days')
+    ) AS f(event,category,title,age)`, [ids.buyer]);
+  await db.exec("SET ROLE authenticated");
+  assert.deepEqual((await db.query("SELECT get_email_delivery_quota() AS quota")).rows, [{ quota: { used: 249, limit: 250 } }]);
+  await assert.rejects(db.query("SELECT email_delivery_slots_used(now())"), /permission denied/);
+  await db.query("SELECT save_email_notification_settings(ARRAY['all','buyer_booking','buyer_payment','owner_payout'])");
+  await db.exec("RESET ROLE; SET ROLE service_role");
+  assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "Submitted new" }]);
+  assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, []);
+  await db.exec("RESET ROLE; SET ROLE authenticated");
+  assert.deepEqual((await db.query("SELECT get_email_delivery_quota() AS quota")).rows, [{ quota: { used: 250, limit: 250 } }]);
+  await db.exec("RESET ROLE");
+  assert.deepEqual((await db.query("SELECT attempts,failed_at FROM transactional_email_outbox WHERE subject='Payout'")).rows, [{ attempts: 0, failed_at: null }]);
+
+  await db.exec("UPDATE transactional_email_outbox SET sent_at=now()-interval '25 hours' WHERE event_key LIKE 'fixture:%'");
+  await db.exec("UPDATE transactional_email_outbox SET started_at=now(),available_at=now()-interval '1 minute' WHERE subject='Submitted new'");
+  await db.exec("SET ROLE service_role");
+  assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "Payout" }]);
+  await db.exec("RESET ROLE");
+  assert.deepEqual((await db.query("SELECT last_error FROM transactional_email_outbox WHERE subject='Submitted new'")).rows, [
+    { last_error: "smtp_result_unknown" },
+  ]);
+  await db.exec("UPDATE transactional_email_outbox SET sent_at=now(),needs_review_at=NULL WHERE subject='Submitted new'");
+  await db.exec("SET ROLE service_role");
+  assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "Approved new" }]);
+  await db.exec("RESET ROLE; UPDATE transactional_email_outbox SET sent_at=now() WHERE subject='Approved new'; SET ROLE service_role;");
+  assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "DP new" }]);
+  await db.exec("RESET ROLE; UPDATE transactional_email_outbox SET sent_at=now() WHERE subject='DP new'; SET ROLE service_role;");
+  assert.deepEqual((await db.query("SELECT subject FROM claim_transactional_emails()")).rows, [{ subject: "Balance new" }]);
+  await db.exec("RESET ROLE; DELETE FROM user_roles; SET ROLE authenticated");
+  await assert.rejects(db.query("SELECT get_email_delivery_quota()"), /Akses Admin/);
 });

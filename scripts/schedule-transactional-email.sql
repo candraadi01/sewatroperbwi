@@ -1,55 +1,75 @@
--- Jalankan di SQL Editor setelah migrasi notifikasi, aplikasi, dan dua secret Vault siap.
--- trooper_email_worker_url: https://DOMAIN/api/cron/transactional-email
--- trooper_email_cron_secret: nilai yang sama dengan EMAIL_CRON_SECRET pada server Next.js.
+-- Enable pg_cron and the http extension in Supabase before running this script.
+-- Store the worker URL and bearer secret in Vault under the names below.
 BEGIN;
 
-DO $$
-DECLARE
-  worker_url text;
-  worker_secret text;
-  request_queue regclass := to_regclass('net.http_request_queue');
-  vault_secrets regclass := to_regclass('vault.decrypted_secrets');
+DO $check$
 BEGIN
-  IF to_regnamespace('cron') IS NULL OR request_queue IS NULL
-    OR vault_secrets IS NULL THEN
-    RAISE EXCEPTION 'Aktifkan Supabase Cron, pg_net, dan Vault terlebih dahulu';
+  IF to_regclass('cron.job') IS NULL OR to_regprocedure('extensions.http(extensions.http_request)') IS NULL THEN
+    RAISE EXCEPTION 'Supabase Cron dan ekstensi http harus aktif';
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) AS clients(role_name)
-    WHERE has_table_privilege(role_name::name, request_queue, 'SELECT')
-      OR has_any_column_privilege(role_name::name, request_queue, 'SELECT')
+    SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) AS app(role_name)
+    WHERE has_table_privilege(role_name::name, 'vault.decrypted_secrets', 'SELECT')
+      OR has_any_column_privilege(role_name::name, 'vault.decrypted_secrets', 'SELECT')
   ) THEN
-    RAISE EXCEPTION 'Antrean pg_net dapat dibaca role aplikasi. Tinjau grant sebelum mendaftarkan Cron';
+    RAISE EXCEPTION 'Vault dapat dibaca role aplikasi';
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) AS clients(role_name)
-    WHERE has_table_privilege(role_name::name, vault_secrets, 'SELECT')
-      OR has_any_column_privilege(role_name::name, vault_secrets, 'SELECT')
+    SELECT 1 FROM cron.job
+    WHERE jobname IS DISTINCT FROM 'trooper-transactional-email'
+      AND (command LIKE '%trooper_email_worker_url%' OR command LIKE '%/api/cron/transactional-email%')
   ) THEN
-    RAISE EXCEPTION 'Vault dapat dibaca role aplikasi. Tinjau grant sebelum mendaftarkan Cron';
+    RAISE EXCEPTION 'Worker email sudah dijadwalkan dengan nama lain';
   END IF;
 
-  SELECT decrypted_secret INTO worker_url FROM vault.decrypted_secrets WHERE name = 'trooper_email_worker_url';
-  SELECT decrypted_secret INTO worker_secret FROM vault.decrypted_secrets WHERE name = 'trooper_email_cron_secret';
-
-  IF worker_url IS NULL OR worker_url !~ '^https://[A-Za-z0-9.-]+/api/cron/transactional-email$'
-    OR worker_secret IS NULL OR worker_secret !~ '^[A-Za-z0-9_-]{32,}$' THEN
-    RAISE EXCEPTION 'URL HTTPS atau secret email di Vault belum valid';
+  IF (SELECT count(*) FROM cron.job WHERE jobname = 'trooper-transactional-email') > 1 THEN
+    RAISE EXCEPTION 'Terdapat jadwal ganda untuk worker email';
   END IF;
 END;
-$$;
+$check$;
 
 SELECT cron.schedule('trooper-transactional-email', '* * * * *', $job$
-  SELECT net.http_get(
-    url := (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'trooper_email_worker_url'),
-    headers := jsonb_build_object(
-      'Authorization',
-      'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'trooper_email_cron_secret')
-    ),
-    timeout_milliseconds := 55000
-  );
+  DO $worker$
+  DECLARE
+    worker_url text;
+    worker_secret text;
+    http_status integer;
+  BEGIN
+    SELECT decrypted_secret INTO STRICT worker_url
+    FROM vault.decrypted_secrets WHERE name = 'trooper_email_worker_url';
+    SELECT decrypted_secret INTO STRICT worker_secret
+    FROM vault.decrypted_secrets WHERE name = 'trooper_email_cron_secret';
+
+    IF worker_url IS DISTINCT FROM 'https://sewatroperbwi.vercel.app/api/cron/transactional-email'
+      OR worker_secret IS NULL OR worker_secret !~ '^[A-Za-z0-9_-]{32,}$' THEN
+      RAISE EXCEPTION 'Konfigurasi worker di Vault tidak valid';
+    END IF;
+
+    SET LOCAL http.curlopt_connecttimeout_ms = '10000';
+    SET LOCAL http.curlopt_timeout_ms = '55000';
+    SET LOCAL http.curlopt_ssl_verifypeer = '1';
+    SET LOCAL http.curlopt_ssl_verifyhost = '2';
+
+    SELECT response.status INTO STRICT http_status
+    FROM extensions.http(ROW(
+      'GET', worker_url,
+      ARRAY[
+        extensions.http_header('Authorization', 'Bearer ' || worker_secret),
+        extensions.http_header('X-Trooper-Dispatch', 'background')
+      ],
+      NULL, NULL
+    )::extensions.http_request) AS response;
+
+    IF http_status IS DISTINCT FROM 202 THEN
+      RAISE EXCEPTION 'Worker email mengembalikan HTTP %', http_status;
+    END IF;
+  END;
+  $worker$;
 $job$);
+
+SELECT cron.alter_job(jobid, active := false)
+FROM cron.job WHERE jobname = 'trooper-transactional-email';
 
 COMMIT;

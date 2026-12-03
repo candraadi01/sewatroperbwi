@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createGmailTransport, emailSiteOrigin, sendTransactionalEmail, type QueuedEmail } from "@/lib/services/transactional-email";
 
@@ -34,6 +34,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Email delivery is not configured" }, { status: 503 });
   }
 
+  const config = { fromAddress, password, fromName, origin };
+  if (request.headers.get("x-trooper-dispatch") === "background") {
+    after(async () => { await processEmailQueue(config); });
+    return NextResponse.json({ accepted: true }, { status: 202 });
+  }
+
+  return processEmailQueue(config);
+}
+
+async function processEmailQueue({ fromAddress, password, fromName, origin }: {
+  fromAddress: string;
+  password: string;
+  fromName: string;
+  origin: string;
+}) {
   try {
     const db = await createAdminClient();
     const { data, error } = await db.rpc("claim_transactional_emails");

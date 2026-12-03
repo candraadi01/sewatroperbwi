@@ -23,13 +23,18 @@ export default async function NotificationSettingsPage({
   await requireAdmin();
   const { status } = await searchParams;
   const db = await createClient();
-  const [settings, history] = await Promise.all([
+  const [settings, history, quota] = await Promise.all([
     db.from("email_notification_settings").select("setting_key,enabled"),
     db.from("transactional_email_outbox")
       .select("id,subject,recipient_role,created_at,started_at,sent_at,failed_at,needs_review_at,attempts,last_error")
       .order("created_at", { ascending: false }).limit(30),
+    db.rpc("get_email_delivery_quota"),
   ]);
   const flags = new Map(settings.data?.map((row) => [row.setting_key, row.enabled]));
+
+  const quotaUsage = quota.data as { used?: number; limit?: number } | null;
+  const usedSlots = quotaUsage?.used;
+  const slotLimit = quotaUsage?.limit;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -43,6 +48,17 @@ export default async function NotificationSettingsPage({
 
       {status === "saved" && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Pengaturan tersimpan.</p>}
       {status === "error" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Gagal menyimpan pengaturan. Muat ulang halaman dan coba lagi.</p>}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" aria-labelledby="email-quota-heading">
+        <h2 id="email-quota-heading" className="text-lg font-bold text-slate-900">Kuota email 24 jam</h2>
+        {typeof usedSlots === "number" && typeof slotLimit === "number" ? (
+          <div className="mt-2 space-y-2">
+            <p className="text-sm font-semibold text-slate-900">{usedSlots} dari {slotLimit} slot terpakai</p>
+            <progress aria-label="Slot email terpakai" className="block h-2 w-full accent-[#245873]" value={usedSlots} max={slotLimit} />
+            <p className="text-sm text-slate-600">Slot mencakup email terkirim dan pengiriman yang sedang atau belum pasti diproses. Saat penuh, email tetap mengantre dan booking serta pembayaran diprioritaskan.</p>
+          </div>
+        ) : <p className="mt-2 text-sm text-slate-600">Penggunaan kuota belum dapat dimuat.</p>}
+      </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" aria-labelledby="email-settings-heading">
         <h2 id="email-settings-heading" className="text-lg font-bold text-slate-900">Pengaturan pengiriman</h2>
