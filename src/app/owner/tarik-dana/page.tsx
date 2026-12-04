@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth/helpers";
-import { getAllBookings } from "@/lib/services/booking";
+import { midtransIsLive } from "@/lib/midtrans/mode";
+import { formatIDR } from "@/lib/utils/currency";
 import { createClient } from "@/lib/supabase/server";
 import { OwnerPayoutClient } from "./OwnerPayoutClient";
 
@@ -13,13 +14,10 @@ export default async function OwnerTarikDanaPage() {
   const user = await requireOwner("/owner/tarik-dana");
   const db = await createClient();
 
-  // Hitung saldo dari booking
-  const bookings = await getAllBookings();
-  const totalRevenue = bookings
-    .filter((b) => ["settlement", "dp_paid"].includes(b.payment_status))
-    .reduce((sum, b) => sum + b.amount_paid, 0);
-
-  const availableBalance = Math.round(totalRevenue * 0.85);
+  const live = midtransIsLive();
+  const balance = await db.rpc("get_my_fleet_balance", { p_mode: live ? "production" : "sandbox" });
+  if (balance.error) return <p className="notice-error">Saldo belum dapat dimuat.</p>;
+  const wallet = balance.data as { pending: number; available: number; reserved: number; transferred: number; unreconciled: number };
 
   // Ambil riwayat penarikan dana owner dari database
   const { data: rawRequests } = await db
@@ -51,8 +49,15 @@ export default async function OwnerTarikDanaPage() {
         </p>
       </div>
 
+      {!live && <p className="rounded-xl bg-amber-100 p-3 text-sm text-amber-950">SIMULASI. Saldo Sandbox tidak dapat dicairkan sebagai uang nyata.</p>}
+      {wallet.unreconciled > 0 && <p className="text-sm text-slate-600">Riwayat sebelumnya masih perlu direkonsiliasi.</p>}
+      <dl className="grid gap-2 rounded-xl border p-4 text-sm sm:grid-cols-3">
+        <div><dt>Pendapatan tertunda</dt><dd>{formatIDR(wallet.pending)}</dd></div>
+        <div><dt>Dalam pencairan</dt><dd>{formatIDR(wallet.reserved)}</dd></div>
+        <div><dt>Sudah diproses</dt><dd>{formatIDR(wallet.transferred)}</dd></div>
+      </dl>
       <OwnerPayoutClient
-        availableBalance={availableBalance}
+        availableBalance={wallet.available}
         initialRequests={rawRequests || []}
         prefill={prefill}
       />

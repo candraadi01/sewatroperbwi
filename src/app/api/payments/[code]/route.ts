@@ -73,6 +73,7 @@ export async function POST(
         "payment_received",
         "confirmed",
         "in_progress",
+        "completed",
       ].includes(b.status) ||
       b.outstanding < 1
     )
@@ -89,7 +90,7 @@ export async function POST(
         p_user_id: user.id,
         p_key: input.data.idempotencyKey,
       });
-      if (r.error) throw new RequestError("Pelunasan belum dapat dibuat.", 409);
+      if (r.error) throw new RequestError("Pelunasan belum dapat dibuat. Hubungi Admin jika tenggat berakhir atau tagihan perlu ditinjau.", 409);
       const v = r.data as { booking: StoredBooking; attempt: PaymentAttempt };
       booking = v.booking;
       attempt = v.attempt;

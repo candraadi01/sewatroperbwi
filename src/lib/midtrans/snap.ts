@@ -4,6 +4,7 @@ export interface CreateSnapTransactionParams {
   orderId: string;
   bookingCode: string;
   grossAmount: number;
+  expiresAt?: string | null;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -33,6 +34,8 @@ export async function createSnapTransaction(
     if (webhook.protocol !== "https:" || webhook.href !== new URL("/api/webhooks/midtrans", site).href)
       throw new Error("URL webhook Sandbox tidak valid.");
   }
+  const remainingMinutes = p.expiresAt ? Math.floor((Date.parse(p.expiresAt)-Date.now())/60000) : null;
+  if (remainingMinutes !== null && (!Number.isFinite(remainingMinutes) || remainingMinutes < 1)) throw new Error("Waktu tagihan berakhir.");
   const response = await fetch(
     `https://app.${live ? "" : "sandbox."}midtrans.com/snap/v1/transactions`,
     {
@@ -58,6 +61,7 @@ export async function createSnapTransaction(
           name: i.name.slice(0, 50),
         })),
         credit_card: { secure: true },
+        ...(remainingMinutes === null ? {} : { expiry: { unit: "minute", duration: Math.min(remainingMinutes,10080) } }),
         callbacks: { finish: finishUrl },
         gopay: { enable_callback: true, callback_url: finishUrl },
       }),

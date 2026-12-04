@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, CalendarDays, MapPin, Search, Users } from "lucide-react";
-import type { DateScheduleItem } from "@/lib/services/schedule";
+import { ArrowRight, CalendarDays, MapPin, Search, Users } from "lucide-react";
 import { HeroDatePicker } from "./HeroDatePicker";
 import { FleetShowcase, type FleetSlide } from "./FleetShowcase";
 import styles from "./cinematic.module.css";
@@ -26,24 +26,12 @@ export function CinematicHero({ destinations, heading, accent, description, back
   const [destination, setDestination] = useState("");
   const [date, setDate] = useState("");
   const [passengers, setPassengers] = useState("");
-  const [schedules, setSchedules] = useState<DateScheduleItem[]>([]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const format = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" });
-    const start = format.format(new Date());
-    const end = format.format(new Date(Date.now() + 35 * 86400000));
-    fetch(`/api/schedule/availability?start=${start}&end=${end}`, { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((result) => {
-        if (!controller.signal.aborted && result?.success && Array.isArray(result.data)) setSchedules(result.data);
-      })
-      .catch(() => { /* Date selection remains available without schedule hints. */ });
-    return () => controller.abort();
-  }, []);
+  const [searchError, setSearchError] = useState(false);
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!date || !passengers) { setSearchError(true); return; }
+    setSearchError(false);
     const params = new URLSearchParams();
     if (destination) params.set("destinasi", destination);
     if (date) params.set("date", date);
@@ -69,9 +57,9 @@ export function CinematicHero({ destinations, heading, accent, description, back
             {language === "id" ? description : t("hero_description", description)}
           </p>
           <div className={styles.heroActions}>
-            <a href="#armada" className={styles.secondary}>
-              {t("hero_action_fleet", "Lihat armada")} <ArrowDown size={17} />
-            </a>
+            <Link href="/armada" className={styles.secondary}>
+              {t("hero_action_fleet", "Lihat armada")} <ArrowRight size={17} />
+            </Link>
           </div>
         </div>
         <FleetShowcase key={fleet.map(({ name, photo }) => name + photo).join("|")} slides={fleet} />
@@ -92,7 +80,7 @@ export function CinematicHero({ destinations, heading, accent, description, back
             <CalendarDays size={20} aria-hidden="true" />
             <div className={styles.dateField}>
               <span>{t("search_date_label", "Tanggal sewa")}</span>
-              <HeroDatePicker value={date} onChange={setDate} schedules={schedules} />
+              <HeroDatePicker value={date} onChange={setDate} schedules={[]} />
             </div>
           </div>
           <div className={styles.searchField}>
@@ -109,6 +97,7 @@ export function CinematicHero({ destinations, heading, accent, description, back
           </div>
           <button type="submit" className={styles.primary}><Search size={18} /> {language === "id" ? "Cek ketersediaan" : t("search_submit", "Cari trip")}</button>
         </form>
+        {searchError && <p role="alert" className="mt-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-950">{language === "id" ? "Pilih tanggal dan jumlah peserta." : "Select a date and party size."}</p>}
       </div>
     </section>
   );

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
+import { fleetDemoAllowed } from "@/lib/services/fleet-demo";
+import { midtransIsLive } from "@/lib/midtrans/mode";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createBookingSchema } from "@/lib/validations/requests";
@@ -54,6 +56,8 @@ export async function POST(request: Request) {
     ]);
     const payload = {
       user_id: user.id,
+      fleet_demo_allowed: fleetDemoAllowed(user.email),
+      payment_environment: midtransIsLive() ? "production" : "sandbox",
       product_id: p.productId,
       service_date: p.serviceDate,
       start_time: p.startTime,
@@ -92,7 +96,7 @@ export async function POST(request: Request) {
         .update(JSON.stringify({ ...p, idempotencyKey: undefined }))
         .digest("hex"),
     };
-    const { data, error } = await db.rpc("reserve_booking", { p: payload });
+    const { data, error } = await db.rpc("reserve_fleet_aware_booking", { p: payload });
     if (error)
       throw new RequestError(
         "Pesanan belum dapat disimpan. Periksa kuota dan promo atau hubungi admin.",

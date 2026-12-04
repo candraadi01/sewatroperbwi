@@ -18,20 +18,22 @@ export const serviceLabels = {
 export function ProductCard({
   product: p,
   date,
+  passengers,
   isClosed = false,
   compact = false,
 }: {
   product: Product;
   date?: string;
+  passengers?: number;
   isClosed?: boolean;
   closedReason?: string;
   compact?: boolean;
 }) {
   const { language, t } = useLanguage();
-  const productUrl = date
-    ? `/sewa/${p.slug}?date=${encodeURIComponent(date)}`
-    : `/sewa/${p.slug}`;
-
+  const query = new URLSearchParams();
+  if (date) query.set("date", date);
+  if (passengers) query.set("peserta", String(passengers));
+  const productUrl = `/sewa/${p.slug}${query.size ? "?" + query : ""}`;
   let rawImg = p.images?.[0] || "/images/landing/tour-trooper-baluran-savana.jpg";
   if (rawImg.includes("tour-baluran.jpg")) {
     rawImg = "/images/landing/tour-trooper-baluran-savana.jpg";

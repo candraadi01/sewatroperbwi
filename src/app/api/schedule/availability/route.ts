@@ -1,3 +1,5 @@
+import { requireAdmin } from "@/lib/auth/helpers";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { getScheduleRange } from "@/lib/services/schedule";
 
@@ -18,7 +20,14 @@ export async function GET(request: Request) {
     const end = searchParams.get("end") || defaultEnd;
     const productId = searchParams.get("productId") || undefined;
 
-    const data = await getScheduleRange(start, end, productId);
+    if (!z.iso.date().safeParse(start).success || !z.iso.date().safeParse(end).success ||
+        end < start || Date.parse(end) - Date.parse(start) > 90 * 86400000 ||
+        (productId && !z.uuid().safeParse(productId).success)) {
+      return NextResponse.json({ success: false, error: "Rentang jadwal tidak valid." }, { status: 400 });
+    }
+    const legacy = searchParams.get("legacy") === "1";
+    if (legacy) await requireAdmin();
+    const data = await getScheduleRange(start, end, productId, legacy);
 
     return NextResponse.json(
       { success: true, data },

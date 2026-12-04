@@ -9,6 +9,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { resolveProductCoordinates } from "@/lib/utils/destinations";
 export interface CatalogFilterOptions {
+  includeFleet?: boolean;
   categorySlug?: string;
   serviceType?: string;
   search?: string;
@@ -152,6 +153,7 @@ export const getProducts = cache(
             "*,pricing_rules(base_price,is_active,priority,date_start,date_end,applicable_days,price_unit)",
           )
           .eq("status", "active");
+        if (!options?.includeFleet) query = query.is("fleet_vehicle_id", null);
         if (options?.serviceType)
           query = query.eq("service_type", options.serviceType);
         const { data, error } = await query.order("sort_order").limit(200);
@@ -344,7 +346,7 @@ const SLUG_ALIASES: Record<string, string> = {
 
 export const getProductBySlug = cache(
   async (slug: string): Promise<Product | null> => {
-    const products = await getProducts();
+    const products = await getProducts({ includeFleet: slug.startsWith("armada-") });
     // 1. Cocokkan langsung dengan slug produk di database
     let found = products.find((p) => p.slug === slug);
     if (found) return found;
@@ -374,7 +376,7 @@ export const getProductBySlug = cache(
 
 export const getProductById = cache(
   async (id: string): Promise<Product | null> => {
-    const products = await getProducts();
+    const products = await getProducts({ includeFleet: true });
     const found = products.find((p) => p.id === id);
     if (found) return found;
     return SAMPLE_PRODUCTS.find((p) => p.id === id) ?? null;

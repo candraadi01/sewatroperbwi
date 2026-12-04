@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { canIssueTripTicket } from "@/lib/booking-documents";
 import {
   Calendar,
   Clock,
@@ -417,7 +418,7 @@ export function BuyerPesananClient({
                       )}
 
                       {/* TOMBOL PELUNASAN JIKA SUDAH DP */}
-                      {isConfirmed && !isFullyPaid && (order.remaining_amount ?? 0) > 0 && (
+                      {(isConfirmed || order.booking_status === "completed") && !isFullyPaid && (order.remaining_amount ?? 0) > 0 && (
                         <Link
                           href={`/buyer/pesanan/${order.id}`}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition"
@@ -428,7 +429,7 @@ export function BuyerPesananClient({
                       )}
 
                       {/* FITUR 2: TOMBOL E-TIKET */}
-                      {isConfirmed && (
+                      {canIssueTripTicket(order.booking_status) && (order.amount_paid ?? 0) > 0 && (
                         <Link
                           href={`/buyer/pesanan/${order.id}/tiket`}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#e9f3f7] dark:bg-neutral-800 text-[#327691] dark:text-[#8abbd0] hover:bg-[#d5e9f1] text-xs font-bold transition"
@@ -439,7 +440,7 @@ export function BuyerPesananClient({
                       )}
 
                       {/* TOMBOL NOTA / KWITANSI */}
-                      {(isConfirmed || (order.amount_paid ?? 0) > 0) && (
+                      {((order.amount_paid ?? 0) > 0) && (
                         <Link
                           href={`/buyer/pesanan/${order.id}/nota`}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-emerald-600 dark:border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-bold transition shadow-2xs"

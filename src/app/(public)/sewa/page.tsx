@@ -1,3 +1,4 @@
+import { canSeeDemoFleet } from "@/lib/services/fleet-demo";
 import styles from "@/components/landing/cinematic.module.css";
 import Link from "next/link";
 import { getCategories, getProducts } from "@/lib/services/catalog";
@@ -5,7 +6,7 @@ import { getDestinations } from "@/lib/services/destinations";
 import { ProductCard, serviceLabels } from "@/components/ProductCard";
 import { Calendar } from "lucide-react";
 import { createPublicClient } from "@/lib/supabase/public";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { z } from "zod";
 
 export default async function Catalog({
   searchParams,
@@ -14,7 +15,9 @@ export default async function Catalog({
 }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
-  const date = typeof params.date === "string" ? params.date : "";
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const requestedDate = z.iso.date().safeParse(params.date);
+  const date = requestedDate.success && requestedDate.data >= today ? requestedDate.data : "";
   const kategori =
     typeof params.kategori === "string"
       ? params.kategori
@@ -54,32 +57,54 @@ export default async function Catalog({
     serviceType: service,
     sort: sort as "popular" | "price_asc" | "price_desc" | "duration_asc",
   }), getCategories(), getDestinations()]);
-  const products = peserta ? matches.filter((product) => product.passenger_capacity >= peserta) : matches;
+  const candidates = peserta ? matches.filter((product) => product.passenger_capacity >= peserta) : matches;
 
   const hasActiveFilter = Boolean(q || kategori || destinasi || durasi || peserta || service || (sort && sort !== "popular"));
   const isSearchFiltered = Boolean(date || hasActiveFilter);
 
-  // Periksa status ketersediaan tanggal jika buyer mencari dengan parameter tanggal
-  const closedProductIds = new Set<string>();
-  let isGlobalClosed = false;
-
-  if (date && isSupabaseConfigured()) {
-    try {
-      const supabase = createPublicClient();
-      const { data: blackouts } = await supabase
-        .from("blackout_dates")
-        .select("product_id")
-        .eq("date", date);
-
-      (blackouts || []).forEach((b) => {
-        if (!b.product_id) isGlobalClosed = true;
-        else closedProductIds.add(b.product_id);
+  let availableFleet: { id: string; name: string; is_fixture: boolean }[] = [];
+  let unavailable = false;
+  let products = candidates;
+  let alternativeDates: string[] = [];
+  if (date) {
+    const db = createPublicClient();
+    const openOn = async (product: (typeof candidates)[number], day: string) => {
+      if (product.is_sample_data) return false;
+      const time = product.default_start_time?.match(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]/)?.[0] ?? "08:00";
+      const { data, error } = await db.rpc("fleet_product_open_units", {
+        p_product: product.id,
+        p_date: day,
+        p_start: time,
+        p_passengers: peserta || 1,
+        p_include_fixture: await canSeeDemoFleet(),
       });
-    } catch (e) {
-      console.error("Gagal memeriksa ketersediaan tanggal:", e);
+      if (error) throw new Error("Ketersediaan tidak dapat diperiksa");
+      return Number(data) > 0;
+    };
+    if (!destinasi) {
+      const { data } = await db.rpc("public_fleet_catalog", {
+        p_date: date,
+        p_passengers: peserta || 1,
+        p_include_fixture: await canSeeDemoFleet(),
+      });
+      if (Array.isArray(data)) availableFleet = data as typeof availableFleet;
+    }
+    try {
+      const results = await Promise.all(candidates.map((product) => openOn(product, date)));
+      products = candidates.filter((_, index) => results[index]);
+      if (!products.length && candidates.length) {
+        for (let offset = 1; offset <= 3; offset++) {
+          const day = new Date(Date.parse(date) + offset * 86400000).toISOString().slice(0, 10);
+          const alternatives = await Promise.all(candidates.map((product) => openOn(product, day)));
+          if (alternatives.includes(true)) alternativeDates.push(day);
+        }
+      }
+    } catch {
+      unavailable = true;
+      products = [];
+      alternativeDates = [];
     }
   }
-
   return (
     <div className={`${styles.landing} ${styles.publicPageBackdrop} min-h-screen py-6 md:py-16 font-sans`}>
       <div className="container-app">
@@ -114,6 +139,7 @@ export default async function Catalog({
           )}
         </div>
 
+        {params.date && !date && <p role="alert" className="mt-3 text-sm">Pilih tanggal keberangkatan yang berlaku.</p>}
         <details className="mt-5" open={!isSearchFiltered}>
           <summary className="min-h-11 cursor-pointer content-center rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 font-semibold text-[color:var(--ink)]">
             Filter paket
@@ -249,23 +275,43 @@ export default async function Catalog({
           )}
         </div>
 
+        {availableFleet.length > 0 && <section className="mb-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4" aria-labelledby="available-fleet-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="available-fleet-title" className="text-lg font-bold">Unit Trooper tersedia</h2>
+            <Link className="text-sm font-semibold underline" href={"/armada?date=" + date + "&peserta=" + (peserta || 1)}>Lihat daftar armada</Link>
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {availableFleet.slice(0, 4).map((unit) => <li key={unit.id}>
+              <Link className="inline-flex min-h-11 items-center rounded-lg border border-[var(--line)] px-3 text-sm" href={"/sewa/armada-" + unit.id + "?date=" + date + "&peserta=" + (peserta || 1)}>
+                {unit.name}{unit.is_fixture ? " · Demo" : ""}
+              </Link>
+            </li>)}
+          </ul>
+        </section>}
         {/* Product Cards Grid */}
         {products.length ? (
           <div className={styles.contentGrid}>
-            {products.map((p) => {
-              const isClosed = isGlobalClosed || closedProductIds.has(p.id);
-              return <ProductCard compact key={p.id} product={p} date={date} isClosed={isClosed} />;
-            })}
+            {products.map((p) => <ProductCard compact key={p.id} product={p} date={date} passengers={peserta} />)}
           </div>
         ) : (
           <div className="bg-[var(--surface)] rounded-2xl p-12 text-center border border-[var(--line)]">
             <h2 className="text-lg font-bold text-[color:var(--ink)]">
-              Belum ada paket yang sesuai dengan pencarian.
+              {unavailable ? "Ketersediaan paket belum dapat diperiksa." : "Belum ada paket yang sesuai dengan pencarian."}
             </h2>
             <p className="mt-2 text-xs text-[color:var(--mist)]">
-              Coba kata kunci lain atau hubungi admin untuk paket custom trip.
+              {date ? "Coba pilihan tanggal atau cek sewa armada." : "Coba kata kunci atau tujuan lain."}
             </p>
-            <Link
+            {alternativeDates.length > 0 && <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {alternativeDates.map((day) => {
+                const next = new URLSearchParams();
+                Object.entries(params).forEach(([key, value]) => { if (typeof value === "string") next.set(key, value); });
+                next.set("date", day);
+                return <Link key={day} className="rounded-lg border px-3 py-2 text-sm" href={"/sewa?" + next.toString()}>
+                  {new Date(day + "T00:00:00Z").toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" })}
+                </Link>;
+              })}
+            </div>}
+            {date && <Link className="mt-3 block text-sm underline" href={`/armada?date=${date}&peserta=${peserta || 1}`}>Cek sewa armada</Link>}            <Link
               href="/sewa"
               className="mt-4 inline-block px-4 py-2 bg-[var(--gold)] text-[color:var(--on-gold)] text-xs font-bold rounded-xl hover:bg-[var(--gold-hover)] transition"
             >

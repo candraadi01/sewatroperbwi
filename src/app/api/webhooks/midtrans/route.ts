@@ -45,12 +45,15 @@ export async function POST(request: Request) {
       safe.merchant_id !== process.env.MIDTRANS_MERCHANT_ID
     )
       throw new RequestError("Merchant gateway tidak sesuai.", 403);
+    const fromProvider = safe.transaction_status === "capture" ? safe.transaction_time : safe.settlement_time;
+    const paidAt = fromProvider ? Date.parse(fromProvider.replace(" ", "T") + "+07:00") : NaN;
+    const providerPaidAt = Number.isFinite(paidAt) ? new Date(paidAt).toISOString() : null;
     const eventId = createHash("sha256")
       .update(JSON.stringify(safe))
       .digest("hex");
     const db = await createAdminClient();
-    const { data, error } = await db.rpc("apply_midtrans_event", {
-      p: { ...safe, event_id: eventId },
+    const { data, error } = await db.rpc("apply_midtrans_event_with_deadline", {
+      p: { ...safe, event_id: eventId, provider_paid_at: providerPaidAt },
     });
     if (error) {
       console.error("[midtrans] durable event failed", error.code);

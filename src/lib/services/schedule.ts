@@ -1,3 +1,4 @@
+import { canSeeDemoFleet } from "@/lib/services/fleet-demo";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -6,6 +7,7 @@ export interface DateScheduleItem {
   date: string; // YYYY-MM-DD
   isAvailable: boolean;
   reason?: string;
+  needsConfirmation?: boolean;
   bookedUnits: number;
   maxUnits: number;
   blackoutId?: string;
@@ -19,10 +21,30 @@ export interface DateScheduleItem {
 export async function getScheduleRange(
   startDate: string,
   endDate: string,
-  productId?: string
+  productId?: string,
+  legacy = false
 ): Promise<DateScheduleItem[]> {
+  if (!legacy) {
+    if (!productId) return [];
+    const db = createPublicClient();
+    const { data, error } = await db.rpc("fleet_product_calendar", {
+      p_product: productId,
+      p_start: startDate,
+      p_end: endDate,
+      p_include_fixture: await canSeeDemoFleet(),
+    });
+    if (error) throw new Error("Jadwal armada belum dapat dimuat");
+    const dates = Array.isArray(data) ? data as { service_date: string; available_units: number; needs_confirmation: boolean }[] : [];
+    return dates.map(({ service_date, available_units, needs_confirmation }) => ({
+      date: service_date,
+      isAvailable: available_units > 0 || needs_confirmation === true,
+      needsConfirmation: needs_confirmation === true,
+      bookedUnits: 0,
+      maxUnits: available_units,
+    }));
+  }
   if (!isSupabaseConfigured()) {
-    return generateDefaultSchedule(startDate, endDate);
+    return [];
   }
 
   try {
@@ -101,15 +123,15 @@ export async function getScheduleRange(
       const isBlackout = blackoutMap.has(dateStr);
       const quota = quotaMap.get(dateStr);
       const booked = activeBookingsCount.get(dateStr) || quota?.bookedUnits || 0;
-      const max = quota?.maxUnits || 10; // Default 10 armada Trooper per hari jika tidak diset
+      const max = quota?.maxUnits ?? 0;
 
       result.push({
         date: dateStr,
-        isAvailable: !isBlackout && booked < max,
+        isAvailable: !isBlackout && (max === 0 || booked < max),
         reason: isBlackout
           ? blackoutMap.get(dateStr)?.reason || "Jadwal ditutup oleh pengelola"
-          : booked >= max
-          ? "Kuota armada penuh (10/10 Unit)"
+          : max > 0 && booked >= max
+          ? "Kuota paket penuh"
           : undefined,
         bookedUnits: booked,
         maxUnits: max,
@@ -123,27 +145,8 @@ export async function getScheduleRange(
     return result;
   } catch (err) {
     console.error("[getScheduleRange] Error fetching schedule:", err);
-    return generateDefaultSchedule(startDate, endDate);
+    return [];
   }
-}
-
-/**
- * Fallback generator jika database belum terhubung
- */
-function generateDefaultSchedule(startDate: string, endDate: string): DateScheduleItem[] {
-  const result: DateScheduleItem[] = [];
-  const curr = new Date(startDate);
-  const end = new Date(endDate);
-  while (curr <= end) {
-    result.push({
-      date: curr.toISOString().slice(0, 10),
-      isAvailable: true,
-      bookedUnits: 0,
-      maxUnits: 10,
-    });
-    curr.setDate(curr.getDate() + 1);
-  }
-  return result;
 }
 
 /**
@@ -154,6 +157,7 @@ export async function setDateAvailability(params: {
   date: string;
   isAvailable: boolean;
   reason?: string;
+  needsConfirmation?: boolean;
   maxUnits?: number;
   productId?: string;
 }): Promise<{ success: boolean; message: string }> {
@@ -250,6 +254,7 @@ export async function bulkSetDateAvailability(params: {
   dates: string[];
   isAvailable: boolean;
   reason?: string;
+  needsConfirmation?: boolean;
   maxUnits?: number;
   productId?: string;
 }): Promise<{ success: boolean; count: number }> {

@@ -5,11 +5,14 @@ import { TrooperBrand } from "@/components/layout/TrooperBrand";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage() {
-  const testAccounts = [
-    { label: "Admin", email: process.env.DEV_TEST_ADMIN_EMAIL?.trim() || "admin@sewatrooperbwi.com", password: process.env.DEV_TEST_ADMIN_PASSWORD || "Password123!" },
-    { label: "Owner", email: process.env.DEV_TEST_OWNER_EMAIL?.trim() || "owner@sewatrooperbwi.com", password: process.env.DEV_TEST_OWNER_PASSWORD || "Password123!" },
-    { label: "Buyer", email: process.env.DEV_TEST_BUYER_EMAIL?.trim() || "buyer@sewatrooperbwi.com", password: process.env.DEV_TEST_BUYER_PASSWORD || "Password123!" },
-  ];
+  const testAccounts = process.env.NODE_ENV === "development"
+    ? (["Admin", "Owner", "Buyer"] as const).flatMap((label) => {
+        const prefix = "DEV_TEST_" + label.toUpperCase();
+        const email = process.env[prefix + "_EMAIL"]?.trim();
+        const password = process.env[prefix + "_PASSWORD"];
+        return email && password ? [{ label, email, password }] : [];
+      })
+    : [];
 
   return (
     <main className="grid min-h-svh bg-[#f6f6f3] text-[#192127] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

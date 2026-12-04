@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { midtransIsLive } from "@/lib/midtrans/mode";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAuthUser } from "@/lib/auth/helpers";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { idSchema } from "@/lib/validations/requests";
 import {
   assertSameOrigin,
@@ -34,34 +35,12 @@ export async function POST(request: Request) {
     }
 
     const { id, action, adminNotes, transferProofUrl } = parsed.data;
-    const db = await createClient();
-
-    let newStatus = "pending";
-    if (action === "approve") newStatus = "approved";
-    if (action === "reject") newStatus = "rejected";
-    if (action === "transfer") newStatus = "transferred";
-
-    const updatePayload: Record<string, unknown> = {
-      status: newStatus,
-      admin_notes: adminNotes || (action === "transfer" ? "Dana telah berhasil ditransfer ke rekening pemilik." : ""),
-      processed_at: new Date().toISOString(),
-    };
-
-    if (transferProofUrl) {
-      updatePayload.transfer_proof_url = transferProofUrl;
-    }
-
-    const { data: updated, error } = await db
-      .from("payout_requests")
-      .update(updatePayload)
-      .eq("id", id)
-      .select("id")
-      .maybeSingle();
-
-    if (error) {
-      throw new RequestError(`Gagal memperbarui status penarikan: ${error.message}`, 500);
-    }
-    if (!updated) throw new RequestError("Permohonan tidak ditemukan atau tidak dapat diproses oleh akun ini.", 404);
+    const db = await createAdminClient();
+    const { data: newStatus, error } = await db.rpc("admin_transition_fleet_payout", {
+      p_admin: user.id, p_id: id, p_mode: midtransIsLive() ? "production" : "sandbox",
+      p_action: action, p_reason: adminNotes, p_proof: transferProofUrl,
+    });
+    if (error) throw new RequestError("Perubahan status ditolak. Periksa status, mode, atau riwayat rekonsiliasi.", 409);
 
     revalidatePath("/admin/penarikan");
     revalidatePath("/owner/tarik-dana");

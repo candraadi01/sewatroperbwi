@@ -129,7 +129,7 @@ export function ScheduleCalendarManager({ portalType }: ScheduleCalendarManagerP
   async function fetchSchedule() {
     setLoading(true);
     try {
-      const url = `/api/schedule/availability?start=${startRange}&end=${endRange}${
+      const url = `/api/schedule/availability?legacy=1&start=${startRange}&end=${endRange}${
         selectedCatalogId ? `&productId=${encodeURIComponent(selectedCatalogId)}` : ""
       }`;
       const res = await fetch(url, { cache: "no-store" });

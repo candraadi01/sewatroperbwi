@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireBuyer } from "@/lib/auth/helpers";
-import { getBookingById } from "@/lib/services/booking";
+import { getBookingById, getVerifiedBookingPayments } from "@/lib/services/booking";
 import { formatIDR } from "@/lib/utils/currency";
 import { 
   Car, 
@@ -20,6 +20,7 @@ import {
   CreditCard,
   Receipt
 } from "lucide-react";
+import { canIssueTripTicket, summarizeVerifiedPayments } from "@/lib/booking-documents";
 import { PrintButton } from "./PrintButton";
 
 export const metadata = {
@@ -33,18 +34,18 @@ export default async function ETiketPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const user = await requireBuyer(`/buyer/pesanan/${encodeURIComponent(id)}/tiket`);
+  await requireBuyer(`/buyer/pesanan/${encodeURIComponent(id)}/tiket`);
   const booking = await getBookingById(id);
 
   if (!booking) {
     notFound();
   }
 
-  const isConfirmed = ["confirmed", "payment_received", "in_progress", "completed"].includes(booking.booking_status);
-  const isFullyPaid =
-    (booking.remaining_amount ?? 0) <= 0 ||
-    (booking.amount_paid ?? 0) >= (booking.total_amount ?? 0) ||
-    booking.payment_status === "settlement";
+  if (!canIssueTripTicket(booking.booking_status)) notFound();
+  const payments = await getVerifiedBookingPayments(booking.database_id);
+  if (!payments.length) notFound();
+  const { remaining, sandbox } = summarizeVerifiedPayments(booking.total_amount, payments);
+  const isFullyPaid = remaining === 0;
   const waDriverLink =
     booking.assigned_driver_phone && isFullyPaid
       ? `https://wa.me/62${booking.assigned_driver_phone.replace(/^0/, "")}?text=${encodeURIComponent(
@@ -84,7 +85,7 @@ export default async function ETiketPage({
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#327691]/40 border border-[#327691] text-xs font-bold uppercase tracking-wider text-sky-200">
                 <ShieldCheck size={14} />
-                <span>Official E-Ticket & Tour Voucher</span>
+                <span>{sandbox ? "SIMULASI MIDTRANS SANDBOX" : "E-Tiket & Voucher Perjalanan"}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
                 Sewa Trooper Banyuwangi
@@ -119,7 +120,7 @@ export default async function ETiketPage({
                 }`}
               >
                 <CheckCircle2 size={13} />
-                <span>{isFullyPaid ? "LUNAS & TERKONFIRMASI" : "DP TERBAYAR - MENUNGGU PELUNASAN"}</span>
+                <span>{isFullyPaid ? "LUNAS & TERKONFIRMASI" : "PERJALANAN TERKONFIRMASI ? TAGIHAN BELUM LUNAS"}</span>
               </span>
             </div>
             <span className="text-xs font-semibold text-[#53636d]">
@@ -200,15 +201,15 @@ export default async function ETiketPage({
                 <div>
                   <span className="text-[#8e9da5] font-semibold block">Nama Driver / Pemandu:</span>
                   <span className="font-bold text-sm text-[#1e293b] block mt-0.5">
-                    {booking.assigned_driver_name || "Pak Budi Santoso"}
+                    {booking.assigned_driver_name || "Menunggu informasi Admin"}
                   </span>
-                  <span className="text-[#53636d] block text-[11px]">Senior Driver 4x4 & Pemandu Lokal</span>
+                  <span className="text-[#53636d] block text-[11px]"></span>
                 </div>
 
                 <div>
                   <span className="text-[#8e9da5] font-semibold block">Unit Kendaraan & Plat Nomor:</span>
                   <span className="font-bold text-sm text-[#1e293b] block mt-0.5">
-                    {booking.assigned_vehicle_plate || "P 1982 XX"} · {booking.assigned_vehicle_model || "Isuzu Trooper 4x4 Offroad Edition"}
+                    {[booking.assigned_vehicle_model, booking.assigned_vehicle_plate].filter(Boolean).join(" ? ") || "Menunggu informasi Admin"}
                   </span>
                 </div>
               </div>
@@ -233,7 +234,7 @@ export default async function ETiketPage({
                   <div className="flex items-center gap-2">
                     <Lock size={14} className="text-amber-600 shrink-0" />
                     <span className="text-xs text-amber-900 font-medium">
-                      Kontak & WhatsApp Driver: <strong className="font-bold text-amber-950">Terkunci (Terbuka setelah Pelunasan Sisa)</strong>
+                      {isFullyPaid ? "Kontak sopir belum tersedia." : "Kontak sopir tersedia setelah pelunasan dan penetapan oleh Admin."}
                     </span>
                   </div>
                   <div className="print:hidden">
@@ -242,7 +243,7 @@ export default async function ETiketPage({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-xs"
                     >
                       <CreditCard size={13} />
-                      <span>Selesaikan Pelunasan</span>
+                      <span>Lihat detail pesanan</span>
                     </Link>
                   </div>
                 </div>

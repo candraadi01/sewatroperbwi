@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireBuyer } from "@/lib/auth/helpers";
-import { getBookingById } from "@/lib/services/booking";
-import { createClient } from "@/lib/supabase/server";
+import { getBookingById, getVerifiedBookingPayments } from "@/lib/services/booking";
+import { canIssueTripTicket } from "@/lib/booking-documents";
 import { PaymentReceiptView } from "@/components/booking/PaymentReceiptView";
 
 export const metadata = {
@@ -22,20 +22,14 @@ export default async function BuyerNotaPage({
     notFound();
   }
 
-  const db = await createClient();
-  const { data: attempts } = await db
-    .from("payment_attempts")
-    .select("*")
-    .eq("booking_id", booking.database_id)
-    .order("created_at", { ascending: false })
-    .limit(1);
+  const payments = await getVerifiedBookingPayments(booking.database_id);
 
   return (
     <PaymentReceiptView
       booking={booking}
-      paymentAttempt={attempts?.[0] || null}
+      payments={payments}
       backUrl="/buyer/pesanan"
-      ticketUrl={`/buyer/pesanan/${booking.id}/tiket`}
+      ticketUrl={canIssueTripTicket(booking.booking_status) ? "/buyer/pesanan/" + booking.id + "/tiket" : undefined}
     />
   );
 }

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { midtransIsLive } from "@/lib/midtrans/mode";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAuthUser } from "@/lib/auth/helpers";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import {
   assertSameOrigin,
   readJson,
@@ -12,6 +13,7 @@ import {
 
 const createPayoutSchema = z
   .object({
+    requestKey: z.string().uuid(),
     amount: z.number().int().min(100000, "Minimal penarikan adalah Rp 100.000"),
     bankName: z.string().trim().min(2, "Nama bank diperlukan").max(50),
     accountNumber: z.string().trim().min(4, "Nomor rekening minimal 4 digit").max(35),
@@ -22,7 +24,7 @@ const createPayoutSchema = z
 export async function GET() {
   try {
     const user = await getAuthUser();
-    if (!user || (!user.roles.includes("owner") && !user.roles.includes("admin"))) {
+    if (!user || !user.roles.includes("owner")) {
       throw new RequestError("Akses pemilik armada diperlukan.", 403);
     }
 
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
     const user = await getAuthUser();
-    if (!user || (!user.roles.includes("owner") && !user.roles.includes("admin"))) {
+    if (!user || !user.roles.includes("owner")) {
       throw new RequestError("Akses pemilik armada diperlukan.", 403);
     }
 
@@ -58,25 +60,13 @@ export async function POST(request: Request) {
       throw new RequestError(msg || "Data penarikan dana tidak valid.", 400);
     }
 
-    const { amount, bankName, accountNumber, accountHolder } = parsed.data;
-    const db = await createClient();
-
-    // Simpan permohonan ke tabel payout_requests
-    const { data: inserted, error } = await db
-      .from("payout_requests")
-      .insert({
-        owner_id: user.id,
-        amount,
-        bank_name: bankName,
-        account_number: accountNumber,
-        account_holder: accountHolder,
-      })
-      .select()
-      .single();
-
-    if (error) {
-      throw new RequestError(`Gagal membuat permohonan penarikan: ${error.message}`, 500);
-    }
+    const { amount, bankName, accountNumber, accountHolder, requestKey } = parsed.data;
+    const db = await createAdminClient();
+    const { data: inserted, error } = await db.rpc("request_owner_fleet_payout", {
+      p_owner: user.id, p_mode: midtransIsLive() ? "production" : "sandbox",
+      p_key: requestKey, p_amount: amount, p_bank: bankName, p_account: accountNumber, p_holder: accountHolder,
+    });
+    if (error) throw new RequestError("Permohonan tidak dapat diproses. Periksa saldo dan data rekening.", 409);
 
     revalidatePath("/owner/tarik-dana");
     revalidatePath("/admin/penarikan");

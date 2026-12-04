@@ -73,6 +73,8 @@ export const notificationSchema = z.object({
     "partial_refund",
     "authorize",
   ]),
+  transaction_time: z.string().max(40).optional(),
+  settlement_time: z.string().max(40).optional(),
   fraud_status: z.string().max(30).optional(),
   transaction_id: z.string().max(100).optional(),
   currency: z.literal("IDR").optional(),

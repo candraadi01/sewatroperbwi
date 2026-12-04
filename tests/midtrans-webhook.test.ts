@@ -174,12 +174,14 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       const order = decodeURIComponent(url.pathname.split("/")[2]);
       return Response.json(transactions.get(order));
     }
-    assert.equal(url.href, "https://supabase.example.test/rest/v1/rpc/apply_midtrans_event");
+    assert.equal(url.href, "https://supabase.example.test/rest/v1/rpc/apply_midtrans_event_with_deadline");
     rpcCalls++;
     const { p } = JSON.parse(String(init.body));
     try {
       await db.exec("SET ROLE service_role");
-      const result = await db.query<{ result: object }>("SELECT apply_midtrans_event($1::jsonb) AS result", [JSON.stringify(p)]);
+      const { rows: [schema] } = await db.query<{ has_new_rpc: boolean }>("SELECT to_regprocedure('public.apply_midtrans_event_with_deadline(jsonb)') IS NOT NULL AS has_new_rpc");
+      const rpc = schema.has_new_rpc ? "apply_midtrans_event_with_deadline" : "apply_midtrans_event";
+      const result = await db.query<{ result: object }>(`SELECT ${rpc}($1::jsonb) AS result`, [JSON.stringify(p)]);
       return Response.json(result.rows[0].result);
     } catch (error) {
       if (!(error instanceof Error) || error.message !== "Amount mismatch") throw error;
@@ -209,7 +211,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
   }
 
   async function state(booking: { id: string }) {
-    const { rows: [row] } = await db.query(
+    const { rows: [row] } = await db.query<{ status: string; amount_paid: number; outstanding: number; credits: number }>(
       `SELECT status, amount_paid, outstanding,
         (SELECT count(*)::int FROM payment_ledger WHERE booking_id=$1 AND entry_type='payment') AS credits
         FROM bookings WHERE id=$1`, [booking.id],
@@ -537,6 +539,210 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       { email: "owner@example.test" }, { email: "owner@example.test" }, { email: "owner@example.test" },
     ]);
   });
+  await t.test("fleet review, allocation, calendar and Sandbox payout stay scoped and transactional", async () => {
+    await db.exec("BEGIN");
+    try {
+      for (const file of ["027_fleet_publication_and_calendar.sql", "028_fleet_booking_allocation.sql", "029_fleet_earnings_and_payouts.sql", "030_booking_cancellation_and_sandbox_refunds.sql", "031_direct_fleet_booking.sql", "032_payment_deadlines_and_late_reconciliation.sql", "033_package_fleet_availability.sql"]) {
+        await db.exec(await readFile(new URL(file, migrations), "utf8"));
+      }
+      async function asFleetActor<T>(actor: string, run: () => Promise<T>) {
+        await db.exec("SAVEPOINT fleet_actor");
+        await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
+        await db.exec("SET LOCAL ROLE authenticated");
+        try {
+          const result = await run();
+          await db.exec("RESET ROLE; RESET request.jwt.claim.sub; RELEASE SAVEPOINT fleet_actor");
+          return result;
+        } catch (error) {
+          await db.exec("ROLLBACK TO fleet_actor; RELEASE SAVEPOINT fleet_actor");
+          throw error;
+        }
+      }
+      const draft = JSON.stringify({
+        name: "Trooper Uji", model: "Isuzu 4x4", seats: 6, photo: "/images/trooper-reference.jpg",
+        description: "Armada pengujian berkualitas untuk perjalanan wisata", facilities: "AC",
+        owner_base_price: 350000, rental_hours: 12, driver_included: true,
+      });
+      const { rows: [{ id }] } = await asFleetActor(owner, () => db.query<{id:string}>(
+        "SELECT owner_save_fleet_vehicle(NULL,$1::jsonb,true) AS id", [draft],
+      ));
+      assert.deepEqual((await asFleetActor(buyer, () => db.query("SELECT id FROM fleet_vehicles"))).rows, []);
+      const catalog = () => db.query("SELECT id,sale_price FROM public_fleet_catalog(NULL,6)");
+      assert.deepEqual((await catalog()).rows, []);
+      const review = (price: number) => db.query("SELECT admin_review_fleet_vehicle($1,$2::jsonb,'approve',$3,'')", [id,draft,price]);
+      const rejectsAs = async (actor: string, query: () => Promise<unknown>, expected: RegExp) => {
+        await db.exec("SAVEPOINT denied");
+        await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
+        await db.exec("SET LOCAL ROLE authenticated");
+        try { await assert.rejects(query(), expected); }
+        finally { await db.exec("ROLLBACK TO denied; RESET ROLE; RESET request.jwt.claim.sub; RELEASE SAVEPOINT denied"); }
+      };
+      await rejectsAs(owner, () => review(425000), /Admin required/);
+      await rejectsAs(admin, () => review(349999), /below owner agreement/);
+      await asFleetActor(admin, () => review(425000));
+      assert.deepEqual((await catalog()).rows, [{ id, sale_price: 425000 }]);
+
+      const slot = (kind: string) => db.query("SELECT set_fleet_calendar_days($1,'2027-01-01','2027-01-01',$2,'Uji')", [id,kind]);
+      await asFleetActor(owner, () => slot("maintenance"));
+      assert.deepEqual((await db.query("SELECT id FROM public_fleet_catalog('2027-01-01',6)")).rows, []);
+      await asFleetActor(owner, () => slot("available"));
+      const assign = (booking: string) => db.query("SELECT admin_assign_fleet($1,$2::uuid[])", [booking,[id]]);
+      await asFleetActor(admin, () => assign(dp.id));
+      await rejectsAs(admin, () => assign(full.id), /duplicate key|unique constraint/);
+      await rejectsAs(owner, () => slot("offline"), /already reserved/);
+      await asFleetActor(admin, () => db.query("SELECT admin_reschedule_fleet_booking($1,'2027-01-04','08:00','Uji pindah')",[dp.id]));
+      assert.deepEqual((await db.query("SELECT id FROM public_fleet_catalog('2027-01-04',1)")).rows, []);
+      assert.deepEqual((await db.query("SELECT id FROM public_fleet_catalog('2027-01-01',1)")).rows, []);
+
+      await db.query("UPDATE payment_attempts SET snap_redirect_url='https://app.sandbox.midtrans.com/snap/test' WHERE booking_id=$1 AND status IN ('captured','settlement')",[dp.id]);
+      const balance = (mode:string) => asFleetActor(owner, () => db.query<{amount:number}>(
+        "SELECT (get_my_fleet_balance($1)->>'available')::integer AS amount",[mode]
+      ));
+      assert.deepEqual((await balance("sandbox")).rows,[{amount:0}]);
+      await db.query("UPDATE bookings SET status='completed' WHERE id=$1",[dp.id]);
+      assert.deepEqual((await balance("sandbox")).rows,[{amount:350000}]);
+      assert.deepEqual((await balance("production")).rows,[{amount:0}]);
+      await db.exec("SET LOCAL ROLE service_role");
+      const key = randomUUID();
+      const request = (requestKey:string, amount:number) => db.query<{id:string}>(
+        "SELECT (request_owner_fleet_payout($1,'sandbox',$2,$3,'Bank Uji','1234','Owner Uji')).id",[owner,requestKey,amount],
+      );
+      const payout = (await request(key,250000)).rows[0];
+      assert.deepEqual((await request(key,250000)).rows,[payout]);
+      await db.exec("SAVEPOINT overdraw");
+      await assert.rejects(request(randomUUID(),150000),/Insufficient balance/);
+      await db.exec("ROLLBACK TO overdraw; RELEASE SAVEPOINT overdraw");
+      const step = (action:string) => db.query("SELECT admin_transition_fleet_payout($1,$2,'sandbox',$3,'','')", [admin,payout.id,action]);
+      await db.exec("SAVEPOINT payout_transition");
+      await assert.rejects(step("transfer"),/Invalid payout transition/);
+      await db.exec("ROLLBACK TO payout_transition; RELEASE SAVEPOINT payout_transition");
+      await step("approve");
+      await step("transfer");
+      await db.exec("RESET ROLE");
+      assert.deepEqual((await balance("sandbox")).rows,[{amount:100000}]);
+      const beforeCancel = await asFleetActor(buyer, () => db.query("SELECT request_booking_cancellation($1,'Perlu batalkan perjalanan')", [full.id]));
+      assert.equal(beforeCancel.rows.length, 1);
+      await asFleetActor(admin, () => db.query("SELECT review_booking_cancellation($1,true,'Diperiksa')", [full.id]));
+      const refundedState = await state(full);
+      assert.equal(refundedState.status, "refund_pending");
+      const { rows: [paidFull] } = await db.query<{id:string}>("UPDATE payment_attempts SET snap_redirect_url='https://app.sandbox.midtrans.com/snap/test' WHERE booking_id=$1 AND status IN ('captured','settlement') RETURNING id",[full.id]);
+      const refund = (key: string) => asFleetActor(admin, () => db.query(
+        "SELECT record_sandbox_booking_refund($1,100000,'Nominal diperiksa', $2,true) AS id",[paidFull.id,key],
+      ));
+      const refundKey = randomUUID();
+      const recorded = await refund(refundKey);
+      assert.deepEqual((await refund(refundKey)).rows, recorded.rows);
+      assert.equal((await state(full)).status, "refunded");
+      assert.deepEqual((await db.query("SELECT amount,description FROM payment_ledger WHERE booking_id=$1 AND entry_type='refund'",[full.id])).rows,
+        [{ amount:-100000,description:"Sandbox manual refund simulation" }]);
+      const direct = (await db.query<{id:string; price:number}>("SELECT p.id,r.base_price price FROM products p JOIN pricing_rules r ON r.product_id=p.id WHERE p.fleet_vehicle_id=$1",[id])).rows[0];
+      assert.equal(direct.price,425000);
+      async function directlyBook(key: string, productId = direct.id, date = "2027-01-09", amount = direct.price, demoAllowed = false) {
+        return db.query<{id:string}>(
+          "SELECT reserve_fleet_aware_booking($1)->'booking'->>'id' AS id",
+          [JSON.stringify({ user_id:buyer,product_id:productId,service_date:date,payment_environment:"sandbox",fleet_demo_allowed:demoAllowed,start_time:"08:00",num_units:1,num_passengers:2,
+            pickup_zone_id:"",pickup_address:"Uji",promo_id:"",promo_code:"",base_price:amount,pickup_cost:0,subtotal:amount,
+            discount_amount:0,total_amount:amount,dp_amount:Math.round(amount*0.3),dp_percentage:3000,contact_name:"Uji",contact_email:"buyer@example.test",
+            contact_phone:"081000000000",payment_choice:"dp",notes:"",price_snapshot:{},product_snapshot:{duration_minutes:720},
+            terms_snapshot:{},confirmation_hours:24,idempotency_key:key,request_hash:"fleet-test" })],
+        );
+      }
+      const directKey = randomUUID();
+      await db.exec("SET LOCAL ROLE service_role");
+      const { rows: [rental] } = await directlyBook(directKey);
+      assert.deepEqual((await directlyBook(directKey)).rows,[rental]);
+      await db.exec("SAVEPOINT competing_rental");
+      await assert.rejects(directlyBook(randomUUID()), /duplicate key|unique constraint/);
+      await db.exec("ROLLBACK TO competing_rental; RELEASE SAVEPOINT competing_rental; RESET ROLE");
+      assert.deepEqual((await db.query("SELECT owner_base_price,advertised_sale_price FROM fleet_booking_units WHERE booking_id=$1",[rental.id])).rows,
+        [{owner_base_price:350000,advertised_sale_price:425000}]);
+      const { rows: [packageProduct] } = await db.query<{product_id:string}>("SELECT product_id FROM bookings WHERE id=$1", [dp.id]);
+      const manualDate = "2027-01-11";
+      assert.deepEqual((await db.query("SELECT available_units,needs_confirmation FROM fleet_product_calendar($1,$2,$2)", [packageProduct.product_id,manualDate])).rows,
+        [{available_units:0,needs_confirmation:true}]);
+      await db.exec("SET LOCAL ROLE service_role");
+      const { rows: [manual] } = await directlyBook(randomUUID(), packageProduct.product_id, manualDate);
+      await db.exec("RESET ROLE");
+      assert.equal((await state(manual)).status, "pending_review");
+      assert.deepEqual((await db.query("SELECT vehicle_id FROM fleet_booking_units WHERE booking_id=$1",[manual.id])).rows,[]);
+      assert.deepEqual((await db.query("SELECT vehicle_id FROM fleet_booking_capacity WHERE booking_id=$1",[manual.id])).rows,[]);
+      await rejectsAs(owner, () => db.query("SELECT admin_set_fleet_package_vehicles($1,$2::uuid[])",[packageProduct.product_id,[id]]), /Admin required/);
+      await asFleetActor(admin, () => db.query("SELECT admin_set_fleet_package_vehicles($1,$2::uuid[])",[packageProduct.product_id,[id]]));
+      const countOn = (date: string, passengers: number) => db.query("SELECT fleet_product_open_units($1,$2,'08:00',$3) AS units",
+        [packageProduct.product_id,date,passengers]);
+      assert.deepEqual((await countOn("2027-01-09",2)).rows,[{units:0}]);
+      assert.deepEqual((await countOn("2027-01-10",7)).rows,[{units:0}]);
+      assert.deepEqual((await countOn("2027-01-10",2)).rows,[{units:1}]);
+      await db.exec("SET LOCAL ROLE service_role");
+      const packageKey = randomUUID();
+      const { rows:[packageBooking] } = await directlyBook(packageKey, packageProduct.product_id, "2027-01-10");
+      assert.deepEqual((await directlyBook(packageKey, packageProduct.product_id, "2027-01-10")).rows,[packageBooking]);
+      await db.exec("SAVEPOINT conflicting_booking");
+      await assert.rejects(directlyBook(randomUUID(), direct.id, "2027-01-10"), /duplicate key|unique constraint/);
+      await db.exec("ROLLBACK TO conflicting_booking; RELEASE SAVEPOINT conflicting_booking; RESET ROLE");
+      assert.deepEqual((await db.query("SELECT vehicle_id FROM fleet_booking_units WHERE booking_id=$1",[packageBooking.id])).rows,[]);
+      await asFleetActor(admin, () => db.query("SELECT approve_booking($1)",[packageBooking.id]));
+      assert.equal((await state(packageBooking)).status,"approved");
+      const { rows:[late] } = await db.query<{order_id:string;expected_amount:number}>(
+        "UPDATE payment_attempts SET expires_at=now()-interval '3 hours' WHERE booking_id=$1 RETURNING midtrans_order_id AS order_id,expected_amount", [packageBooking.id]);
+      assert.equal((await notify(publish(late.order_id, late.expected_amount))).status,200);
+      assert.equal((await state(packageBooking)).credits,0);
+      assert.deepEqual(await emailEvents(packageBooking,"payment:*"),[]);
+      assert.deepEqual((await db.query("SELECT process_result FROM webhook_events WHERE order_id=$1",[late.order_id])).rows,
+        [{process_result:"requires_reconciliation_after_deadline"}]);
+      const reviews = () => db.query("SELECT order_id,expected_amount FROM get_booking_late_payment_reviews($1)", [[packageBooking.id]]);
+      await rejectsAs(buyer, reviews, /Admin required/);
+      assert.deepEqual((await asFleetActor(admin, reviews)).rows,
+        [{order_id:late.order_id,expected_amount:late.expected_amount}]);
+      await asFleetActor(admin, () => db.query("SELECT reject_booking($1,'Tidak tersedia')",[packageBooking.id]));
+      assert.deepEqual((await countOn("2027-01-10",2)).rows,[{units:1}]);
+      await db.query("UPDATE bookings SET status='completed',amount_paid=150000,outstanding=350000,balance_payment_expires_at=now()-interval '1 hour' WHERE id=$1",[dp.id]);
+      await db.exec("SAVEPOINT closed_deadline");
+      await assert.rejects(db.query("SELECT prepare_balance_payment($1,$2,$3)",[dp.id,buyer,randomUUID()]), /deadline expired/);
+      await db.exec("ROLLBACK TO closed_deadline; RELEASE SAVEPOINT closed_deadline");
+      await asFleetActor(admin, () => db.query("SELECT admin_extend_balance_deadline($1,now()+interval '1 day','Tenggat uji')",[dp.id]));
+      const { rows:[balanceInvoice] } = await db.query(
+        "SELECT (prepare_balance_payment($1,$2,$3)->'attempt'->>'expected_amount')::integer AS amount",[dp.id,buyer,randomUUID()]);
+      assert.deepEqual(balanceInvoice,{amount:350000});
+      const seed = (await readFile(new URL("../scripts/seed-fleet-demo.sql", import.meta.url), "utf8"))
+        .replace(/^BEGIN;\r?$/m, "").replace(/^COMMIT;\r?$/m, "");
+      const emailCount = (await db.query("SELECT count(*) FROM transactional_email_outbox")).rows;
+      await db.exec(seed);
+      assert.deepEqual((await db.query("SELECT publication_status,count(*)::int FROM fleet_vehicles WHERE is_fixture GROUP BY 1 ORDER BY 1")).rows,
+        [{publication_status:"draft",count:1},{publication_status:"pending",count:1},{publication_status:"published",count:2}]);
+      assert.deepEqual((await db.query("SELECT id,sale_price FROM public_fleet_catalog(NULL,6)")).rows,[{id,sale_price:425000}]);
+      assert.equal((await db.query("SELECT id FROM public_fleet_catalog(NULL,1,true) WHERE is_fixture")).rows.length,2);
+      await db.exec(seed);
+      assert.equal((await db.query("SELECT id FROM fleet_vehicles WHERE is_fixture")).rows.length,4);
+      assert.deepEqual((await db.query("SELECT count(*) FROM transactional_email_outbox")).rows,emailCount);
+      assert.deepEqual((await asFleetActor(buyer, () => db.query("SELECT * FROM get_my_fleet_trips()"))).rows,[]);
+      assert.equal((await asFleetActor(owner, () => db.query("SELECT * FROM get_my_fleet_trips()"))).rows.length,2);
+      const { rows: [demo] } = await db.query<{ id:string; amount:number }>(
+        "SELECT p.id,r.base_price AS amount FROM products p JOIN fleet_vehicles v ON v.id=p.fleet_vehicle_id JOIN pricing_rules r ON r.product_id=p.id WHERE v.is_fixture AND v.published IS NOT NULL ORDER BY p.id LIMIT 1",
+      );
+      await db.exec("SET LOCAL ROLE service_role; SAVEPOINT demo_unauthorized");
+      await assert.rejects(directlyBook(randomUUID(),demo.id,"2027-02-08",demo.amount), /Vehicle is unavailable/);
+      await db.exec("ROLLBACK TO demo_unauthorized; RELEASE SAVEPOINT demo_unauthorized");
+      const { rows:[demoBooking] } = await directlyBook(randomUUID(),demo.id,"2027-02-08",demo.amount,true);
+      await db.exec("RESET ROLE");
+      assert.deepEqual((await db.query("SELECT fleet_demo_allowed FROM bookings WHERE id=$1",[demoBooking.id])).rows,[{fleet_demo_allowed:true}]);
+      const otherOwner = randomUUID();
+      await db.query("INSERT INTO auth.users(id,email) VALUES($1,'other-owner@example.test')",[otherOwner]);
+      await db.query("INSERT INTO user_roles(user_id,role) VALUES($1,'owner')",[otherOwner]);
+      assert.deepEqual((await asFleetActor(otherOwner, () => db.query("SELECT id FROM fleet_vehicles"))).rows,[]);
+      assert.deepEqual((await asFleetActor(otherOwner, () => db.query("SELECT * FROM get_my_fleet_trips()"))).rows,[]);
+
+      const payoutAccess = () => db.query("SELECT has_any_column_privilege('authenticated','public.payout_requests','INSERT') AS add, has_any_column_privilege('authenticated','public.payout_requests','UPDATE') AS edit");
+      assert.deepEqual((await payoutAccess()).rows, [{add:true,edit:true}]);
+      await db.exec(await readFile(new URL("034_retire_legacy_payout_writes.sql", migrations), "utf8"));
+      assert.deepEqual((await payoutAccess()).rows, [{add:false,edit:false}]);
+      await rejectsAs(otherOwner, () => slot("maintenance"), /Vehicle unavailable/);
+      await rejectsAs(otherOwner, () => db.query("SELECT owner_save_fleet_vehicle($1,$2::jsonb,true)",[id,draft]), /Vehicle unavailable/);
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  });
+
   await t.test("client session identities cannot escalate or execute backend RPCs", async () => {
     for (const role of ["anon", "authenticated"]) {
       await db.exec(`BEGIN; SET LOCAL SESSION AUTHORIZATION ${role}; SAVEPOINT role_probe`);

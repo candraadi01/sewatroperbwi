@@ -276,7 +276,7 @@ export function HeroDatePicker({
                       ? "bg-neutral-800 text-white font-extrabold hover:bg-neutral-900"
                       : "text-[color:var(--ink)] hover:bg-[var(--raised)] hover:text-[color:var(--gold)]"
                   }`}
-                  title="Jadwal Ready Siap Booking"
+                  title={schedule?.needsConfirmation || !schedule ? "Ketersediaan menunggu konfirmasi" : "Tersedia untuk diajukan"}
                 >
                   {cell.dayNum}
                 </button>
@@ -289,7 +289,7 @@ export function HeroDatePicker({
             <div className="flex items-center gap-2.5">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>Tersedia</span>
+                <span>Dapat dipilih</span>
               </span>
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-neutral-300" />

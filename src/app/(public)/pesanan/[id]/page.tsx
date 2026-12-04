@@ -1,4 +1,6 @@
+import { canIssueTripTicket } from "@/lib/booking-documents";
 import Link from "next/link";
+import { BookingCancellation } from "@/components/booking/BookingCancellation";
 import { notFound } from "next/navigation";
 import { requireBuyer } from "@/lib/auth/helpers";
 import { getBookingById } from "@/lib/services/booking";
@@ -34,9 +36,10 @@ function formatIndonesianDate(dateStr: string) {
 }
 
 export default async function Order({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ cancel?: string }>;
 }) {
   const { id } = await params;
   await requireBuyer("/pesanan/" + encodeURIComponent(id));
@@ -56,10 +59,7 @@ export default async function Order({
     !!b.approval_expires_at &&
     new Date(b.approval_expires_at) < new Date();
 
-  const isPaid =
-    b.amount_paid > 0 ||
-    ["confirmed", "payment_received", "in_progress"].includes(b.booking_status);
-
+  const isPaid = b.amount_paid > 0;
   const isFullyPaid =
     isPaid && (b.remaining_amount <= 0 || b.amount_paid >= b.total_amount);
 
@@ -72,7 +72,10 @@ export default async function Order({
     "completed",
   ].includes(b.booking_status);
 
-  const isCancelled = ["cancelled", "rejected"].includes(b.booking_status);
+  const isCancelled = ["cancelled_by_buyer", "cancelled_by_admin", "refund_pending", "refunded"].includes(b.booking_status);
+  const requestedAt = new Date().getTime();
+  const expiredBalance = Boolean(b.balance_deadline && Date.parse(b.balance_deadline) <= requestedAt);
+  const { cancel } = await searchParams;
 
   return (
     <div className="bg-[#f8fafc] min-h-screen pb-16 font-sans">
@@ -213,13 +216,14 @@ export default async function Order({
           {/* Action jika sudah bayar: Akses Tiket & Kwitansi */}
           {isPaid && (
             <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-center gap-2.5 flex-wrap">
+              {canIssueTripTicket(b.booking_status) && (
               <Link
                 href={`/buyer/pesanan/${b.id}/tiket`}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#327691] hover:bg-[#265b70] text-white font-bold text-xs transition shadow-2xs"
               >
                 <Ticket size={14} />
                 <span>Buka E-Tiket Wisata</span>
-              </Link>
+              </Link>)}
               <Link
                 href={`/pesanan/${b.id}/nota`}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition border border-slate-200"
@@ -306,16 +310,15 @@ export default async function Order({
             </div>
 
             {/* Jika DP dan masih ada sisa pelunasan */}
-            {isPaid && b.remaining_amount > 0 && (
+            {isPaid && isApproved && b.remaining_amount > 0 && (
               <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2 mt-2">
                 <div className="flex justify-between text-xs">
                   <span className="font-bold text-amber-950">Sisa Pelunasan:</span>
                   <span className="font-black text-amber-950">{formatIDR(b.remaining_amount)}</span>
                 </div>
-                <PaymentButton
-                  code={b.id}
-                  label={`Bayar Pelunasan (${formatIDR(b.remaining_amount)})`}
-                />
+                {b.balance_deadline && <p className="text-xs text-amber-950">Tenggat {new Date(b.balance_deadline).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</p>}
+                {expiredBalance ? <p className="text-sm">Hubungi Admin untuk meninjau tenggat pelunasan.</p> :
+                  <PaymentButton code={b.id} label={"Bayar pelunasan " + formatIDR(b.remaining_amount)} />}
               </div>
             )}
           </div>
@@ -338,12 +341,12 @@ export default async function Order({
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">Admin Operasional</span>
-                  <p className="font-bold text-slate-800">{settings.contact_whatsapp || "081234567890"}</p>
+                  <p className="font-bold text-slate-800">{settings.contact_whatsapp}</p>
                 </div>
                 <a
                   href={
                     whatsappLink(
-                      settings.contact_whatsapp || "081234567890",
+                      settings.contact_whatsapp,
                       `Halo Admin Sewa Trooper, saya ${b.contact_name} pemesan #${b.id}.`
                     ) || "#"
                   }
@@ -359,12 +362,13 @@ export default async function Order({
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">Driver Lapangan</span>
-                  <p className="font-bold text-slate-800">{b.assigned_driver_name || "Koordinator Driver"}</p>
+                  <p className="font-bold text-slate-800">{b.assigned_driver_name || "Sopir belum diinformasikan"}</p>
                 </div>
+                {b.assigned_driver_phone && (
                 <a
                   href={
                     whatsappLink(
-                      b.assigned_driver_phone || "085234567899",
+                      b.assigned_driver_phone,
                       `Halo Driver Sewa Trooper, saya ${b.contact_name} pemesan #${b.id}.`
                     ) || "#"
                   }
@@ -374,7 +378,7 @@ export default async function Order({
                 >
                   <MessageCircle size={13} />
                   <span>Chat WhatsApp Driver</span>
-                </a>
+                </a>)}
               </div>
             </div>
           </div>
@@ -401,6 +405,8 @@ export default async function Order({
             </a>
           )}
         </div>
+        {cancel === "invalid" && <p role="alert" className="rounded-xl border p-4 text-sm">Pengajuan pembatalan belum dapat disimpan. Periksa status pesanan atau hubungi Admin.</p>}
+        <BookingCancellation booking={b} requestedAt={requestedAt} />
       </div>
     </div>
   );

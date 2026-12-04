@@ -3,6 +3,11 @@ import { getAllBookings } from "@/lib/services/booking";
 import { formatIDR } from "@/lib/utils/currency";
 import { bookingStatus } from "@/lib/utils/booking-status";
 import { OrderActions } from "@/components/admin/OrderActions";
+import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/helpers";
+import { randomUUID } from "node:crypto";
+import { getMidtransCheckoutEnvironment, midtransIsLive } from "@/lib/midtrans/mode";
+import { extendBalanceDeadline, handleBookingCancellation, handleSandboxRefund, updateAssignedFleet } from "@/app/fleet-actions";
 import {
   Calendar,
   Clock,
@@ -38,8 +43,22 @@ export default async function Orders({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireAdmin();
   const q = await searchParams;
-  const bookings = await getAllBookings();
+  const db = await createClient();
+  const [bookings, fleetResult] = await Promise.all([
+    getAllBookings(), db.from("fleet_vehicles").select("id,published").not("published","is",null),
+  ]);
+  const fleet = fleetResult.data ?? [];
+  const ids = bookings.map(booking => booking.database_id);
+  const [cancellations, attempts] = ids.length ? await Promise.all([
+    db.from("booking_cancellation_requests").select("booking_id,status,reason,admin_note").in("booking_id",ids),
+    db.from("payment_attempts").select("id,booking_id,purpose,paid_amount,snap_redirect_url").in("booking_id",ids).in("status",["captured","settlement"]),
+  ]) : [{ data: [] },{ data: [] }];
+  const { data: lateData } = ids.length ? await db.rpc("get_booking_late_payment_reviews", { p_ids: ids }) : { data: [] };
+  const latePayments = Array.isArray(lateData) ? lateData as { booking_id: string; order_id: string; expected_amount: number }[] : [];
+  const assignmentResult = bookings.length ? await db.from("fleet_booking_units").select("booking_id,vehicle_id,owner_base_price")
+    .in("booking_id", bookings.map(booking => booking.database_id)) : { data: [] };
   const pendingCount = bookings.filter((b) => b.booking_status === "pending_review").length;
   const approvedCount = bookings.filter((b) => b.booking_status === "approved").length;
   const confirmedCount = bookings.filter((b) => ["payment_received", "confirmed"].includes(b.booking_status)).length;
@@ -55,6 +74,9 @@ export default async function Orders({
 
   return (
     <div className="space-y-6 font-sans">
+      {(q.cancel || q.refund) && <p role="status" className="rounded-xl border p-3 text-sm">{(q.cancel ?? q.refund)==="saved"?"Perubahan tersimpan.":"Perubahan ditolak. Periksa status dan nominal."}</p>}
+            {q.deadline && <p role="status" className="rounded-xl border p-3 text-sm">{q.deadline === "saved" ? "Tenggat pelunasan diperbarui." : "Tenggat belum dapat diperbarui. Periksa status tagihan Midtrans."}</p>}
+      {q.fleet && <p role="status" className="rounded-xl border p-3 text-sm">{q.fleet === "saved" ? "Armada atau jadwal diperbarui." : "Perubahan ditolak. Periksa kapasitas, jadwal, dan harga dasar."}</p>}
       {/* Header Halaman */}
       <header className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#e4ebef] dark:border-neutral-800">
@@ -344,11 +366,81 @@ export default async function Orders({
                     Aksi Operasional Admin
                   </span>
 
+                  {latePayments.filter((payment) => payment.booking_id === b.database_id).map((payment) =>
+                    <div key={payment.order_id} className="rounded-xl border border-amber-500 p-3 text-sm">
+                      <strong>Pembayaran lewat tenggat</strong>
+                      <p className="break-all">{payment.order_id} · {formatIDR(payment.expected_amount)}</p>
+                      <p>Cocokkan status transaksi di Midtrans sebelum melanjutkan. Saldo belum dikreditkan.</p>
+                    </div>
+                  )}
+                  {cancellations.data?.filter(item=>item.booking_id===b.database_id && item.status==="pending").map(item =>
+                    <form action={handleBookingCancellation} key={item.booking_id} className="space-y-2 rounded-xl border p-3 text-sm">
+                      <input type="hidden" name="id" value={b.database_id} /><input type="hidden" name="code" value={b.id} />
+                      <p><strong>Pengajuan pembatalan</strong><br />{item.reason}</p>
+                      <label className="block">Catatan peninjauan<textarea className="w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
+                      <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded border px-3" name="operation" value="approve">Setujui pembatalan</button>
+                        <button className="min-h-11 rounded border px-3" name="operation" value="reject">Tolak</button></div>
+                    </form>)}
+                  {!midtransIsLive() && ["refund_pending","cancelled_by_admin","cancelled_by_buyer"].includes(b.booking_status) && attempts.data?.filter(item=>item.booking_id===b.database_id && getMidtransCheckoutEnvironment(item.snap_redirect_url)==="sandbox").map(item =>
+                    <details className="rounded-xl border p-3 text-sm" key={item.id}>
+                      <summary className="cursor-pointer font-semibold">Refund simulasi &middot; {item.purpose}</summary>
+                      <form action={handleSandboxRefund} className="mt-2 grid gap-2">
+                        <input type="hidden" name="attempt" value={item.id} /><input type="hidden" name="key" value={randomUUID()} />
+                        <label>Nominal refund (Rp)<input className="block w-full rounded border p-2" type="number" name="amount" min={1} max={item.paid_amount} required /></label>
+                        <label>Alasan<textarea className="block w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
+                        <label><input type="checkbox" name="close" value="yes" /> Tutup peninjauan refund booking</label>
+                        <button className="min-h-11 rounded border px-3 font-semibold">Catat refund Sandbox</button>
+                      </form>
+                    </details>)}
+                  {b.amount_paid > 0 && b.remaining_amount > 0 &&
+                    ["payment_received","confirmed","in_progress","completed"].includes(b.booking_status) && (
+                    <details className="rounded-xl border p-3 text-sm">
+                      <summary className="cursor-pointer font-semibold">Tenggat pelunasan</summary>
+                      <form className="mt-3 grid gap-2" action={extendBalanceDeadline}>
+                        <input type="hidden" name="id" value={b.database_id} />
+                        <label>Tanggal<input className="block w-full rounded border p-2" name="date" type="date" required /></label>
+                        <label>Jam WIB<input className="block w-full rounded border p-2" name="time" type="time" required /></label>
+                        <label>Alasan<input className="block w-full rounded border p-2" name="reason" maxLength={500} required /></label>
+                        <button className="min-h-11 rounded border px-3">Perbarui tenggat</button>
+                      </form>
+                    </details>
+                  )}
                   <OrderActions
                     id={b.database_id}
                     status={b.booking_status}
                     currentStartTime={b.start_time}
                   />
+                  {["pending_review","approved","pending_payment","payment_received","confirmed"].includes(b.booking_status) && (
+                    <details className="rounded-xl border border-slate-300 p-3 text-sm">
+                      <summary className="cursor-pointer font-semibold">Armada dan perubahan jadwal</summary>
+                      {(() => {
+                        const units = assignmentResult.data?.filter((unit) => unit.booking_id === b.database_id) ?? [];
+                        if (units.length !== b.num_units) return null;
+                        const cost = units.reduce((sum, unit) => sum + unit.owner_base_price, 0);
+                        return <p className="mt-2">Harga dasar Owner {formatIDR(cost)}. Margin kotor {formatIDR(b.total_amount - cost)}.</p>;
+                      })()}
+                      <form action={updateAssignedFleet} className="mt-3 space-y-2">
+                        <input type="hidden" name="id" value={b.database_id} />
+                        <p>Pilih {b.num_units} unit untuk {b.num_passengers} peserta.</p>
+                        <div className="max-h-40 overflow-y-auto">
+                          {fleet.map(unit => <label className="flex min-h-8 items-center gap-2" key={unit.id}>
+                            <input type="checkbox" name="vehicle" value={unit.id} defaultChecked={assignmentResult.data?.some(a => a.booking_id === b.database_id && a.vehicle_id === unit.id)} />
+                            {unit.published.name} &middot; {unit.published.seats} peserta
+                          </label>)}
+                        </div>
+                        {fleet.length > 0 && <button className="min-h-11 rounded-lg border px-3 font-semibold" name="operation" value="assign">Tetapkan unit</button>}
+                      </form>
+                      {assignmentResult.data?.some(a => a.booking_id === b.database_id) && (
+                        <form action={updateAssignedFleet} className="mt-3 grid gap-2 border-t pt-3">
+                          <input type="hidden" name="id" value={b.database_id} />
+                          <label>Tanggal baru<input className="block min-h-11 w-full rounded-lg border px-2" type="date" name="date" defaultValue={b.service_date} required /></label>
+                          <label>Jam WIB<input className="block min-h-11 w-full rounded-lg border px-2" type="time" name="time" defaultValue={b.start_time?.slice(0,5)} required /></label>
+                          <label>Alasan perubahan<input className="block min-h-11 w-full rounded-lg border px-2" name="reason" maxLength={500} required /></label>
+                          <button className="min-h-11 rounded-lg bg-amber-400 px-3 font-semibold text-slate-950" name="operation" value="reschedule">Pindahkan jadwal</button>
+                        </form>
+                      )}
+                    </details>
+                  )}
                 </div>
               </div>
             </article>

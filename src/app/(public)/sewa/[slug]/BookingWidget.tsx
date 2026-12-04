@@ -136,17 +136,19 @@ export function BookingWidget(props: {
   product: Product;
   pickupZones: PickupZone[];
   initialDate: string;
+  initialPassengers?: number;
   today: string;
   contact?: string | null;
 }) {
   const { product, pickupZones, initialDate, today } = props;
   const router = useRouter();
+  const isVehicle = product.slug.startsWith("armada-");
   const { slots: timeSlots, defaultTime } = getAvailableDepartureSlots(product);
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(defaultTime);
   const [units, setUnits] = useState(1);
   const [passengers, setPassengers] = useState(
-    Math.min(4, product.passenger_capacity)
+    Math.max(1,Math.min(props.initialPassengers ?? 4, product.passenger_capacity))
   );
   const [zone, setZone] = useState("");
   const [address, setAddress] = useState("");
@@ -159,7 +161,7 @@ export function BookingWidget(props: {
 
   // Real-time schedule availability map per catalog
   const [scheduleMap, setScheduleMap] = useState<
-    Record<string, { isAvailable: boolean; reason?: string; bookedUnits: number; maxUnits: number }>
+    Record<string, { isAvailable: boolean; reason?: string; needsConfirmation?: boolean; bookedUnits: number; maxUnits: number }>
   >({});
   const [loadingSchedule, setLoadingSchedule] = useState(false);
 
@@ -188,8 +190,8 @@ export function BookingWidget(props: {
       setLoadingSchedule(true);
       try {
         const start = today;
-        const endD = new Date(today + "T00:00:00");
-        endD.setDate(endD.getDate() + 60);
+        const endD = new Date(today + "T00:00:00Z");
+        endD.setUTCDate(endD.getUTCDate() + 60);
         const end = endD.toISOString().slice(0, 10);
         const res = await fetch(
           `/api/schedule/availability?start=${start}&end=${end}&productId=${encodeURIComponent(product.id)}`
@@ -214,10 +216,10 @@ export function BookingWidget(props: {
   const currentSchedule = scheduleMap[date];
   const isDateClosed = currentSchedule ? !currentSchedule.isAvailable : false;
   const closedReason = currentSchedule?.reason || "Pemesanan ditutup pada tanggal ini.";
-  const maxAvailableUnits = currentSchedule ? currentSchedule.maxUnits : 10;
+  const maxAvailableUnits = currentSchedule?.maxUnits ?? 0;
   const bookedUnitsCount = currentSchedule ? currentSchedule.bookedUnits : 0;
   const remainingUnits = Math.max(0, maxAvailableUnits - bookedUnitsCount);
-  const isUnitsExceeded = currentSchedule ? units > remainingUnits : false;
+  const isUnitsExceeded = currentSchedule && !currentSchedule.needsConfirmation ? units > remainingUnits : false;
 
   const maxPassengers = units * product.passenger_capacity;
 
@@ -292,7 +294,7 @@ export function BookingWidget(props: {
     (quote.promo_code || "") !== promo.trim();
 
   function next() {
-    if (!quote || pending || isDateClosed || isUnitsExceeded) return;
+    if (!quote || pending || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded) return;
     try {
       const selectedZone = pickupZones.find((z) => z.id === zone);
       const zoneCleanName = selectedZone ? formatZoneName(selectedZone.name) : "";
@@ -391,6 +393,8 @@ export function BookingWidget(props: {
           </div>
 
           {/* Notifikasi Khusus Jika Tanggal Terpilih Ternyata Ditutup / Penuh */}
+          {!loadingSchedule && !currentSchedule && <p role="alert" className="text-sm text-amber-800">Jadwal belum dapat diperiksa. Coba muat ulang halaman.</p>}
+          {currentSchedule?.needsConfirmation && <p className="text-sm">Admin akan memeriksa ketersediaan kendaraan setelah pengajuan.</p>}
           {isDateClosed ? (
             <div className="p-3 rounded-xl bg-[#3b2227] border border-rose-700/80 text-rose-300 text-xs space-y-1 animate-fadeIn">
               <div className="flex items-center gap-1.5 font-bold text-rose-300">
@@ -454,7 +458,7 @@ export function BookingWidget(props: {
                     setUnits(nextU);
                   }}
                   aria-label="Tambah jumlah Jeep"
-                  disabled={units >= 10}
+                  disabled={isVehicle || units >= 10}
                   className="size-11 shrink-0 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[color:var(--mist)] hover:bg-[var(--raised)] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs"
                 >
                   <Plus size={13} />
@@ -652,7 +656,7 @@ export function BookingWidget(props: {
                 : styles.primary
               }`}
             onClick={next}
-            disabled={pending || !quote || quote.is_sample_pricing || isDateClosed || isUnitsExceeded}
+            disabled={pending || !quote || quote.is_sample_pricing || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded}
           >
             <span>
               {isDateClosed

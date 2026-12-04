@@ -1,0 +1,146 @@
+"use server";
+
+import { z } from "zod";
+import { midtransIsLive } from "@/lib/midtrans/mode";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+const uuid = z.string().uuid();
+const details = z.object({
+  name: z.string().trim().min(2).max(100), model: z.string().trim().min(2).max(100),
+  seats: z.coerce.number().int().min(1).max(20), photo: z.string().trim().min(1).max(500),
+  rental_hours: z.coerce.number().int().min(1).max(72), driver_included: z.enum(["yes","no"]).transform(value => value === "yes"),
+  description: z.string().trim().min(10).max(2000), facilities: z.string().trim().max(800),
+});
+function disposition(path: string, ok: boolean): never {
+  if (ok) {
+    revalidatePath("/owner/armada");
+    revalidatePath("/admin/armada");
+    revalidatePath("/armada");
+  }
+  redirect(path + (ok ? "?result=saved" : "?result=invalid"));
+}
+
+export async function saveOwnerVehicle(form: FormData) {
+  const data = Object.fromEntries(form);
+  const parsed = details.extend({
+    id: z.union([uuid, z.literal("")]),
+    owner_base_price: z.coerce.number().int().positive().max(100_000_000),
+    operation: z.enum(["draft", "submit"]),
+  }).safeParse(data);
+  if (!parsed.success) disposition("/owner/armada", false);
+  const { id, operation, ...vehicle } = parsed.data;
+  const db = await createClient();
+  const result = await db.rpc("owner_save_fleet_vehicle", { p_id: id || null, p_details: vehicle, p_submit: operation === "submit" });
+  disposition("/owner/armada", !result.error);
+}
+
+export async function reviewFleetVehicle(form: FormData) {
+  const input = Object.fromEntries(form);
+  const parsed = z.object({ id: uuid, operation: z.enum(["approve", "edit", "reject", "deactivate"]),
+    sale_price: z.coerce.number().int().min(0).max(100_000_000), reason: z.string().trim().max(500),
+  }).safeParse(input);
+  if (!parsed.success) disposition("/admin/armada", false);
+  const { id, operation, sale_price, reason } = parsed.data;
+  const approval = operation === "approve" || operation === "edit";
+  const vehicle = details.safeParse(input);
+  if ((approval && !vehicle.success) || (operation === "reject" && !reason)) disposition("/admin/armada", false);
+  const db = await createClient();
+  const result = await db.rpc("admin_review_fleet_vehicle", {
+    p_id: id, p_details: vehicle.success ? vehicle.data : {}, p_action: operation, p_sale: sale_price, p_reason: reason,
+  });
+  disposition("/admin/armada", !result.error);
+}
+
+export async function saveVehicleCalendar(form: FormData) {
+  const input = z.object({ id: uuid, start: z.iso.date(), end: z.iso.date(),
+    kind: z.enum(["available", "offline", "personal", "maintenance"]), note: z.string().max(500),
+    portal: z.enum(["admin", "owner"]), month: z.string().regex(/^[0-9]{4}-[0-9]{2}$/),
+  }).safeParse(Object.fromEntries(form));
+  if (!input.success) redirect("/owner/jadwal?result=invalid");
+  const v = input.data;
+  const db = await createClient();
+  const result = await db.rpc("set_fleet_calendar_days", { p_id: v.id, p_start: v.start, p_end: v.end, p_kind: v.kind, p_note: v.note });
+  revalidatePath("/armada");
+  redirect("/" + v.portal + "/jadwal?vehicle=" + v.id + "&month=" + v.month + "&result=" + (result.error ? "invalid" : "saved"));
+}
+
+export async function updateAssignedFleet(form: FormData) {
+  const id = uuid.safeParse(form.get("id"));
+  const operation = form.get("operation");
+  if (!id.success) redirect("/admin/pesanan?fleet=invalid");
+  const db = await createClient();
+  if (operation === "assign") {
+    const vehicles = z.array(uuid).min(1).max(25).safeParse(form.getAll("vehicle"));
+    if (!vehicles.success) redirect("/admin/pesanan?fleet=invalid");
+    const { error } = await db.rpc("admin_assign_fleet", { p_booking_id: id.data, p_vehicles: vehicles.data });
+    revalidatePath("/admin/jadwal");
+    redirect("/admin/pesanan?fleet=" + (error ? "invalid" : "saved"));
+  }
+  const date = z.iso.date().safeParse(form.get("date"));
+  const time = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).safeParse(form.get("time"));
+  const reason = z.string().trim().min(1).max(500).safeParse(form.get("reason"));
+  if (operation !== "reschedule" || !date.success || !time.success || !reason.success) redirect("/admin/pesanan?fleet=invalid");
+  const { error } = await db.rpc("admin_reschedule_fleet_booking", { p_id: id.data, p_date: date.data, p_time: time.data, p_reason: reason.data });
+  revalidatePath("/admin/jadwal");
+  revalidatePath("/pesanan", "layout");
+  redirect("/admin/pesanan?fleet=" + (error ? "invalid" : "saved"));
+}
+
+export async function handleBookingCancellation(form: FormData) {
+  const data = z.object({ id: uuid, reason: z.string().trim().min(1).max(1000),
+    operation: z.enum(["request","approve","reject"]), code:z.string().regex(/^TRP-[0-9]{8}-[A-Z0-9]{10}$/),
+  }).safeParse(Object.fromEntries(form));
+  if (!data.success) redirect("/pesanan");
+  const { id, operation, reason, code } = data.data;
+  const db = await createClient();
+  const result = operation === "request" ? await db.rpc("request_booking_cancellation",{p_id:id,p_reason:reason})
+    : await db.rpc("review_booking_cancellation",{p_id:id,p_approve:operation==="approve",p_note:reason});
+  revalidatePath("/admin/pesanan");
+  revalidatePath("/pesanan", "layout");
+  redirect((operation==="request"?"/pesanan/"+code:"/admin/pesanan")+"?cancel="+(result.error?"invalid":"saved"));
+}
+
+export async function handleSandboxRefund(form: FormData) {
+  const data = z.object({ attempt:uuid,key:uuid,amount:z.coerce.number().int().positive().max(100000000),reason:z.string().trim().min(1).max(1000),close:z.literal("yes").optional() }).safeParse(Object.fromEntries(form));
+  if (!data.success || midtransIsLive()) redirect("/admin/pesanan?refund=invalid");
+  const a = data.data;
+  const db = await createClient();
+  const result = await db.rpc("record_sandbox_booking_refund", {p_attempt:a.attempt,p_amount:a.amount,p_reason:a.reason,p_key:a.key,p_close:a.close==="yes"});
+  revalidatePath("/admin/laporan");
+  revalidatePath("/pesanan", "layout");
+  redirect("/admin/pesanan?refund="+(result.error?"invalid":"saved"));
+}
+
+export async function setPackageFleet(form: FormData) {
+  const product = uuid.safeParse(form.get("product"));
+  const vehicles = z.array(uuid).max(200).safeParse(form.getAll("vehicle"));
+  if (!product.success || !vehicles.success) disposition("/admin/armada", false);
+  const db = await createClient();
+  const { error } = await db.rpc("admin_set_fleet_package_vehicles", {
+    p_product: product.data,
+    p_vehicles: vehicles.data,
+  });
+  revalidatePath("/sewa");
+  disposition("/admin/armada", !error);
+}
+
+export async function extendBalanceDeadline(form: FormData) {
+  const data = z.object({
+    id: uuid,
+    date: z.iso.date(),
+    time: z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/),
+    reason: z.string().trim().min(1).max(500),
+  }).safeParse(Object.fromEntries(form));
+  if (!data.success) redirect("/admin/pesanan?deadline=invalid");
+  const { id, date, time, reason } = data.data;
+  const db = await createClient();
+  const { error } = await db.rpc("admin_extend_balance_deadline", {
+    p_id: id,
+    p_until: new Date(date + "T" + time + ":00+07:00").toISOString(),
+    p_reason: reason,
+  });
+  revalidatePath("/pesanan", "layout");
+  redirect("/admin/pesanan?deadline=" + (error ? "invalid" : "saved"));
+}

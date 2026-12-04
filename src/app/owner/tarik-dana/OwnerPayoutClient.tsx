@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatIDR } from "@/lib/utils/currency";
 import {
   Wallet,
@@ -42,6 +43,8 @@ export function OwnerPayoutClient({
   initialRequests: PayoutItem[];
   prefill: BankPrefill;
 }) {
+  const router = useRouter();
+  const pending = useRef<{ input: string; key: string } | null>(null);
   const [requests, setRequests] = useState<PayoutItem[]>(initialRequests);
   const [amount, setAmount] = useState<number>(
     availableBalance >= 100000 ? Math.min(availableBalance, 1000000) : 100000,
@@ -66,7 +69,7 @@ export function OwnerPayoutClient({
       return;
     }
 
-    if (amount > availableBalance && availableBalance > 0) {
+    if (amount > availableBalance) {
       setErrorMessage(
         `Nominal melebihi saldo yang tersedia (${formatIDR(availableBalance)}).`,
       );
@@ -75,15 +78,13 @@ export function OwnerPayoutClient({
     }
 
     try {
+      const payload = { amount, bankName, accountNumber, accountHolder };
+      const serialized = JSON.stringify(payload);
+      if (pending.current?.input !== serialized) pending.current = { input: serialized, key: crypto.randomUUID() };
       const res = await fetch("/api/owner/payouts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount,
-          bankName,
-          accountNumber,
-          accountHolder,
-        }),
+        body: JSON.stringify({ ...payload, requestKey: pending.current.key }),
       });
 
       const data = await res.json();
@@ -93,7 +94,9 @@ export function OwnerPayoutClient({
 
       setSuccessMessage("Permohonan penarikan dana berhasil diajukan! Admin akan memverifikasi transfer.");
       if (data.data) {
-        setRequests([data.data, ...requests]);
+        setRequests((previous) => [data.data, ...previous.filter((item) => item.id !== data.data.id)]);
+        pending.current = null;
+        router.refresh();
       }
     } catch (err) {
       setErrorMessage(

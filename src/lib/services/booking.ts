@@ -2,6 +2,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { createSnapTransaction, isMidtransCheckoutForMode } from "@/lib/midtrans/snap";
 import { RequestError } from "@/lib/security/http";
+import { getMidtransCheckoutEnvironment } from "@/lib/midtrans/mode";
+import type { VerifiedBookingPayment } from "@/lib/booking-documents";
 export interface BookingRecord {
   id: string;
   database_id: string;
@@ -60,6 +62,7 @@ export interface StoredBooking {
   created_at: string;
   notes: string;
   confirmation_deadline?: string;
+  balance_payment_expires_at?: string;
   terms_snapshot?: { balance_deadline_hours?: number };
   approved_at?: string;
   approved_by?: string;
@@ -82,15 +85,11 @@ export interface PaymentAttempt {
   snap_redirect_url: string | null;
   status: string;
   paid_amount: number;
+  expires_at?: string | null;
 }
 const columns =
-  "id,booking_code,user_id,product_id,product_snapshot,service_date,start_time,num_units,num_passengers,contact_name,contact_phone,contact_email,pickup_address,payment_choice,total_amount,dp_amount,outstanding,amount_paid,status,created_at,notes,confirmation_deadline,terms_snapshot,approved_at,approved_by,approval_expires_at,rejected_at,rejection_reason,assigned_driver_name,assigned_driver_phone,assigned_vehicle_plate,assigned_vehicle_model,payment_attempts(id,booking_id,midtrans_order_id,purpose,expected_amount,snap_token,snap_redirect_url,status,paid_amount)";
+  "id,booking_code,user_id,product_id,product_snapshot,service_date,start_time,num_units,num_passengers,contact_name,contact_phone,contact_email,pickup_address,payment_choice,total_amount,dp_amount,outstanding,amount_paid,status,created_at,notes,confirmation_deadline,balance_payment_expires_at,terms_snapshot,approved_at,approved_by,approval_expires_at,rejected_at,rejection_reason,assigned_driver_name,assigned_driver_phone,assigned_vehicle_plate,assigned_vehicle_model,payment_attempts(id,booking_id,midtrans_order_id,purpose,expected_amount,snap_token,snap_redirect_url,status,paid_amount)";
 export function mapBooking(b: StoredBooking): BookingRecord {
-  const isConfirmedTrip = ["confirmed", "in_progress", "payment_received"].includes(b.status);
-  const prodName = b.product_snapshot?.name || b.product_snapshot?.product_name || "";
-  const isBaluran = prodName.toLowerCase().includes("baluran");
-  const isSukamade = prodName.toLowerCase().includes("sukamade");
-
   return {
     id: b.booking_code,
     database_id: b.id,
@@ -126,45 +125,17 @@ export function mapBooking(b: StoredBooking): BookingRecord {
     approval_expires_at: b.approval_expires_at,
     rejected_at: b.rejected_at,
     rejection_reason: b.rejection_reason,
-    assigned_driver_name:
-      b.assigned_driver_name ||
-      (isConfirmedTrip
-        ? isBaluran
-          ? "Mas Ilham Prasetyo"
-          : isSukamade
-          ? "Pak Slamet Hidayat"
-          : "Pak Budi Santoso"
-        : ""),
-    assigned_driver_phone:
-      b.assigned_driver_phone ||
-      (isConfirmedTrip
-        ? isBaluran
-          ? "081398765432"
-          : isSukamade
-          ? "085234567899"
-          : "081234567891"
-        : ""),
-    assigned_vehicle_plate:
-      b.assigned_vehicle_plate ||
-      (isConfirmedTrip
-        ? isBaluran
-          ? "P 1441 BWI"
-          : isSukamade
-          ? "P 1888 VJ"
-          : "P 1982 XX"
-        : ""),
-    assigned_vehicle_model:
-      b.assigned_vehicle_model ||
-      (isConfirmedTrip
-        ? "Isuzu Trooper 4x4 Offroad Edition"
-        : ""),
-    balance_deadline:
-      typeof b.terms_snapshot?.balance_deadline_hours === "number"
+    assigned_driver_name: b.assigned_driver_name || undefined,
+    assigned_driver_phone: b.assigned_driver_phone || undefined,
+    assigned_vehicle_plate: b.assigned_vehicle_plate || undefined,
+    assigned_vehicle_model: b.assigned_vehicle_model || undefined,
+    balance_deadline: b.balance_payment_expires_at ??
+      (typeof b.terms_snapshot?.balance_deadline_hours === "number"
         ? new Date(
             Date.parse(`${b.service_date}T${b.start_time}+07:00`) -
               b.terms_snapshot.balance_deadline_hours * 3600000,
           ).toISOString()
-        : undefined,
+        : undefined),
     payment_url:
       b.payment_attempts?.find(
         (a) => a.status === "pending" && a.snap_redirect_url && isMidtransCheckoutForMode(a.snap_redirect_url),
@@ -202,6 +173,8 @@ export async function preparePayment(
   booking: StoredBooking,
   attempt: PaymentAttempt,
 ) {
+  if (attempt.expires_at && Date.parse(attempt.expires_at) <= Date.now())
+    throw new RequestError("Tenggat tagihan sudah berakhir. Hubungi Admin.", 409);
   if (attempt.snap_redirect_url && attempt.snap_token) {
     if (!isMidtransCheckoutForMode(attempt.snap_redirect_url))
       throw new RequestError("Tagihan ini dibuat pada mode pembayaran lain. Hubungi Admin.", 409);
@@ -215,6 +188,7 @@ export async function preparePayment(
     orderId: attempt.midtrans_order_id,
     bookingCode: booking.booking_code,
     grossAmount: attempt.expected_amount,
+    expiresAt: attempt.expires_at,
     customerName: booking.contact_name,
     customerEmail: booking.contact_email,
     customerPhone: booking.contact_phone,
@@ -273,4 +247,26 @@ export async function getBookingHistory(
     .limit(30);
   if (error) throw new Error("Riwayat pesanan belum dapat dimuat.");
   return data ?? [];
+}
+
+type LedgerReceiptRow = {
+  id: string; amount: number; created_at: string;
+  attempt: { midtrans_order_id: string; purpose: string; status: string; snap_redirect_url: string | null } | null;
+};
+
+export async function getVerifiedBookingPayments(bookingId: string): Promise<VerifiedBookingPayment[]> {
+  const db = await createClient();
+  const { data, error } = await db.from("payment_ledger")
+    .select("id,amount,created_at,attempt:payment_attempts(midtrans_order_id,purpose,status,snap_redirect_url)")
+    .eq("booking_id", bookingId).eq("entry_type", "payment").eq("description", "Midtrans verified")
+    .order("created_at", { ascending: true }).overrideTypes<LedgerReceiptRow[], { merge: false }>();
+  if (error) throw new Error("Bukti pembayaran belum dapat dimuat.");
+  return (data ?? []).flatMap(row => {
+    const attempt = row.attempt;
+    if (!attempt || !["captured", "settlement"].includes(attempt.status) || row.amount <= 0) return [];
+    const { purpose } = attempt;
+    if (purpose !== "dp" && purpose !== "balance" && purpose !== "full") return [];
+    return [{ id: row.id, amount: row.amount, recordedAt: row.created_at, orderId: attempt.midtrans_order_id,
+      purpose, environment: getMidtransCheckoutEnvironment(attempt.snap_redirect_url) }];
+  });
 }

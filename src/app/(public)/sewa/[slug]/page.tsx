@@ -26,7 +26,8 @@ export default async function Detail({
 }) {
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
-  const queryDate = typeof sp.date === "string" ? sp.date : "";
+  const queryDate = typeof sp.date === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(sp.date) ? sp.date : "";
+  const requestedPassengers = typeof sp.peserta === "string" && /^[0-9]{1,2}$/.test(sp.peserta) ? Number(sp.peserta) : undefined;
   const [p, zones, settings] = await Promise.all([
     getProductBySlug(slug),
     getPickupZones(),
@@ -141,6 +142,7 @@ export default async function Detail({
             product={p}
             pickupZones={zones}
             today={dates.today}
+            initialPassengers={requestedPassengers}
             initialDate={initialDate}
             contact={contact}
           />
