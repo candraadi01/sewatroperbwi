@@ -607,16 +607,13 @@ export default function ArtikelEditClient({ articleId }: Props) {
   const [slugManual, setSlugManual] = useState(false);
 
   const onChange = useCallback((updates: Partial<ArticleFormData>) => {
-    setFormRaw(prev => ({ ...prev, ...updates }));
+    setFormRaw(prev => ({
+      ...prev,
+      ...updates,
+      ...(updates.title && !slugManual ? { slug: slugify(updates.title) } : {}),
+    }));
     setSavedOk(false); setSaveError(null);
-  }, []);
-
-  // Auto-generate slug
-  useEffect(() => {
-    if (!slugManual && form.title) {
-      setFormRaw(prev => ({ ...prev, slug: slugify(form.title) }));
-    }
-  }, [form.title, slugManual]);
+  }, [slugManual]);
 
   // Fetch existing article
   useEffect(() => {

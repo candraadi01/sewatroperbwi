@@ -32,14 +32,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("sewa_cart");
-      if (saved) {
-        setItems(JSON.parse(saved));
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("sewa_cart");
+        if (saved) setItems(JSON.parse(saved));
+      } catch (error) {
+        console.error("Failed to load cart", error);
       }
-    } catch (e) {
-      console.error("Failed to load cart", e);
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const saveCart = (newItems: CartItem[]) => {

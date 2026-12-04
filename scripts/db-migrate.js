@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- This CLI runs as CommonJS. */
 /**
  * Database Migration Runner for Supabase + Prisma
  * Menjalankan migrasi SQL langsung ke Supabase tanpa perlu copy-paste manual di dashboard web.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -115,14 +115,12 @@ export function ScheduleCalendarManager({ portalType }: ScheduleCalendarManagerP
 
   // Update jam keberangkatan saat katalog berubah
   useEffect(() => {
-    if (selectedCatalogId) {
-      const found = catalogs.find((c) => c.id === selectedCatalogId);
-      if (found) {
-        setDepartureTime(found.defaultStartTime || "08:00");
-      }
-    } else {
-      setDepartureTime("");
-    }
+    const catalog = catalogs.find((item) => item.id === selectedCatalogId);
+    const timer = window.setTimeout(() => {
+      if (catalog) setDepartureTime(catalog.defaultStartTime || "08:00");
+      else if (!selectedCatalogId) setDepartureTime("");
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [selectedCatalogId, catalogs]);
 
   // Fetch ketersediaan jadwal
@@ -148,22 +146,21 @@ export function ScheduleCalendarManager({ portalType }: ScheduleCalendarManagerP
     }
   }
 
+  const refreshScheduleOnChange = useEffectEvent(() => { void fetchSchedule(); });
   useEffect(() => {
-    fetchSchedule();
-  }, [year, month, selectedCatalogId]);
+    const timer = window.setTimeout(refreshScheduleOnChange, 0);
+    return () => window.clearTimeout(timer);
+  }, [startRange, endRange, selectedCatalogId]);
 
   // Sync saat tanggal dipilih di mode normal
   useEffect(() => {
     const item = scheduleData[selectedDate];
-    if (item) {
-      setSelectedStatus(item.isAvailable);
-      setSelectedReason(item.reason || "");
-      setSelectedMaxUnits(item.maxUnits || 10);
-    } else {
-      setSelectedStatus(true);
-      setSelectedReason("");
-      setSelectedMaxUnits(10);
-    }
+    const timer = window.setTimeout(() => {
+      setSelectedStatus(item?.isAvailable ?? true);
+      setSelectedReason(item?.reason || "");
+      setSelectedMaxUnits(item?.maxUnits || 10);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [selectedDate, scheduleData]);
 
   // Simpan 1 Tanggal

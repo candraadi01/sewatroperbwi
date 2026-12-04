@@ -50,12 +50,12 @@ export async function GET() {
       phone: profile?.phone || metadata.phone || settings.contact_phone || "62812345678",
       poName: metadata.po_name || "",
       bankName: metadata.bank_name || "BCA (Bank Central Asia)",
-      accountNumber: metadata.account_number || (settings as any).bank_bca_account || "000000",
-      accountHolder: metadata.account_holder || (settings as any).bank_account_holder || "PT. SEWA JEEP BANYUWANGI",
-      briAccount: (settings as any).bank_bri_account || "000000",
-      bcaAccount: (settings as any).bank_bca_account || "000000",
+      accountNumber: metadata.account_number || settings.bank_bca_account || "000000",
+      accountHolder: metadata.account_holder || settings.bank_account_holder || "PT. SEWA JEEP BANYUWANGI",
+      briAccount: settings.bank_bri_account || "000000",
+      bcaAccount: settings.bank_bca_account || "000000",
       businessEmail: settings.contact_email || "info@kulinosewatroper.com",
-      developerCredit: (settings as any).developer_credit || "candra",
+      developerCredit: settings.developer_credit || "candra",
     });
   } catch (e) {
     return errorResponse(e);

@@ -52,7 +52,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
           }
         }
         if (val !== undefined && val !== null && val !== "") {
-          (result as any)[key] = val;
+          Object.assign(result, { [key]: val });
         }
       }
     }
