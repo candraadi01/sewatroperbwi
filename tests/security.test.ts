@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { safeRedirectPath } from "../src/lib/security/redirect";
 import { loginDestination } from "../src/lib/auth/login-destination";
+import { GET as getAvailability } from "../src/app/api/schedule/availability/route";
 import { GET as authCallback } from "../src/app/auth/callback/route";
 import { POST as switchDemo } from "../src/app/api/auth/switch-demo/route";
 import { POST as simulatePayment } from "../src/app/api/payments/[code]/simulate/route";
@@ -296,4 +297,33 @@ test("same-origin writes accept TLS proxy host but reject cross-site and missing
   assert.throws(() =>
     assertSameOrigin(new Request("https://sewatroperbwi.vercel.app/api/test")),
   );
+});
+
+test("public calendar accepts legacy PostgreSQL package IDs and preserves manual review", async (t) => {
+  const env = process.env as Record<string, string | undefined>;
+  const items = { NEXT_PUBLIC_SUPABASE_URL: "https://calendar.example.test", NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-calendar" };
+  const previous = Object.fromEntries(Object.keys(items).map((key) => [key, env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete env[key];
+      else env[key] = value;
+    }
+  });
+  Object.assign(env, items);
+  const date = "2027-03-01";
+  const productId = "b1000000-0000-0000-0000-000000000002";
+  const fetchMock = t.mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
+    assert.equal(new URL(url).pathname, "/rest/v1/rpc/fleet_product_calendar");
+    assert.equal(JSON.parse(String(options?.body)).p_product, productId);
+    return Response.json([{ service_date: date, available_units: 0, needs_confirmation: true }]);
+  });
+  const request = (id: string) => new Request("https://example.test/api/schedule/availability?" +
+    new URLSearchParams({ productId: id, start: date, end: date }));
+  const result = await getAvailability(request(productId));
+  assert.equal(result.status, 200);
+  assert.deepEqual((await result.json()).data, [{
+    date, isAvailable: true, needsConfirmation: true, bookedUnits: 0, maxUnits: 0,
+  }]);
+  assert.equal((await getAvailability(request("not-an-id"))).status, 400);
+  assert.equal(fetchMock.mock.callCount(), 1);
 });

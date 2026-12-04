@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/auth/helpers";
 import { z } from "zod";
 import { NextResponse } from "next/server";
+import { idSchema } from "@/lib/validations/requests";
 import { getScheduleRange } from "@/lib/services/schedule";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
 
     if (!z.iso.date().safeParse(start).success || !z.iso.date().safeParse(end).success ||
         end < start || Date.parse(end) - Date.parse(start) > 90 * 86400000 ||
-        (productId && !z.uuid().safeParse(productId).success)) {
+        (productId && !idSchema.safeParse(productId).success)) {
       return NextResponse.json({ success: false, error: "Rentang jadwal tidak valid." }, { status: 400 });
     }
     const legacy = searchParams.get("legacy") === "1";

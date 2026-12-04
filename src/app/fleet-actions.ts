@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { idSchema } from "@/lib/validations/requests";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -114,7 +115,7 @@ export async function handleSandboxRefund(form: FormData) {
 }
 
 export async function setPackageFleet(form: FormData) {
-  const product = uuid.safeParse(form.get("product"));
+  const product = idSchema.safeParse(form.get("product"));
   const vehicles = z.array(uuid).max(200).safeParse(form.getAll("vehicle"));
   if (!product.success || !vehicles.success) disposition("/admin/armada", false);
   const db = await createClient();
