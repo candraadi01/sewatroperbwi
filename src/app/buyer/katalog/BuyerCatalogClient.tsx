@@ -87,7 +87,10 @@ export function BuyerCatalogClient({
     // Filter jumlah peserta per Jeep (persis landing page)
     if (selectedPassengers !== "") {
       const count = Number(selectedPassengers);
-      result = result.filter((p) => (p.passenger_capacity || 6) >= count);
+      result = result.filter((p) => {
+        const maxUnits = count === 8 && !p.fleet_vehicle_id ? 10 : 1;
+        return (p.passenger_capacity || 6) * maxUnits >= count;
+      });
     }
 
     // Sorting
@@ -187,7 +190,7 @@ export function BuyerCatalogClient({
             <Users size={20} className="text-[#8a510b] dark:text-[#f4bd42] shrink-0" />
             <div className="min-w-0 flex-1">
               <label className="block text-[11px] font-bold text-[#73848e] dark:text-neutral-400 uppercase tracking-wider mb-0.5">
-                Peserta per Jeep
+                Jumlah Peserta
               </label>
               <select
                 value={selectedPassengers}
@@ -195,9 +198,9 @@ export function BuyerCatalogClient({
                 className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#192127] dark:text-neutral-100 focus:outline-hidden cursor-pointer"
               >
                 <option value="">Semua Jumlah Peserta</option>
-                {Array.from({ length: 7 }, (_, i) => i + 1).map((num) => (
+                {Array.from({ length: 8 }, (_, i) => i + 1).map((num) => (
                   <option key={num} value={num} className="dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200">
-                    {num} Peserta (Max {num} Orang)
+                    {num === 8 ? "8+" : num} peserta
                   </option>
                 ))}
               </select>
@@ -317,6 +320,7 @@ export function BuyerCatalogClient({
               key={product.id}
               product={product}
               date={selectedDate || undefined}
+              passengers={selectedPassengers || undefined}
               compact
             />
           ))}

@@ -21,6 +21,8 @@ export function ProductCard({
   passengers,
   isClosed = false,
   compact = false,
+  readOnly = false,
+  needsConfirmation = false,
 }: {
   product: Product;
   date?: string;
@@ -28,6 +30,8 @@ export function ProductCard({
   isClosed?: boolean;
   closedReason?: string;
   compact?: boolean;
+  readOnly?: boolean;
+  needsConfirmation?: boolean;
 }) {
   const { language, t } = useLanguage();
   const query = new URLSearchParams();
@@ -48,7 +52,8 @@ export function ProductCard({
       : `1 ${t("duration_day", "Hari")}`);
   const capacityDisplay = t("guest_capacity", "Max {n} Orang").replace("{n}", String(p.passenger_capacity || 6));
   const destinationPoints = getProductDestinationPoints(p);
-  const finalPrice = p.base_price && p.base_price > 0 ? p.base_price : 750000;
+  const listedPrice = p.base_price ?? 0;
+  const finalPrice = listedPrice > 0 ? listedPrice : 750000;
   const showRibbon = !isClosed && p.is_best_seller;
 
   if (compact) return (
@@ -63,14 +68,16 @@ export function ProductCard({
       <div className={styles.compactBody}>
         <h3><Link href={productUrl}>{p.name}</Link></h3>
         <div className={styles.compactMeta}>
-          <span><Clock size={14} />{durationDisplay}</span>
-          <span><Users size={14} />{capacityDisplay}</span>
+          {destinationPoints[0] && <span><MapPin size={14} aria-hidden="true" />{destinationPoints[0].name}</span>}
+          <span><Clock size={14} aria-hidden="true" />{durationDisplay}</span>
         </div>
-        <p className={styles.compactDescription}>{p.short_description || destinationPoints.map((point) => point.name).join(" · ")}</p>
         <div className={styles.compactActions}>
-          <div><small>{t("price_starting_from", "Mulai dari")}</small><strong>{p.base_price ? formatIDR(p.base_price) : t("price_check", "Cek tarif")}</strong></div>
+          <div>
+            {listedPrice > 0 && <small>*{t("price_starting_from", "Mulai")}</small>}
+            <strong>{listedPrice > 0 ? <span className={styles.compactPrice}>{formatIDR(listedPrice)}<span className={styles.compactPriceUnit}>{t("per_jeep", " / Jeep")}</span></span> : t("price_check", "Cek tarif")}</strong>
+          </div>
           <Link className={styles.primary} href={productUrl} aria-label={`Lihat ${p.name}`}>
-            {isClosed ? (language === "id" ? "Detail" : t("buyer_btn_detail", "Detail")) : (language === "id" ? "Booking" : t("tour_book_btn", "Booking"))} <ArrowRight size={14} />
+            {isClosed || readOnly ? (language === "id" ? "Detail" : t("buyer_btn_detail", "Detail")) : (language === "id" ? "Booking" : t("tour_book_btn", "Booking"))} <ArrowRight size={14} />
           </Link>
         </div>
       </div>
@@ -235,7 +242,7 @@ export function ProductCard({
           {/* Tarif Paket — Sesuai Konsep Warna Web */}
           <div className="flex items-baseline justify-between mb-4">
             <span className="text-xs text-[color:var(--gold,#327691)] font-bold">*{t("price_starting_from", "Mulai")}</span>
-            <div className="text-right">
+            <div className="text-right whitespace-nowrap">
               <span className="text-base sm:text-lg font-black text-[color:var(--ink,#263b46)] tracking-tight">
                 {formatIDR(finalPrice)}
               </span>
