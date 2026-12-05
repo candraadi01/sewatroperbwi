@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { PortalBottomNav } from "./PortalBottomNav";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -37,12 +38,6 @@ export function AdminSidebar({ user }: { user?: AdminUser }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { t } = useLanguage();
-
-  useEffect(() => {
-    const handler = () => setMobileOpen((prev) => !prev);
-    window.addEventListener("portal:toggle-mobile-menu", handler);
-    return () => window.removeEventListener("portal:toggle-mobile-menu", handler);
-  }, []);
 
   const adminNavItems: NavItem[] = [
     { label: t("admin_menu_dashboard", "Dashboard"), href: "/admin", icon: LayoutDashboard },
@@ -173,6 +168,19 @@ export function AdminSidebar({ user }: { user?: AdminUser }) {
 
   return (
     <>
+      <PortalBottomNav
+        items={[
+            { href: "/admin", label: "Beranda", icon: LayoutDashboard },
+            { href: "/admin/pesanan", label: "Pesanan", icon: ShoppingBag },
+            { href: "/admin/produk", label: "Tour", icon: Package },
+            { href: "/admin/armada", label: "Publikasi", icon: Package },
+        ]}
+        isActive={isActive}
+        menuId="admin-mobile-menu"
+        menuOpen={mobileOpen}
+        toggleMenu={() => setMobileOpen((open) => !open)}
+        closeMenu={() => setMobileOpen(false)}
+      />
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div
@@ -183,6 +191,11 @@ export function AdminSidebar({ user }: { user?: AdminUser }) {
 
       {/* Mobile Drawer */}
       <div
+        id="admin-mobile-menu"
+        inert={!mobileOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setMobileOpen(false);
+        }}
         className={cn(
           "fixed top-0 bottom-0 left-0 w-72 sm:w-80 max-w-[85vw] bg-white dark:bg-neutral-900 z-50 shadow-2xl transition-transform duration-200 md:hidden flex flex-col",
           mobileOpen ? "translate-x-0" : "-translate-x-full",

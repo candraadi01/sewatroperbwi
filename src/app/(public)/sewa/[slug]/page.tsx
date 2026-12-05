@@ -1,4 +1,5 @@
-import { fleetColorTarget, getFleetColors } from "@/lib/services/fleet-colors";
+import { readFleetColorSettings } from "@/lib/fleet-color-options";
+import { fleetColorTarget, getFleetColorSettings } from "@/lib/services/fleet-colors";
 import styles from "@/components/landing/cinematic.module.css";
 import { getBookingDates } from "@/lib/utils/date";
 import Link from "next/link";
@@ -29,13 +30,15 @@ export default async function Detail({
   const sp = searchParams ? await searchParams : {};
   const queryDate = typeof sp.date === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(sp.date) ? sp.date : "";
   const requestedPassengers = typeof sp.peserta === "string" && /^(?:[1-9][0-9]?|1[0-9]{2}|200)$/.test(sp.peserta) ? Number(sp.peserta) : undefined;
-  const [p, zones, settings] = await Promise.all([
+  const [p, settings] = await Promise.all([
     getProductBySlug(slug),
-    getPickupZones(),
     getSiteSettings(),
   ]);
   if (!p) notFound();
-  const availableColors = await getFleetColors(fleetColorTarget(p)).catch(() => []);
+  const [zones, colorSettings] = await Promise.all([
+    getPickupZones(p.id),
+    getFleetColorSettings(fleetColorTarget(p)).catch(() => readFleetColorSettings([])),
+  ]);
   const dates = getBookingDates(p.min_booking_hours);
   const initialDate =
     queryDate && queryDate >= dates.today ? queryDate : dates.initialDate;
@@ -143,7 +146,8 @@ export default async function Detail({
           <BookingWidget
             product={p}
             pickupZones={zones}
-            availableColors={availableColors}
+            colorOptions={colorSettings.options}
+            availableColors={colorSettings.available}
             today={dates.today}
             initialPassengers={requestedPassengers}
             initialDate={initialDate}

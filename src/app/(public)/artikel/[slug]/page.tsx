@@ -2,7 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getContent } from "@/lib/services/content";
-import { Calendar, ArrowLeft, Tag, Share2, Compass } from "lucide-react";
+import { ArticleView } from "@/components/ArticleView";
+import { isGalleryImage } from "@/lib/gallery";
+import { Calendar, ArrowLeft, Compass } from "lucide-react";
 
 export async function generateMetadata({
   params,
@@ -55,6 +57,7 @@ export default async function Page({
 
         {/* Article Container */}
         <article className="bg-white rounded-3xl border border-[#e4ebef] p-6 sm:p-10 shadow-xs space-y-6">
+          <ArticleView id={a.id} />
           {/* Header & Meta */}
           <div className="space-y-3 pb-6 border-b border-[#f0f4f6]">
             {a.category_name && (
@@ -105,7 +108,21 @@ export default async function Page({
             {a.content && a.content.length > 0 ? (
               a.content.map((b, i) => {
                 const text = b.text || b.content || "";
+                if (b.type === "image") {
+                  const src = b.url || text;
+                  return isGalleryImage(src) ? (
+                    <figure key={i}>
+                      <div className="relative aspect-video overflow-hidden rounded-xl">
+                        <Image src={src} alt={b.alt || ""} fill sizes="(max-width: 896px) 100vw, 896px" className="object-contain" />
+                      </div>
+                      {b.caption && <figcaption className="mt-2 text-center text-sm text-slate-600">{b.caption}</figcaption>}
+                    </figure>
+                  ) : null;
+                }
                 if (!text) return null;
+                if (b.type === "list") {
+                  return <ul key={i} className="list-disc space-y-1 ps-6">{text.split("\n").map((line) => line.trim()).filter(Boolean).map((line, index) => <li key={index}>{line}</li>)}</ul>;
+                }
 
                 if (b.type === "heading" || b.type === "h1" || b.type === "h2") {
                   return (

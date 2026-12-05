@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { articleDisplayStatus } from "@/lib/articles/status";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { errorResponse, assertSameOrigin, RequestError } from "@/lib/security/http";
 
 interface Block { type: string; [key: string]: unknown; }
-
-function displayStatus(status: string, scheduledAt: string | null): string {
-  if (status === "published") return "tayang";
-  if (status === "archived") return "arsip";
-  if (scheduledAt && new Date(scheduledAt) > new Date()) return "terjadwal";
-  return "draft";
-}
 
 function extractMeta(content: Block[]) {
   const coverBlock  = content.find(b => b.type === "_cover")    as { type: string; url?: string; alt?: string } | undefined;
@@ -56,7 +50,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     return NextResponse.json({
       id: data.id, title: data.title, slug: data.slug, excerpt: data.excerpt ?? "",
-      status: displayStatus(data.status, data.scheduled_at),
+      status: articleDisplayStatus(data.status, data.scheduled_at, data.published_at),
       rawStatus: data.status, scheduledAt: data.scheduled_at, publishedAt: data.published_at,
       updatedAt: data.updated_at, createdAt: data.created_at,
       category: (data.article_categories as { name?: string } | null)?.name || data.category_name || "",
@@ -103,9 +97,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const dbStatus = rawStatus === "terjadwal" ? "draft" : rawStatus === "tayang" ? "published" : rawStatus === "arsip" ? "archived" : "draft";
     const scheduledAt = rawStatus === "terjadwal" && body.scheduledAt ? String(body.scheduledAt) : null;
 
-    const { data: existing } = await db.from("articles").select("published_at, status").eq("id", id).maybeSingle();
+    if (rawStatus === "terjadwal" && !(scheduledAt && Date.parse(scheduledAt) > Date.now()))
+      throw new RequestError("Pilih waktu tayang yang akan datang.", 400);
+    const { data: existing } = await db.from("articles").select("published_at, scheduled_at, status").eq("id", id).maybeSingle();
     const publishedAt = rawStatus === "tayang"
-      ? (existing?.published_at ?? new Date().toISOString()) : null;
+      ? (existing?.published_at ?? (existing?.scheduled_at && Date.parse(existing.scheduled_at) <= Date.now() ? existing.scheduled_at : new Date().toISOString())) : null;
 
     // Category
     let categoryId: string | null = null;

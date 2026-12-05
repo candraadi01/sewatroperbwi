@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-export type ContentBlock = { type: string; text?: string; content?: string; url?: string };
+export type ContentBlock = { type: string; text?: string; content?: string; url?: string; alt?: string; caption?: string };
 export interface ContentRow {
   id: string;
   slug: string;
@@ -18,37 +18,43 @@ export interface FaqRow {
   answer: string;
   sort_order: number;
 }
-type PublicContentRow = ContentRow & { article_categories?: { name: string } | null };
+type PublicContentRow = ContentRow & { scheduled_at?: string; article_categories?: { name: string } | null };
 
 export const getContent = cache(
   async (table: "pages" | "articles", slug?: string): Promise<ContentRow[]> => {
     if (!isSupabaseConfigured()) return [];
     try {
-      let query = createPublicClient()
-        .from(table)
-        .select(
-          "id,slug,title,content,published_at" +
-            (table === "articles" ? ",excerpt,cover_image_url,category_name,article_categories(name)" : ""),
-        )
-        .eq("status", "published");
-      if (slug) query = query.eq("slug", slug);
-      if (table === "articles")
-        query = query.lte("published_at", new Date().toISOString());
-      const { data, error } = await query
-        .order("published_at", { ascending: false })
-        .limit(30);
-      if (error) {
-        console.warn(`[getContent] Gagal memuat ${table}:`, error.message);
-        return [];
-      }
-      const rows = (data as unknown as PublicContentRow[]) ?? [];
+      const db = createPublicClient();
+      const baseQuery = () => {
+        const query = db.from(table).select("id,slug,title,content,published_at" +
+          (table === "articles" ? ",excerpt,cover_image_url,category_name,scheduled_at,article_categories(name)" : ""));
+        return slug ? query.eq("slug", slug) : query;
+      };
+      const published = baseQuery().eq("status", "published").order("published_at", { ascending: false }).limit(30);
+      const now = new Date().toISOString();
+      const results = table === "articles"
+        ? await Promise.all([
+            published.lte("published_at", now),
+            baseQuery().eq("status", "draft").lte("scheduled_at", now).order("scheduled_at", { ascending: false }).limit(30),
+          ])
+        : [await published];
+      const rows = results.flatMap(({ data, error }) => {
+        if (error) {
+          console.warn(`[getContent] Gagal memuat ${table}:`, error.message);
+          return [];
+        }
+        return (data as unknown as PublicContentRow[]) ?? [];
+      });
       if (table === "pages") return rows;
 
-      return rows.map((row) => {
-        const content = Array.isArray(row.content) ? row.content : [];
+      return rows
+        .sort((a, b) => (b.published_at ?? b.scheduled_at ?? "").localeCompare(a.published_at ?? a.scheduled_at ?? ""))
+        .slice(0, 30).map((row) => {
+        const content = Array.isArray(row.content) ? row.content.filter((block) => block && typeof block.type === "string") : [];
         const cover = content.find((block) => block.type === "_cover");
         return {
           ...row,
+          published_at: row.published_at ?? row.scheduled_at,
           cover_image_url: cover?.url || row.cover_image_url,
           category_name: row.article_categories?.name || row.category_name,
           content: content.filter((block) => !block.type.startsWith("_")),

@@ -400,24 +400,24 @@ export const getCategories = cache(async (): Promise<ProductCategory[]> => {
     return SAMPLE_CATEGORIES;
   }
 });
-export const getPickupZones = cache(async (): Promise<PickupZone[]> => {
+export const getPickupZones = cache(async (productId?: string): Promise<PickupZone[]> => {
   if (!isSupabaseConfigured()) return SAMPLE_PICKUP_ZONES;
   try {
-    const { data, error } = await createPublicClient()
-      .from("pickup_zones")
+    const query = createPublicClient().from("pickup_zones")
       .select("id,name,description,additional_cost,is_active")
       .eq("is_active", true)
-      .order("sort_order");
+      .order("sort_order").order("name");
+    const { data, error } = await (productId ? query.eq("product_id", productId) : query.is("product_id", null));
     if (error || !data) {
       console.warn("[getPickupZones] Gagal memuat pickup zones, fallback ke sample:", error?.message);
-      return SAMPLE_PICKUP_ZONES;
+      return [];
     }
     return data.map((r) => ({ ...r, surcharge: r.additional_cost }));
   } catch (err) {
     console.warn("[getPickupZones] Exception, fallback ke sample:", err);
-    return SAMPLE_PICKUP_ZONES;
+    return [];
   }
 });
-export async function getPickupZoneById(id: string) {
-  return (await getPickupZones()).find((z) => z.id === id) ?? null;
+export async function getPickupZoneById(id: string, productId: string) {
+  return (await getPickupZones(productId)).find((z) => z.id === id) ?? null;
 }

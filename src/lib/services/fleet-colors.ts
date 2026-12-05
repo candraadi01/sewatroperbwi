@@ -1,4 +1,4 @@
-import { readFleetColors } from "@/lib/fleet-color-options";
+import { readFleetColorSettings } from "@/lib/fleet-color-options";
 import { createPublicClient } from "@/lib/supabase/public";
 import { idSchema } from "@/lib/validations/requests";
 
@@ -13,10 +13,14 @@ export function fleetColorSettingKey({ kind, id }: FleetColorTarget) {
   return `fleet_colors:${kind}:${id.toLowerCase()}`;
 }
 
-export async function getFleetColors(target: FleetColorTarget) {
+export async function getFleetColorSettings(target: FleetColorTarget) {
   const db = createPublicClient();
   const { data, error } = await db.from("site_settings").select("value")
     .eq("key", fleetColorSettingKey(target)).maybeSingle();
   if (error) throw new Error("Pengaturan warna armada belum dapat dimuat.");
-  return readFleetColors(data?.value);
+  return readFleetColorSettings(data ? data.value : ["putih", "hijau"]);
+}
+
+export async function getFleetColors(target: FleetColorTarget) {
+  return (await getFleetColorSettings(target)).available;
 }

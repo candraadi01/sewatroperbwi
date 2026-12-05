@@ -226,6 +226,20 @@ test("strict checkout rejects fabricated price fields and invalid dates", () => 
   );
 });
 
+test("checkout requires choosing a pickup area", () => {
+  const id = "b1000000-0000-0000-0000-000000000002";
+  const booking = {
+    productId: id, serviceDate: "2027-01-01", numUnits: 1, numPassengers: 1,
+    contactName: "Buyer Test", contactPhone: "081000000000", contactEmail: "buyer@example.test",
+    paymentChoice: "dp", termsAccepted: true,
+    idempotencyKey: "9894c933-0587-404f-bfe1-17317b697a6c", expectedTotal: 500000,
+  };
+  const missing = createBookingSchema.safeParse(booking);
+  assert.equal(missing.success, false);
+  if (!missing.success) assert.deepEqual(missing.error.issues.map(({ path }) => path), [["pickupZoneId"]]);
+  assert.equal(createBookingSchema.safeParse({ ...booking, pickupZoneId: id }).success, true);
+});
+
 test("canonical provider status is read from fixed endpoint and rejects order mismatch", async () => {
   const original = globalThis.fetch;
   const oldKey = process.env.MIDTRANS_SERVER_KEY;

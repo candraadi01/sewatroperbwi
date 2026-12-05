@@ -539,7 +539,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       { email: "owner@example.test" }, { email: "owner@example.test" }, { email: "owner@example.test" },
     ]);
   });
-  await t.test("fleet review, allocation, calendar and Sandbox payout stay scoped and transactional", async () => {
+  await t.test("fleet review, allocation, calendar and Sandbox payout stay scoped and transactional", async (fleetTest) => {
     await db.exec("BEGIN");
     try {
       for (const file of ["027_fleet_publication_and_calendar.sql", "028_fleet_booking_allocation.sql", "029_fleet_earnings_and_payouts.sql", "030_booking_cancellation_and_sandbox_refunds.sql", "031_direct_fleet_booking.sql", "032_payment_deadlines_and_late_reconciliation.sql", "033_package_fleet_availability.sql"]) {
@@ -738,6 +738,96 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       assert.deepEqual((await payoutAccess()).rows, [{add:false,edit:false}]);
       await rejectsAs(otherOwner, () => slot("maintenance"), /Vehicle unavailable/);
       await rejectsAs(otherOwner, () => db.query("SELECT owner_save_fleet_vehicle($1,$2::jsonb,true)",[id,draft]), /Vehicle unavailable/);
+
+      for (const file of [
+        "035_publication_pickup_areas.sql", "036_article_views_and_scheduled_visibility.sql",
+        "037_buyer_cancel_unpaid_booking.sql", "038_seed_empty_publication_pickups.sql",
+        "039_owner_fleet_color_selection.sql",
+      ]) {
+        await db.exec(await readFile(new URL(file, migrations), "utf8"));
+      }
+
+      await fleetTest.test("new publication gets independent free and paid pickup options", async () => {
+        const { rows: [publication] } = await db.query<{ id: string }>(`
+          INSERT INTO products (name,slug,service_type,status,is_sample_data)
+          VALUES ('Pickup fixture','pickup-fixture','paket_rute','active',false) RETURNING id`);
+        const choices = () => db.query<{ id: string; additional_cost: number }>(
+          "SELECT id,additional_cost FROM pickup_zones WHERE product_id=$1 AND is_active ORDER BY id", [publication.id]);
+        const { rows } = await choices();
+        assert.ok(rows.some((area) => area.additional_cost === 0));
+        assert.ok(rows.some((area) => area.additional_cost > 0));
+        await db.query("SELECT seed_publication_pickups($1)", [publication.id]);
+        assert.deepEqual((await choices()).rows, rows);
+      });
+
+      await fleetTest.test("Owner can select available colors only for their own fleet", async () => {
+        const key = "fleet_colors:armada:" + id;
+        await db.query("INSERT INTO site_settings(key,value) VALUES ($1,$2::jsonb)", [
+          key, JSON.stringify({ available: ["putih"], custom: [{ name: "Biru tua", swatch: "#123456" }] }),
+        ]);
+        const selectColors = (colors: string[]) => db.query("SELECT owner_set_fleet_colors($1,$2::text[])", [id, colors]);
+        await rejectsAs(buyer, () => selectColors(["putih"]), /Owner required/);
+        await rejectsAs(otherOwner, () => selectColors(["putih"]), /Vehicle unavailable/);
+        await rejectsAs(owner, () => selectColors(["Warna tidak terdaftar"]), /Invalid color/);
+        await asFleetActor(owner, () => selectColors(["Biru tua"]));
+        const { rows: [setting] } = await db.query<{ value: unknown }>("SELECT value FROM site_settings WHERE key=$1", [key]);
+        assert.deepEqual(setting.value, { available: ["Biru tua"], custom: [{ name: "Biru tua", swatch: "#123456" }] });
+      });
+
+      await fleetTest.test("pickup areas isolate publications, validate prices and preserve referenced rows", async () => {
+        const booking = await reserve("full", "2027-09-21");
+        const { rows: [area] } = await db.query<{ id: string }>(
+          "INSERT INTO pickup_zones(product_id,name,additional_cost) VALUES ($1,'Area uji',12000) RETURNING id", [product]);
+        const { rows: [other] } = await db.query<{ id: string }>(
+          "INSERT INTO pickup_zones(product_id,name) SELECT id,'Area lain' FROM products WHERE id<>$1 LIMIT 1 RETURNING id", [product]);
+        const update = (areaId: string, cost: number) =>
+          db.query("UPDATE quotes SET pickup_zone_id=$2,pickup_cost=$3 WHERE id=(SELECT quote_id FROM bookings WHERE id=$1)", [booking.id, areaId, cost]);
+        await db.exec("SAVEPOINT pickup_check");
+        await assert.rejects(update(other.id, 0), /Pickup area unavailable/);
+        await db.exec("ROLLBACK TO pickup_check");
+        await assert.rejects(update(area.id, 0), /Pickup area unavailable/);
+        await db.exec("ROLLBACK TO pickup_check");
+        await update(area.id, 12000);
+        await db.query("UPDATE pickup_zones SET is_active=false WHERE id=$1", [area.id]);
+        await assert.rejects(update(area.id, 12000), /Pickup area unavailable/);
+        await db.exec("ROLLBACK TO pickup_check; RELEASE SAVEPOINT pickup_check");
+      });
+
+      await fleetTest.test("article totals count published and due articles and are visible only to Admin", async () => {
+        const seed = await db.query<{ id: string; slug: string }>(`INSERT INTO articles(title,slug,content,status,scheduled_at) VALUES
+          ('Jadwal lewat','test-due','[]','draft',now()-interval '1 minute'),
+          ('Jadwal nanti','test-future','[]','draft',now()+interval '1 day'),
+          ('Draf','test-plain-draft','[]','draft',NULL)
+          RETURNING id,slug`);
+        await db.exec("SET LOCAL ROLE anon");
+        assert.deepEqual((await db.query("SELECT slug FROM articles WHERE slug LIKE 'test-%' ORDER BY slug")).rows, [{ slug: "test-due" }]);
+        await db.exec("RESET ROLE");
+        await rejectsAs(buyer, () => db.query("SELECT record_article_view($1)", [seed.rows[0].id]), /permission denied/);
+        await db.exec("SET LOCAL ROLE service_role");
+        for (const article of [...seed.rows, seed.rows[0]]) await db.query("SELECT record_article_view($1)", [article.id]);
+        await db.exec("RESET ROLE");
+        assert.deepEqual((await asFleetActor(admin, () => db.query("SELECT article_id,views::int FROM article_view_counts"))).rows, [{ article_id: seed.rows[0].id, views: 2 }]);
+        assert.deepEqual((await asFleetActor(buyer, () => db.query("SELECT article_id FROM article_view_counts"))).rows, []);
+      });
+
+      await fleetTest.test("Buyer cancels an unpaid booking once while paid orders still require review", async () => {
+        const date = "2027-09-22";
+        await db.query("INSERT INTO sales_quotas(product_id,date,max_units) VALUES($1,$2,5)", [product, date]);
+        const unpaid = await reserve("full", date);
+        const paid = await reserve("dp", date);
+        await db.query("UPDATE bookings SET status='payment_received',amount_paid=150000 WHERE id=$1", [paid.id]);
+        const cancel = (id: string) => db.query("SELECT request_booking_cancellation($1,'Ubah rencana')", [id]);
+        await rejectsAs(owner, () => cancel(unpaid.id), /Booking unavailable|Buyer required/i);
+        await asFleetActor(buyer, () => cancel(unpaid.id));
+        await asFleetActor(buyer, () => cancel(unpaid.id));
+        await asFleetActor(buyer, () => cancel(paid.id));
+        const state = (id: string) => asFleetActor(admin, () => db.query(`SELECT b.status AS booking, c.status AS request
+          FROM bookings b JOIN booking_cancellation_requests c ON b.id=c.booking_id WHERE b.id=$1`, [id]));
+        assert.deepEqual((await state(unpaid.id)).rows, [{ booking: "cancelled_by_buyer", request: "approved" }]);
+        assert.deepEqual((await state(paid.id)).rows, [{ booking: "payment_received", request: "pending" }]);
+        assert.deepEqual((await db.query("SELECT booked_units FROM sales_quotas WHERE product_id=$1 AND date=$2", [product, date])).rows, [{ booked_units: 1 }]);
+        assert.deepEqual((await db.query("SELECT count(*)::int AS events FROM booking_status_history WHERE booking_id=$1 AND new_status='cancelled_by_buyer'", [unpaid.id])).rows, [{ events: 1 }]);
+      });
     } finally {
       await db.exec("ROLLBACK");
     }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { fleetColors, fleetColorDisplay, type FleetColor } from "@/lib/fleet-color-options";
+import { type FleetColor } from "@/lib/fleet-color-options";
 import { formatIDR } from "@/lib/utils/currency";
 import type { Product, PickupZone, PricingQuote } from "@/types/database";
 import { BuyerCalendarPicker } from "@/components/booking/BuyerCalendarPicker";
@@ -137,6 +137,7 @@ export function BookingWidget(props: {
   product: Product;
   pickupZones: PickupZone[];
   availableColors: FleetColor[];
+  colorOptions: { name: string; label: string; swatch: string }[];
   initialDate: string;
   initialPassengers?: number;
   today: string;
@@ -232,6 +233,7 @@ export function BookingWidget(props: {
   const maxPassengers = units * product.passenger_capacity;
 
   const selectedZone = pickupZones.find((z) => z.id === zone);
+  const selectableColors = props.colorOptions.filter(({ name }) => props.availableColors.includes(name));
   const selectedSurcharge = (selectedZone?.surcharge ?? 0) * units;
 
   useEffect(() => {
@@ -304,7 +306,7 @@ export function BookingWidget(props: {
     (quote.promo_code || "") !== promo.trim();
 
   function next() {
-    if (!quote || pending || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded) return;
+    if (!selectedZone || !quote || quote.pickup_zone?.id !== selectedZone.id || pending || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded) return;
     try {
       const selectedZone = pickupZones.find((z) => z.id === zone);
       const zoneCleanName = selectedZone ? formatZoneName(selectedZone.name) : "";
@@ -515,17 +517,16 @@ export function BookingWidget(props: {
             *Kapasitas maksimal armada adalah {product.passenger_capacity} peserta per unit Jeep.
           </p>
 
-          <fieldset className="min-w-0 space-y-2">
+          {selectableColors.length > 0 && !isDateClosed && !isUnitsExceeded && <fieldset className="min-w-0 space-y-2">
             <legend className="text-xs font-bold uppercase tracking-wide text-[color:var(--mist)]">Warna Jeep</legend>
             <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-              {fleetColors.map((color) => {
-                const available = props.availableColors.includes(color) && !isDateClosed && !isUnitsExceeded;
-                const selected = preferredColor === color && available;
+              {selectableColors.map(({ name: color, label, swatch }) => {
+                const selected = preferredColor === color;
                 return (
-                  <label key={color} className={`flex min-h-14 items-center gap-2 rounded-xl border px-2.5 py-2 focus-within:ring-2 focus-within:ring-amber-500 ${selected ? "border-amber-600 bg-amber-50" : "border-[var(--line)] bg-[var(--raised)]"} ${available ? "cursor-pointer" : ""}`}>
-                    <input className="sr-only" type="radio" name="fleet-color" value={color} checked={selected} disabled={!available} onChange={() => setPreferredColor(color)} />
-                    <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-slate-400" style={{ backgroundColor: fleetColorDisplay[color].swatch }} />
-                    <span className="text-xs font-bold">{fleetColorDisplay[color].label}<span className={`block text-[10px] font-medium ${available ? "text-emerald-800" : "text-[color:var(--mist)]"}`}>{available ? "Tersedia" : "Tidak tersedia"}</span></span>
+                  <label key={color} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 focus-within:ring-2 focus-within:ring-amber-500 ${selected ? "border-amber-600 bg-amber-50" : "border-[var(--line)] bg-[var(--raised)]"}`}>
+                    <input className="sr-only" type="radio" name="fleet-color" value={color} checked={selected} onChange={() => setPreferredColor(color)} />
+                    <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-slate-400" style={{ backgroundColor: swatch }} />
+                    <span className="text-xs font-bold">{label}</span>
                   </label>
                 );
               })}
@@ -534,25 +535,26 @@ export function BookingWidget(props: {
               <input type="radio" name="fleet-color" value="" checked={!preferredColor || !props.availableColors.includes(preferredColor) || isDateClosed || !!isUnitsExceeded} onChange={() => setPreferredColor("")} />
               Tidak ada preferensi
             </label>
-            <p className="text-xs text-[color:var(--mist)]">Pilihan warna bersifat opsional. Admin mengonfirmasi ketersediaannya untuk tanggal trip Anda.</p>
-          </fieldset>
+          </fieldset>}
 
           {/* Area Penjemputan Dropdown */}
           <div>
             <label htmlFor="pickup-zone" className="text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1 flex items-center gap-1">
               <MapPin size={13} className="text-[color:var(--gold)]" />
-              Area Penjemputan
+              Area Penjemputan <span aria-hidden="true">*</span>
             </label>
             <select
               id="pickup-zone"
-              value={zone}
+              value={selectedZone?.id ?? ""}
+              required
+              disabled={pickupZones.length === 0}
               onChange={(e) => setZone(e.target.value)}
               className="w-full min-w-0 min-h-11 text-base sm:text-sm font-semibold text-[color:var(--ink)] bg-[var(--raised)] hover:bg-[var(--raised)] focus:bg-[var(--raised)] border border-[var(--line)] focus:border-[var(--gold)] rounded-xl px-3 py-2.5 outline-hidden transition shadow-2xs cursor-pointer"
             >
-              <option value="">Pilih Lokasi Titik Jemput</option>
+              <option value="" disabled>{pickupZones.length ? "Pilih area jemput" : "Area jemput belum tersedia"}</option>
               {pickupZones.map((z) => (
                 <option key={z.id} value={z.id}>
-                  {formatZoneName(z.name)}{z.surcharge > 0 ? ` (+${formatIDR(z.surcharge)}/unit)` : " (termasuk)"}
+                  {formatZoneName(z.name)}{z.surcharge > 0 ? ` (+${formatIDR(z.surcharge)} / Jeep)` : " (gratis)"}
                 </option>
               ))}
             </select>
@@ -690,14 +692,14 @@ export function BookingWidget(props: {
                 : styles.primary
               }`}
             onClick={next}
-            disabled={pending || !quote || quote.is_sample_pricing || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded}
+            disabled={pending || !selectedZone || !quote || quote.pickup_zone?.id !== selectedZone.id || quote.is_sample_pricing || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded}
           >
             <span>
               {isDateClosed
                 ? "Jadwal Ditutup Pada Tanggal Ini"
                 : isUnitsExceeded
                   ? `Kuota Kurang (Sisa ${remainingUnits} Unit)`
-                  : "Ajukan Booking Sekarang"}
+                  : !selectedZone ? "Pilih area jemput untuk lanjut" : "Ajukan Booking Sekarang"}
             </span>
             {!isDateClosed && !isUnitsExceeded && (
               <ArrowRight size={16} strokeWidth={2.5} />

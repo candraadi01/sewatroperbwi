@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { PricingQuote } from "@/types/database";
 import styles from "@/components/landing/cinematic.module.css";
-import { fleetColorDisplay, readFleetColors, type FleetColor } from "@/lib/fleet-color-options";
+import { getFleetColorDisplay, readFleetColors, type FleetColor } from "@/lib/fleet-color-options";
 import { formatIDR } from "@/lib/utils/currency";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -138,7 +138,7 @@ function Checkout() {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!quote || busy) return;
+    if (!quote?.pickup_zone || busy) return;
     const form = e.currentTarget;
     const fields = new FormData(form);
     setBusy(true);
@@ -150,7 +150,7 @@ function Checkout() {
       startTime: quote.start_time,
       numUnits: quote.num_units,
       numPassengers: quote.num_passengers,
-      pickupZoneId: quote.pickup_zone?.id,
+      pickupZoneId: quote.pickup_zone.id,
       pickupAddress: String(fields.get("pickupAddress") || ""),
       promoCode: quote.promo_code || "",
       contactName: String(fields.get("name")),
@@ -225,22 +225,22 @@ function Checkout() {
     );
   }
 
-  if (!quote) {
+  if (!quote?.pickup_zone) {
     return (
       <div className="container-app py-16 max-w-xl mx-auto text-center">
         <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-4">
           <AlertCircle size={32} />
         </div>
-        <h1 className="text-2xl font-black text-slate-900">Pilih Paket Wisata Terlebih Dahulu</h1>
+        <h1 className="text-2xl font-black text-slate-900">{quote ? "Pilih area penjemputan" : "Pilih paket wisata"}</h1>
         <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-          Belum ada rincian paket sewa Jeep yang dipilih di perangkat ini. Silakan pilih paket wisata impian Anda dari katalog kami.
+          {quote ? "Kembali ke detail paket untuk memilih area jemput sebelum melanjutkan." : "Pilih paket dari katalog untuk memulai booking."}
         </p>
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
-            href="/sewa"
+            href={quote?.product_slug ? "/sewa/" + encodeURIComponent(quote.product_slug) : "/sewa"}
             className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#327691] hover:bg-[#263b46] text-white text-sm font-bold shadow-md transition"
           >
-            Buka Katalog Sewa Jeep →
+            {quote?.product_slug ? "Kembali ke paket" : "Buka katalog"} →
           </Link>
           <Link
             href="/akun/pesanan"
@@ -337,7 +337,7 @@ function Checkout() {
                 <span>
                   <strong>{quote.num_units} Unit</strong> Jeep Trooper •{" "}
                   <strong>{quote.num_passengers} Orang</strong>
-                  {quote.preferredColor && <span className="mt-1 block">Warna yang diminta: <strong>{fleetColorDisplay[quote.preferredColor].label}</strong></span>}
+                  {quote.preferredColor && <span className="mt-1 block">Warna yang diminta: <strong>{getFleetColorDisplay(quote.preferredColor).label}</strong></span>}
                 </span>
               </div>
               <div className="flex items-center gap-2">

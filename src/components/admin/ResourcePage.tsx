@@ -9,9 +9,11 @@ import { gallerySectionType, isGalleryImage } from "@/lib/gallery";
 export async function ResourcePage({
   name,
   page = 1,
+  showUnpublished = false,
 }: {
   name: string;
   page?: number;
+  showUnpublished?: boolean;
 }) {
   await requireAdmin();
   const config = resources[name];
@@ -21,6 +23,7 @@ export async function ResourcePage({
   let rows: Record<string, unknown>[] = [],
     errorMessage = "",
     hasMore = false;
+  const pageHref = (number: number) => `?page=${number}${showUnpublished ? "&status=nonaktif" : ""}`;
   if (name === "site")
     rows = [{ id: "site-settings", ...(await getSiteSettings()) }];
   else {
@@ -32,6 +35,10 @@ export async function ResourcePage({
       .order(name === "galeri" ? "sort_order" : config.order ?? "created_at", { ascending: name === "galeri" })
       .range(offset, offset + 30);
     if (name === "bisnis") query = query.eq("is_current", true);
+    if (name === "produk") {
+      query = query.is("fleet_vehicle_id", null);
+      query = showUnpublished ? query.neq("status", "active") : query.eq("status", "active");
+    }
     if (name === "galeri") query = query.eq("section_type", gallerySectionType).order("id");
     if (name === "tampilan") query = query.neq("section_type", gallerySectionType);
     const { data, error } = await query;
@@ -118,11 +125,11 @@ export async function ResourcePage({
       )}
       <nav className="flex justify-between text-sm">
         {page > 1 ? (
-          <Link href={`?page=${page - 1}`}>Halaman sebelumnya</Link>
+          <Link href={pageHref(page - 1)}>Halaman sebelumnya</Link>
         ) : (
           <span />
         )}
-        {hasMore && <Link href={`?page=${page + 1}`}>Halaman berikutnya</Link>}
+        {hasMore && <Link href={pageHref(page + 1)}>Halaman berikutnya</Link>}
       </nav>
     </div>
   );

@@ -116,6 +116,7 @@ export async function handleBookingCancellation(form: FormData) {
     : await db.rpc("review_booking_cancellation",{p_id:id,p_approve:operation==="approve",p_note:reason});
   revalidatePath("/admin/pesanan");
   revalidatePath("/pesanan", "layout");
+  revalidatePath("/buyer/pesanan");
   redirect((operation==="request"?"/pesanan/"+code:"/admin/pesanan")+"?cancel="+(result.error?"invalid":"saved"));
 }
 

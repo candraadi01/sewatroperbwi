@@ -260,11 +260,11 @@ export const resources: Record<string, AdminResource> = {
   penjemputan: {
     table: "pickup_zones",
     title: "Area penjemputan",
-    description: "Biaya tambahan dihitung per kendaraan.",
+    description: "Area aktif muncul di formulir booking. Isi Rp 0 jika gratis. Tarif dikenakan per Jeep.",
     fields: [
-      text("name", "Nama area", { required: true }),
+      text("name", "Nama area jemput", { required: true }),
       text("description", "Keterangan", { type: "textarea" }),
-      num("additional_cost", "Tambahan per kendaraan (Rp)"),
+      num("additional_cost", "Tambahan per Jeep (Rp)"),
       num("sort_order", "Urutan"),
       active,
     ],

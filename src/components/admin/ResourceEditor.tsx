@@ -7,8 +7,6 @@ import {
   Edit3, 
   X, 
   CheckCircle2, 
-  Layers, 
-  Car, 
   Sliders, 
   Calendar, 
   Check, 
@@ -31,7 +29,7 @@ function AdminPackageLocation({ row }: { row: Row }) {
   const location = [row.location_label, row.route_name, ...(Array.isArray(row.destinations) ? row.destinations : [])]
     .find((value): value is string => typeof value === "string" && value.trim().length > 0);
   return (
-    <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-600 dark:text-neutral-300">
+    <p className="mt-1 flex flex-wrap items-start gap-1.5 text-xs text-slate-600 dark:text-neutral-300">
       <MapPin size={14} className="shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
       <span>{location || "Lokasi belum ditentukan"}</span>
       <Link className="shrink-0 font-semibold underline" href={`/admin/warna-armada?kind=${row.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(row.fleet_vehicle_id ?? row.id))}`}>Atur warna</Link>
@@ -55,6 +53,7 @@ export function ResourceEditor({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
+  const compactCatalog = ["produk", "penjemputan"].includes(resourceKey);
   const isGallery = resourceKey === "galeri";
   const canChangeVisibility = isGallery || ["testimoni", "destinasi", "tampilan"].includes(resourceKey);
 
@@ -122,7 +121,9 @@ export function ResourceEditor({
       const r = await fetch("/api/admin/upload", { method: "POST", body });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      setSelected((s) => ({ ...s, [f.key]: d.url }));
+      const url = String(d.url);
+      setSelected((s) => ({ ...s, [f.key]: url }));
+      return url;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload gagal.");
     } finally {
@@ -138,6 +139,10 @@ export function ResourceEditor({
       const form = new FormData(event.currentTarget);
       const values: Row = {};
       for (const f of config.fields) {
+        if (resourceKey === "produk" && ["category_id", "dp_override_percentage", "overtime_rate_per_hour", "sort_order"].includes(f.key) && !form.has(f.key)) {
+          values[f.key] = selected?.[f.key] ?? f.default ?? null;
+          continue;
+        }
         const raw = form.get(f.key);
         let v: unknown = f.type === "checkbox" ? raw === "on" : raw;
         if (f.nullable && (raw === "" || raw === null)) v = null;
@@ -174,7 +179,7 @@ export function ResourceEditor({
     }
   }
 
-  const columns = rows.length
+  const columns = resourceKey === "produk" ? ["name", "base_price", "status"] : rows.length
     ? Object.keys(rows[0])
         .filter(
           (k) =>
@@ -220,7 +225,7 @@ export function ResourceEditor({
     }
     if (col === "status") {
       const s = String(val).toLowerCase();
-      if (s === "active" || s === "published") {
+      if (val === true || s === "active" || s === "published") {
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -317,8 +322,18 @@ export function ResourceEditor({
         </div>
       )}
 
+      {compactCatalog && !selected && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold">{rows.length} {resourceKey === "produk" ? "publikasi" : "area jemput"}</h2>
+          <button type="button" onClick={() => start({})}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#2c6881] px-3 text-sm font-bold text-white hover:bg-[#23566c]">
+            <Plus size={16} aria-hidden="true" /> {resourceKey === "produk" ? "Tambah paket" : "Tambah area"}
+          </button>
+        </div>
+      )}
+
       {/* Ringkasan Aktivitas (Matching Homestay Banyuwangi Reference) */}
-      {!config.single && rows.length > 0 && (
+      {!compactCatalog && !config.single && rows.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -415,15 +430,15 @@ export function ResourceEditor({
       {/* Editor Modal / Section (High-Contrast, Clean Form) */}
       {selected && resourceKey === "produk" ? (
         <ProductEditorForm
+          key={String(selected.id ?? "new")}
           selected={selected}
           onClose={() => setSelected(null)}
-          options={options}
           busy={busy}
           error={error}
           onSave={save}
           onUpload={async (key, file) => {
             const field = config.fields.find((f) => f.key === key);
-            if (field) await upload(field, file);
+            if (field) return upload(field, file);
           }}
         />
       ) : selected ? (
@@ -599,7 +614,7 @@ export function ResourceEditor({
                 <h3 className="font-bold text-sm text-[#1e293b] dark:text-neutral-100">
                   {String(row.name || row.title || row.id)}
                 </h3>
-                {Boolean(row.slug) && (
+                {!compactCatalog && Boolean(row.slug) && (
                   <span className="text-[11px] text-[#8b9ba5] font-mono">
                     /{String(row.slug)}
                   </span>
@@ -610,15 +625,17 @@ export function ResourceEditor({
 
             {resourceKey === "produk" && <AdminPackageLocation row={row} />}
             {isGallery && renderBadgeOrValue("image_url", row.image_url)}
-            {Boolean(row.short_description) && (
+            {!compactCatalog && Boolean(row.short_description) && (
               <p className="text-xs text-[#64748b] dark:text-neutral-400 line-clamp-2">
                 {String(row.short_description)}
               </p>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#f1f5f9] dark:border-neutral-800 text-xs">
+            <div className="flex flex-wrap gap-2 items-center justify-between pt-2 border-t border-[#f1f5f9] dark:border-neutral-800 text-xs">
               <div>
-                {row.base_price !== undefined ? (
+                {resourceKey === "penjemputan" ? (
+                  <span className="font-bold">{Number(row.additional_cost) > 0 ? "+" + formatIDR(Number(row.additional_cost)) + " / Jeep" : "Gratis"}</span>
+                ) : row.base_price !== undefined ? (
                   resourceKey === "produk" && Number(row.base_price) > 0
                     ? renderBadgeOrValue("base_price", row.base_price)
                     : <span className="font-extrabold text-[#327691] dark:text-[#8abbd0]">{formatIDR(Number(row.base_price))}</span>
@@ -632,7 +649,7 @@ export function ResourceEditor({
                   {resourceKey === "produk" && (
                     <Link
                       href={`/admin/jadwal?catalogId=${row.id}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 dark:bg-neutral-800 text-[#327691] dark:text-[#8abbd0] font-bold text-xs hover:bg-sky-100 transition"
+                      className="inline-flex items-center gap-1 min-h-11 px-2.5 rounded-xl bg-sky-50 dark:bg-neutral-800 text-[#327691] dark:text-[#8abbd0] font-bold text-xs hover:bg-sky-100 transition"
                       title="Atur Jadwal & Kuota Armada"
                     >
                       <Calendar size={13} />
@@ -641,7 +658,7 @@ export function ResourceEditor({
                   )}
                   <button
                     onClick={() => start(row)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#e8f3f7] dark:bg-neutral-800 text-[#327691] dark:text-[#8abbd0] font-bold text-xs hover:bg-[#d5e9f1] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-[#e8f3f7] dark:bg-neutral-800 text-[#327691] dark:text-[#8abbd0] font-bold text-xs hover:bg-[#d5e9f1] transition cursor-pointer"
                   >
                     <Edit3 size={13} />
                     <span>Edit</span>
@@ -738,7 +755,7 @@ export function ResourceEditor({
               ? "Data akan muncul setelah ada aktivitas operasional."
               : "Tambahkan data pertama Anda menggunakan tombol di atas."}
           </p>
-          {!config.readOnly && (
+          {!compactCatalog && !config.readOnly && (
             <button
               onClick={() => start({})}
               className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#327691] text-white text-xs font-bold hover:bg-[#2c6881] transition cursor-pointer"

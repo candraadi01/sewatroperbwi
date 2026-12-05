@@ -42,7 +42,7 @@ export async function calculateQuote(
     throw new Error("Jumlah penumpang melebihi kapasitas kendaraan.");
   const [business, pickup] = await Promise.all([
     getBusinessSettings(),
-    p.pickupZoneId ? getPickupZoneById(p.pickupZoneId) : Promise.resolve(null),
+    p.pickupZoneId ? getPickupZoneById(p.pickupZoneId, product.id) : Promise.resolve(null),
   ]);
   if (p.pickupZoneId && !pickup)
     throw new Error("Area penjemputan tidak tersedia.");

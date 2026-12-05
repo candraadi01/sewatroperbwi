@@ -26,7 +26,7 @@ export default async function AdminLayout({
         <div className="flex-1 flex flex-col md:flex-row w-full">
           <AdminSidebar user={user} />
           <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
-            <main className="flex-1 p-3.5 sm:p-6 md:p-8 lg:p-10 max-w-[1440px] w-full min-w-0">
+            <main className="flex-1 p-3.5 sm:p-6 max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:p-8 lg:p-10 max-w-[1440px] w-full min-w-0">
               {children}
             </main>
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   PlusCircle,
@@ -35,6 +35,7 @@ interface Article {
   tags: string;
   featured: boolean;
   readTime: number;
+  views: number | null;
   updatedAt: string;
 }
 
@@ -113,10 +114,14 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
         )}
 
         {/* Footer meta */}
-        <div className="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-gray-100">
+        <div className="flex items-center flex-wrap gap-2 justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
           <span className="flex items-center gap-1">
             <Tag className="w-3 h-3" />
             {article.authorName}
+          </span>
+          <span className="flex items-center gap-1">
+            <Eye className="h-3 w-3" aria-hidden="true" />
+            {article.views == null ? "Tayangan —" : article.views.toLocaleString("id-ID") + " tayangan"}
           </span>
           <span className="flex items-center gap-1">
             <Clock className="w-3 h-3" />
@@ -133,7 +138,7 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
             <Edit3 className="w-3.5 h-3.5" />
             Edit
           </Link>
-          <Link
+          {article.status === "tayang" && <Link
             href={`/artikel/${article.slug}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -141,7 +146,7 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
           >
             <Globe className="w-3.5 h-3.5" />
             Web
-          </Link>
+          </Link>}
           <button
             onClick={() => onDelete(article.id, article.title)}
             className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
@@ -192,31 +197,45 @@ export default function ArtikelCMSClient() {
   const [aksiOpen, setAksiOpen] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  const fetchArticles = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const readSequence = useRef(0);
+  const invalidateReads = useCallback(() => { readSequence.current++; }, []);
+  const fetchArticles = useCallback(async (background = false) => {
+    const sequence = ++readSequence.current;
+    if (!background) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const params = new URLSearchParams({ status: filter });
       if (q.trim()) params.set("q", q.trim());
-      const res = await fetch(`/api/admin/artikel?${params}`);
+      const res = await fetch(`/api/admin/artikel?${params}`, { cache: "no-store" });
       if (!res.ok) {
         const j = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(j.error ?? "Gagal memuat artikel");
       }
       const json = await res.json() as { articles: Article[]; counts: Counts };
+      if (sequence !== readSequence.current) return;
       setArticles(json.articles);
       setCounts(json.counts);
+      setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Terjadi kesalahan");
+      if (!background && sequence === readSequence.current) setError(e instanceof Error ? e.message : "Terjadi kesalahan");
     } finally {
-      setLoading(false);
+      if (sequence === readSequence.current) setLoading(false);
     }
   }, [filter, q]);
 
   useEffect(() => {
-    const t = setTimeout(fetchArticles, 300);
-    return () => clearTimeout(t);
-  }, [fetchArticles]);
+    const initial = setTimeout(() => void fetchArticles(), 300);
+    const refresh = setInterval(() => {
+      if (document.visibilityState === "visible") void fetchArticles(true);
+    }, 15_000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(refresh);
+      invalidateReads();
+    };
+  }, [fetchArticles, invalidateReads]);
 
   const handleDelete = useCallback(async (id: string, title: string) => {
     if (!confirm(`Hapus artikel "${title}"? Tindakan ini tidak dapat dibatalkan.`)) return;

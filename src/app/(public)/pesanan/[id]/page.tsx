@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, FileText, MapPin, MessageCircle, Users } from "lucide-react";
-import { fleetColorDisplay } from "@/lib/fleet-color-options";
+import { getFleetColorDisplay } from "@/lib/fleet-color-options";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { BookingCancellation } from "@/components/booking/BookingCancellation";
 import { PaymentButton } from "@/components/PaymentButton";
@@ -108,7 +108,7 @@ export default async function Order({ params, searchParams }: {
               <div className="flex gap-3 py-3"><Users size={17} className="mt-0.5 shrink-0 text-[#327691]" aria-hidden="true" /><div>
                 <dt className="text-xs text-slate-600">Peserta dan armada</dt>
                 <dd className="font-semibold">{b.num_passengers} orang &middot; {b.num_units} Jeep</dd>
-                {b.preferred_color && <dd className="text-xs text-slate-600">Warna diminta: {fleetColorDisplay[b.preferred_color].label}</dd>}
+                {b.preferred_color && <dd className="text-xs text-slate-600">Warna diminta: {getFleetColorDisplay(b.preferred_color).label}</dd>}
               </div></div>
               <div className="flex gap-3 py-3"><MapPin size={17} className="mt-0.5 shrink-0 text-[#327691]" aria-hidden="true" /><div className="min-w-0">
                 <dt className="text-xs text-slate-600">Titik jemput</dt><dd className="break-words font-semibold">{b.pickup_address || "Belum ditentukan"}</dd>

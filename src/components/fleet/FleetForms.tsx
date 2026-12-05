@@ -83,7 +83,9 @@ function VehicleReviewCard({ vehicle, admin }: { vehicle: FleetVehicle; admin?: 
       {admin && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-neutral-700">
         <h3 className="text-sm font-bold">{pending ? "Edit sebelum publikasi" : "Detail publikasi"}</h3>
         <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={"/admin/warna-armada?kind=armada&id=" + vehicle.id}>Atur warna</Link>
+        {vehicle.published && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={"/admin/penjemputan?vehicleId=" + vehicle.id}>Area jemput</Link>}
       </div>}
+      {!admin && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={"/owner/warna-armada?id=" + vehicle.id}>Atur warna</Link>}
       <VehicleForm vehicle={vehicle} admin={admin} />
     </details>
   );

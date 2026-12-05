@@ -8,11 +8,9 @@ type ActionMode = "status" | "approve" | "reject";
 export function OrderActions({
   id,
   status,
-  currentStartTime,
 }: {
   id: string;
   status: string;
-  currentStartTime?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -121,16 +119,6 @@ export function OrderActions({
   if (status === "pending_review") {
     return (
       <div className="space-y-3.5">
-        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-          <p className="font-bold flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            <span>Perlu Konfirmasi Admin</span>
-          </p>
-          <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-snug">
-            Cek kesiapan unit Trooper &amp; jadwal driver sebelum menyetujui pesanan ini.
-          </p>
-        </div>
-
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -186,9 +174,6 @@ export function OrderActions({
                 required
                 className="w-full text-xs font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-lg px-3 py-2 outline-hidden"
               />
-              <span className="text-[10px] text-slate-400 mt-0.5 block">
-                Buyer diberi waktu 48 jam untuk membayar setelah disetujui.
-              </span>
             </div>
 
             {error && (
@@ -208,7 +193,7 @@ export function OrderActions({
                   <span>Menyetujui…</span>
                 </>
               ) : (
-                <span>Konfirmasi Persetujuan (ACC) →</span>
+                <span>Setujui pesanan</span>
               )}
             </button>
           </form>
@@ -255,9 +240,6 @@ export function OrderActions({
   if (status === "approved") {
     return (
       <div className="space-y-3">
-        <p className="text-sm font-semibold text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-lg px-3 py-2">
-          ✓ Disetujui — menunggu pembayaran buyer.
-        </p>
         <button
           className="text-sm text-red-600 dark:text-red-400 underline cursor-pointer"
           onClick={() => setMode(mode === "reject" ? "status" : "reject")}
@@ -292,15 +274,7 @@ export function OrderActions({
   }
 
   // Standard status transitions
-  if (!next[status]) {
-    return (
-      <div className="space-y-2">
-        <p className="text-sm text-neutral-500">
-          Tidak ada perubahan status yang tersedia.
-        </p>
-      </div>
-    );
-  }
+  if (!next[status]) return null;
 
   return (
     <div className="space-y-3">

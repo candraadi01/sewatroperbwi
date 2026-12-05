@@ -11,10 +11,8 @@ import {
   Clock, 
   MapPin, 
   Sparkles, 
-  Info, 
   Calendar,
   Layers,
-  ChevronRight,
   Eye
 } from "lucide-react";
 import { TimeListEditor } from "./TimeListEditor";
@@ -28,11 +26,10 @@ type Row = Record<string, unknown>;
 interface ProductEditorFormProps {
   selected: Row;
   onClose: () => void;
-  options: Record<string, { id: string; name: string }[]>;
   busy: boolean;
   error: string;
   onSave: (e: React.FormEvent<HTMLFormElement>) => Promise<void>;
-  onUpload: (key: string, file?: File) => Promise<void>;
+  onUpload: (key: string, file?: File) => Promise<string | undefined>;
 }
 
 export function ProductEditorForm(props: ProductEditorFormProps) {
@@ -73,22 +70,19 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
   );
 
   const tabs = [
-    { id: "info", label: "1. Info Utama & Banner", icon: Layers, desc: "Judul, foto & status" },
-    { id: "pricing", label: "2. Tarif & Kapasitas", icon: DollarSign, desc: "Harga & jumlah tamu" },
-    { id: "schedule", label: "3. Jadwal & Kuota", icon: Clock, desc: "Jam berangkat & kuota" },
-    { id: "route", label: "4. Rute & Penjemputan", icon: MapPin, desc: "Destinasi & titik kumpul" },
-    { id: "facilities", label: "5. Fasilitas & Ketentuan", icon: Sparkles, desc: "Yang didapat & syarat" },
+    { id: "info", label: "Info & foto", icon: Layers },
+    { id: "pricing", label: "Tarif & Kapasitas", icon: DollarSign },
+    { id: "schedule", label: "Jadwal & Kuota", icon: Clock },
+    { id: "route", label: "Rute & jemput", icon: MapPin },
+    { id: "facilities", label: "Fasilitas", icon: Sparkles },
   ] as const;
 
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-3xl border border-[#e4ebef] dark:border-neutral-800 shadow-md overflow-hidden">
       {/* 1. Header Modal: Navigasi Bersih & Tombol Aksi */}
-      <div className="p-5 sm:p-6 bg-slate-50/80 dark:bg-neutral-800/60 border-b border-[#e4ebef] dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-3.5 sm:p-5 bg-slate-50/80 dark:bg-neutral-800/60 border-b border-[#e4ebef] dark:border-neutral-800 flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#327691] dark:text-[#8abbd0] bg-[#e9f3f7] dark:bg-neutral-800 px-2.5 py-0.5 rounded-md border border-[#ccd8de] dark:border-neutral-700">
-              PENGELOLA TOUR & ARMADA
-            </span>
             {Boolean(selected.id) && Boolean(slug) && (
               <a
                 href={`/sewa/${slug}`}
@@ -97,23 +91,20 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 rounded-md transition"
               >
                 <Eye size={12} />
-                <span>Lihat Tampilan Buyer</span>
+                <span>Lihat paket</span>
                 <ExternalLink size={10} />
               </a>
             )}
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-[#1e293b] dark:text-neutral-100 mt-1">
-            {selected.id ? `Edit Paket: ${name || "Tour Trooper"}` : "Tambah Paket Tour Baru"}
+            {selected.id ? `Edit Paket: ${name || "Tour Trooper"}` : "Tambah paket"}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-            Formulir ini disesuaikan persis dengan bagian yang dilihat calon penyewa (buyer).
-          </p>
         </div>
 
         <button
           onClick={onClose}
           disabled={busy}
-          className="self-end sm:self-center w-9 h-9 rounded-xl bg-white dark:bg-neutral-800 hover:bg-slate-100 text-slate-600 dark:text-neutral-300 border border-slate-200 dark:border-neutral-700 flex items-center justify-center transition cursor-pointer"
+          className="shrink-0 w-11 h-11 rounded-xl bg-white dark:bg-neutral-800 hover:bg-slate-100 text-slate-600 dark:text-neutral-300 border border-slate-200 dark:border-neutral-700 flex items-center justify-center transition cursor-pointer"
           title="Tutup Formulir"
         >
           <X size={18} />
@@ -121,7 +112,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
       </div>
 
       {/* 2. Tab Bar: Pengelompokan Jelas & Terstruktur */}
-      <div className="border-b border-[#e4ebef] dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 sm:px-6 pt-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
+      <div className="border-b border-[#e4ebef] dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2 sm:px-4 py-2 flex flex-wrap items-center gap-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -129,8 +120,9 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 py-3 px-3.5 border-b-2 font-bold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer ${
+              className={`flex items-center gap-2 min-h-11 px-2.5 border-b-2 font-bold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer ${
                 isActive
                   ? "border-[#327691] text-[#327691] dark:text-[#8abbd0] bg-[#f8fafc] dark:bg-neutral-800/40 rounded-t-xl"
                   : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
@@ -144,30 +136,30 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
       </div>
 
       {/* 3. Formulir Konten */}
-      <form onSubmit={onSave} className="p-5 sm:p-7 space-y-6">
+      <form onSubmit={(event) => {
+        const invalid = event.currentTarget.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(":invalid");
+        const tab = tabs.find(({ id }) => id === invalid?.closest("[data-editor-tab]")?.getAttribute("data-editor-tab"));
+        if (invalid && tab) {
+          event.preventDefault();
+          setActiveTab(tab.id);
+          requestAnimationFrame(() => invalid.reportValidity());
+          return;
+        }
+        void onSave(event);
+      }} noValidate className="p-3.5 sm:p-5 space-y-4">
         {/* Hidden inputs untuk field yang tidak sedang aktif di tab saat ini agar form submit lengkap */}
         <input type="hidden" name="service_type" value={String(selected.service_type || "paket_rute")} />
         <input type="hidden" name="terms_version" value={String(selected.terms_version || "v1")} />
-        <input type="hidden" name="is_owner_approved" value={String(selected.is_owner_approved ?? true)} />
 
         {/* ================= TAB 1: INFORMASI UTAMA & BANNER ================= */}
         <input type="hidden" name="latitude" value={latitude} />
         <input type="hidden" name="longitude" value={longitude} />
         <input type="hidden" name="location_label" value={locationLabel} />
-        {activeTab === "info" && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Visual Guide Box */}
-            <div className="p-4 rounded-2xl bg-[#e9f3f7] border border-[#ccd8de] text-xs text-[#245265] space-y-1">
-              <span className="font-extrabold flex items-center gap-1.5 text-[#2c6881] text-xs uppercase tracking-wider">
-                <Info size={14} className="text-[#327691]" />
-                Bagian Ini Tampil Di Mana Pada Sisi Buyer?
-              </span>
-              <p className="text-[12px] leading-relaxed text-slate-700">
-                Informasi di tab ini akan menjadi <strong>Judul Halaman Utama</strong>, <strong>Foto Sampul/Galeri</strong>, dan <strong>Ringkasan Singkat</strong> di bagian paling atas yang pertama kali dibaca oleh calon penyewa di halaman paket tour.
-              </p>
-            </div>
+        <div data-editor-tab="info" hidden={activeTab !== "info"} className="space-y-4">
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm"><input type="checkbox" name="is_owner_approved" defaultChecked={Boolean(selected.is_owner_approved)} /> Harga dan layanan disetujui</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="is_best_seller" defaultChecked={Boolean(selected.is_best_seller)} /> Best Seller</label>
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
                   Nama Paket Wisata / Sewa Jeep <span className="text-rose-500">*</span>
@@ -213,15 +205,15 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 </label>
                 <select
                   name="status"
-                  defaultValue={String(selected.status || "active")}
+                  defaultValue={String(selected.status || "draft")}
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 >
-                  <option value="active">✓ Aktif (Tampil di Katalog Buyer)</option>
-                  <option value="draft">Draft / Perlu Ditinjau (Disembunyikan)</option>
-                  <option value="inactive">Nonaktif Sementara</option>
+                  <option value="active">Aktif</option>
+                  <option value="draft">Draf</option>
+                  <option value="inactive">Nonaktif</option>
                   <option value="archived">Diarsipkan</option>
                 </select>
-                <span className="text-[11px] text-slate-400">Pilih &apos;Aktif&apos; agar pembeli dapat melihat dan memesan paket ini.</span>
+
               </div>
 
               <div className="space-y-1.5 md:col-span-2">
@@ -235,17 +227,19 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                     value={coverUrl}
                     onChange={(e) => setCoverUrl(e.target.value)}
                     placeholder="/images/landing/tour-baluran.jpg"
-                    className="flex-1 bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
+                    className="w-full min-w-0 flex-1 bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                   />
                   <input
                     aria-label="Unggah Foto"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => onUpload("cover_image_url", e.target.files?.[0])}
+                    onChange={async (e) => {
+                      const url = await onUpload("cover_image_url", e.target.files?.[0]);
+                      if (url) setCoverUrl(url);
+                    }}
                     className="text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#e9f3f7] file:text-[#327691] hover:file:bg-[#d0e5ef] cursor-pointer"
                   />
                 </div>
-                <span className="text-[11px] text-slate-400">Foto resolusi tinggi mobil Jeep Trooper 4x4 di lokasi wisata.</span>
               </div>
 
               <div className="space-y-1.5 md:col-span-2">
@@ -260,25 +254,12 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   placeholder="Contoh: Eksplor Savana Bekol, Pantai Bama & Spot Satwa Liar bersama Trooper 4x4"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-                <span className="text-[11px] text-slate-400">Teks ini muncul tepat di bawah judul paket pada layar buyer.</span>
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
         {/* ================= TAB 2: TARIF & KAPASITAS ================= */}
-        {activeTab === "pricing" && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Visual Guide Box */}
-            <div className="p-4 rounded-2xl bg-[#e9f3f7] border border-[#ccd8de] text-xs text-[#245265] space-y-1">
-              <span className="font-extrabold flex items-center gap-1.5 text-[#2c6881] text-xs uppercase tracking-wider">
-                <Info size={14} className="text-[#327691]" />
-                Bagian Ini Tampil Di Mana Pada Sisi Buyer?
-              </span>
-              <p className="text-[12px] leading-relaxed text-slate-700">
-                Tarif ini menentukan <strong>Harga Sewa</strong> di kotak pemesanan kanan (Booking Widget) dan rincian checkout. Kapasitas penumpang membatasi jumlah maksimal peserta per 1 armada Jeep Trooper.
-              </p>
-            </div>
+        <div data-editor-tab="pricing" hidden={activeTab !== "pricing"} className="space-y-4">
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5">
@@ -366,28 +347,16 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 </span>
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
         {/* ================= TAB 3: JADWAL & KUOTA (PERMINTAAN USER) ================= */}
-        {activeTab === "schedule" && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Visual Guide Box */}
-            <div className="p-4 rounded-2xl bg-[#e9f3f7] border border-[#ccd8de] text-xs text-[#245265] space-y-1">
-              <span className="font-extrabold flex items-center gap-1.5 text-[#2c6881] text-xs uppercase tracking-wider">
-                <Info size={14} className="text-[#327691]" />
-                Bagian Ini Tampil Di Mana Pada Sisi Buyer?
-              </span>
-              <p className="text-[12px] leading-relaxed text-slate-700">
-                Pilihan jam yang Anda tambahkan di bawah ini <strong>akan langsung muncul sebagai menu pilihan dropdown Jam Keberangkatan</strong> di halaman pemesanan buyer. Kuota harian memastikan sistem tidak menerima booking jika unit sudah penuh.
-              </p>
-            </div>
+        <div data-editor-tab="schedule" hidden={activeTab !== "schedule"} className="space-y-4">
 
             {/* Modul Tambah-Tambah Jam Keberangkatan */}
             <div className="space-y-2">
               <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
                 <Clock size={14} className="text-[#327691]" />
-                Pilihan Jam Keberangkatan (Dapat Ditambah-Tambah)
+                Jam berangkat (WIB)
               </label>
               <TimeListEditor
                 name="default_start_time"
@@ -395,114 +364,78 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               />
             </div>
 
-            {/* Pengaturan Kuota & Ketersediaan Kalender Cepat */}
-            <div className="p-5 rounded-2xl bg-white dark:bg-neutral-800/60 border border-slate-200 dark:border-neutral-700 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-neutral-200 flex items-center gap-1.5">
-                    <Calendar size={14} className="text-[#327691]" />
-                    Kelola Kuota Harian & Kalender Ketersediaan
-                  </span>
-                  <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-                    Atur tanggal buka/tutup dan kuota armada khusus untuk paket ini.
-                  </p>
-                </div>
-
-                <Link
-                  href={`/admin/jadwal?catalogId=${selected.id || ""}`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#327691] hover:bg-[#263b46] text-white text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
-                >
-                  <Calendar size={13} />
-                  <span>Buka Kalender Jadwal Detail</span>
-                  <ChevronRight size={13} />
-                </Link>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-neutral-800/80 border border-slate-200 dark:border-neutral-700 text-xs text-slate-600 space-y-1">
-                <p className="font-bold text-slate-800 dark:text-neutral-200">
-                  💡 Tips Kuota & Jadwal Real-time:
-                </p>
-                <p className="text-[11.5px] leading-relaxed">
-                  Jika armada sedang maintenance atau off pada tanggal tertentu, Anda dapat membuka <strong>Kalender Jadwal</strong> di atas dan mengklik tanggal tersebut menjadi <strong>Tutup (Off)</strong>. Calon penyewa tidak akan bisa memesan pada tanggal tersebut secara otomatis.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+            {Boolean(selected.id) && (
+              <Link href={`/admin/jadwal?catalogId=${selected.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold">
+                <Calendar size={16} aria-hidden="true" /> Atur kalender dan kuota
+              </Link>
+            )}
+        </div>
 
         {/* ================= TAB 4: RUTE & PENJEMPUTAN ================= */}
-        {activeTab === "route" && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Visual Guide Box */}
-            <div className="p-4 rounded-2xl bg-[#e9f3f7] border border-[#ccd8de] text-xs text-[#245265] space-y-1">
-              <span className="font-extrabold flex items-center gap-1.5 text-[#2c6881] text-xs uppercase tracking-wider">
-                <Info size={14} className="text-[#327691]" />
-                Bagian Ini Tampil Di Mana Pada Sisi Buyer?
-              </span>
-              <p className="text-[12px] leading-relaxed text-slate-700">
-                Data rute dan titik jemput ini ditampilkan di <strong>Badge Destinasi</strong> dan <strong>Formulir Pemilihan Lokasi Penjemputan</strong> pada saat buyer melakukan reservasi.
-              </p>
-            </div>
+        <div data-editor-tab="route" hidden={activeTab !== "route"} className="space-y-4">
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5 md:col-span-2">
-                <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Nama Rute Destinasi Wisata
+                <label htmlFor="trip-route" className="block text-sm font-semibold">
+                  Destinasi atau rute
                 </label>
                 <input
                   type="text"
+                  id="trip-route"
                   name="route_name"
                   defaultValue={String(selected.route_name || "")}
                   placeholder="Contoh: TN Baluran, Savana Bekol & Pantai Bama"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-                <span className="text-[11px] text-slate-400">Rute destinasi yang akan dikunjungi bersama Jeep Trooper.</span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Titik Awal Penjemputan
+                <label htmlFor="trip-pickup" className="block text-sm font-semibold">
+                  Titik jemput bawaan
                 </label>
                 <input
                   type="text"
+                  id="trip-pickup"
                   name="start_point"
                   defaultValue={String(selected.start_point || "Area Kota Banyuwangi / Hotel")}
                   placeholder="Area Banyuwangi Kota (Hotel / Stasiun)"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-                <span className="text-[11px] text-slate-400">Titik default driver menjemput tamu.</span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Titik Selesai / Pengantaran Pulang
+                <label htmlFor="trip-dropoff" className="block text-sm font-semibold">
+                  Titik antar
                 </label>
                 <input
                   type="text"
+                  id="trip-dropoff"
                   name="end_point"
                   defaultValue={String(selected.end_point || "Kembali ke titik penjemputan semula")}
                   placeholder="Kembali ke hotel / Stasiun Banyuwangi"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-                <span className="text-[11px] text-slate-400">Lokasi drop-off tamu setelah trip selesai.</span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Batas Minimal Pemesanan Sebelum Trip (Jam)
+                <label htmlFor="trip-lead-time" className="block text-sm font-semibold">
+                  Minimal pesan sebelum trip (jam)
                 </label>
                 <input
                   type="number"
+                  id="trip-lead-time"
                   name="min_booking_hours"
-                  defaultValue={Number(selected.min_booking_hours || 24)}
+                  defaultValue={Number(selected.min_booking_hours ?? 24)}
                   min={0}
                   max={72}
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-                <span className="text-[11px] text-slate-400">Misal 24 jam: pemesanan minimal dilakukan H-1 sebelum keberangkatan.</span>
               </div>
             </div>
 
+            {Boolean(selected.id) && <Link href={`/admin/penjemputan?productId=${selected.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2c6881] underline dark:text-sky-300">
+              Kelola area jemput & tarif paket
+            </Link>}
             {/* Pengaturan Titik Lokasi Google Maps */}
             <CoordinateMapPicker
               latitude={latitude}
@@ -514,22 +447,10 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 setLocationLabel(label);
               }}
             />
-          </div>
-        )}
+        </div>
 
         {/* ================= TAB 5: FASILITAS & KETENTUAN ================= */}
-        {activeTab === "facilities" && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Visual Guide Box */}
-            <div className="p-4 rounded-2xl bg-[#e9f3f7] border border-[#ccd8de] text-xs text-[#245265] space-y-1">
-              <span className="font-extrabold flex items-center gap-1.5 text-[#2c6881] text-xs uppercase tracking-wider">
-                <Info size={14} className="text-[#327691]" />
-                Bagian Ini Tampil Di Mana Pada Sisi Buyer?
-              </span>
-              <p className="text-[12px] leading-relaxed text-slate-700">
-                Fasilitas Termasuk akan tampil di <strong>Kotak Hijau Checklist</strong> pada detail paket. Di Luar Harga tampil di <strong>Kotak Abu-abu Silang</strong>. Deskripsi lengkap tampil di bagian <strong>Tentang Layanan Ini</strong>.
-              </p>
-            </div>
+        <div data-editor-tab="facilities" hidden={activeTab !== "facilities"} className="space-y-4">
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5">
@@ -596,8 +517,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 />
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
         {/* Error Alert */}
         {error && (
@@ -608,25 +528,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         )}
 
         {/* 4. Footer Form: Tombol Simpan & Batal */}
-        <div className="pt-4 border-t border-slate-200 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span>Navigasi Cepat Tab:</span>
-            {tabs.map((t, idx) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`w-6 h-6 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                  activeTab === t.id
-                    ? "bg-[#327691] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {idx + 1}
-              </button>
-            ))}
-          </div>
-
+        <div className="pt-4 border-t border-slate-200 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-end gap-3">
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button
               type="button"
@@ -642,7 +544,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-7 py-2.5 rounded-xl bg-[#327691] hover:bg-[#263b46] active:bg-[#1b2a32] text-white font-extrabold text-xs sm:text-sm shadow-md transition cursor-pointer disabled:opacity-50"
             >
               <Check size={16} strokeWidth={2.5} />
-              <span>{busy ? "Menyimpan Data..." : "Simpan Perubahan Paket"}</span>
+              <span>{busy ? "Menyimpan Data..." : "Simpan paket"}</span>
             </button>
           </div>
         </div>

@@ -5,8 +5,8 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { idSchema } from "@/lib/validations/requests";
-import { fleetColorSettingKey, type FleetColorTarget } from "@/lib/services/fleet-colors";
-import { fleetColors, fleetColorDisplay, readFleetColors } from "@/lib/fleet-color-options";
+import { fleetColorSettingKey, getFleetColorSettings, type FleetColorTarget } from "@/lib/services/fleet-colors";
+import { fleetColorNamePattern, fleetSwatchPattern, maxCustomFleetColors, readFleetColors } from "@/lib/fleet-color-options";
 
 const targetSchema = z.object({ kind: z.enum(["paket", "armada"]), id: idSchema });
 
@@ -32,12 +32,24 @@ async function saveColors(rawTarget: FleetColorTarget, form: FormData) {
   const db = await createClient();
   const subject = await findTarget(db, target);
   if (!subject) notFound();
-  const colors = readFleetColors(form.getAll("colors"));
+  const url = `/admin/warna-armada?kind=${target.kind}&id=${target.id}`;
+  const settings = await getFleetColorSettings(target).catch(() => null);
+  if (!settings) redirect(url + "&result=error");
+  const name = String(form.get("newColor") ?? "").trim().replace(/\s+/g, " ");
+  const swatch = String(form.get("swatch") ?? "");
+  if (name && (!fleetColorNamePattern.test(name) || !fleetSwatchPattern.test(swatch) ||
+      settings.custom.length >= maxCustomFleetColors ||
+      settings.options.some((color) => color.name.toLowerCase() === name.toLowerCase()))) {
+    redirect(url + "&result=invalid");
+  }
+  const available = readFleetColors(form.getAll("colors"))
+    .filter((name) => settings.options.some((color) => color.name === name));
+  if (name) available.push(name);
+  const custom = name ? [...settings.custom, { name, swatch }] : settings.custom;
   const { error } = await db.from("site_settings").upsert({
-    key: fleetColorSettingKey(target), value: colors, category: "general",
+    key: fleetColorSettingKey(target), value: { available, custom }, category: "general",
     updated_by: admin.id, updated_at: new Date().toISOString(),
   }, { onConflict: "key" });
-  const url = `/admin/warna-armada?kind=${target.kind}&id=${target.id}`;
   if (error) redirect(url + "&result=error");
   revalidatePath("/sewa/" + subject.slug);
   redirect(url + "&result=saved");
@@ -54,28 +66,38 @@ export default async function FleetColorAdminPage({ searchParams }: {
   const db = await createClient();
   const subject = await findTarget(db, target);
   if (!subject) notFound();
-  const { data, error } = await db.from("site_settings").select("value")
-    .eq("key", fleetColorSettingKey(target)).maybeSingle();
-  const available = readFleetColors(data?.value);
+  const settings = await getFleetColorSettings(target).catch(() => null);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Link href={target.kind === "armada" ? "/admin/armada" : "/admin/produk"} className="inline-flex min-h-11 items-center text-sm font-semibold underline">Kembali ke daftar</Link>
-      <h1 className="heading-1">Pilihan warna ? {subject.label}</h1>
-      <p className="text-sm">Centang warna yang boleh dipilih untuk {target.kind} ini. Warna lain tampil sebagai tidak tersedia. Admin tetap mengonfirmasi kendaraan untuk tanggal yang diajukan.</p>
+      <h1 className="heading-1">Pilihan warna</h1>
+      <p className="text-sm">{subject.label} · Centang warna yang boleh diminta Buyer.</p>
       {params.result === "saved" && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Pilihan warna tersimpan.</p>}
-      {(error || params.result === "error") && <p role="alert" className="notice-error">Pengaturan warna belum dapat {error ? "dimuat" : "disimpan"}.</p>}
-      {!error && <form action={saveColors.bind(null, target)} className="space-y-4">
+      {(!settings || params.result === "error") && <p role="alert" className="notice-error">Pengaturan warna belum dapat {!settings ? "dimuat" : "disimpan"}.</p>}
+      {params.result === "invalid" && <p role="alert" className="notice-error">Gunakan nama warna unik hingga 30 karakter. Maksimal {maxCustomFleetColors} warna tambahan.</p>}
+      {settings && <form action={saveColors.bind(null, target)} className="space-y-4">
         <fieldset className="grid grid-cols-2 gap-3">
           <legend className="sr-only">Warna yang tersedia</legend>
-          {fleetColors.map((color) => (
-            <label key={color} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold">
-              <input type="checkbox" name="colors" value={color} defaultChecked={available.includes(color)} />
-              <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-slate-400" style={{ backgroundColor: fleetColorDisplay[color].swatch }} />
-              {fleetColorDisplay[color].label}
+          {settings.options.map((color) => (
+            <label key={color.name} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold">
+              <input type="checkbox" name="colors" value={color.name} defaultChecked={settings.available.includes(color.name)} />
+              <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-slate-400" style={{ backgroundColor: color.swatch }} />
+              {color.label}
             </label>
           ))}
         </fieldset>
+        {settings.custom.length < maxCustomFleetColors && (
+          <fieldset className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-xl border border-slate-300 p-3 text-sm dark:border-neutral-700">
+            <legend className="px-1 font-semibold">Tambah warna</legend>
+            <label className="grid gap-1">Nama warna
+              <input name="newColor" maxLength={30} placeholder="Contoh: Biru tua" className="min-h-11 w-full rounded-lg border px-2" />
+            </label>
+            <label className="grid gap-1">Contoh
+              <input type="color" name="swatch" defaultValue="#327691" className="h-11 w-14 rounded-lg border p-1" />
+            </label>
+          </fieldset>
+        )}
         <button className="min-h-11 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950">Simpan pilihan</button>
       </form>}
     </div>

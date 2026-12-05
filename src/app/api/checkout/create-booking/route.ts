@@ -43,6 +43,8 @@ export async function POST(request: Request) {
         e instanceof Error ? e.message : "Harga tidak tersedia.",
       );
     }
+    if (!quote.pickup_zone)
+      throw new RequestError("Pilih area penjemputan yang masih tersedia.", 409);
     if (quote.is_sample_pricing)
       throw new RequestError("Harga paket belum disetujui pengelola.", 409);
     if (quote.total_amount !== p.expectedTotal)
@@ -72,8 +74,8 @@ export async function POST(request: Request) {
       start_time: p.startTime,
       num_units: p.numUnits,
       num_passengers: p.numPassengers,
-      pickup_zone_id: p.pickupZoneId ?? "",
-      pickup_address: p.pickupAddress,
+      pickup_zone_id: p.pickupZoneId,
+      pickup_address: p.pickupAddress || quote.pickup_zone.name,
       promo_id: quote.promo_id ?? "",
       promo_code: quote.promo_code ?? "",
       base_price: quote.base_price_per_unit,

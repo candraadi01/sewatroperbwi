@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { articleDisplayStatus } from "@/lib/articles/status";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { errorResponse, assertSameOrigin, RequestError } from "@/lib/security/http";
@@ -7,13 +8,6 @@ import { errorResponse, assertSameOrigin, RequestError } from "@/lib/security/ht
 // ----------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------
-function displayStatus(status: string, scheduledAt: string | null): string {
-  if (status === "published") return "tayang";
-  if (status === "archived") return "arsip";
-  if (scheduledAt && new Date(scheduledAt) > new Date()) return "terjadwal";
-  return "draft";
-}
-
 interface Block { type: string; [key: string]: unknown; }
 
 function extractMeta(content: Block[]) {
@@ -36,7 +30,7 @@ function extractMeta(content: Block[]) {
 function readTime(content: Block[]): number {
   const words = content
     .filter(b => !b.type.startsWith("_") && b.type !== "image")
-    .map(b => String(b.content ?? "")).join(" ")
+    .map(b => String(b.text ?? b.content ?? "")).join(" ")
     .split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 200));
 }
@@ -52,30 +46,29 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const filterStatus = searchParams.get("status") ?? "semua";
-    const q = searchParams.get("q") ?? "";
+    const q = searchParams.get("q")?.trim().slice(0, 100).toLocaleLowerCase("id") ?? "";
     const db = await createClient();
 
-    let query = db
+    const query = db
       .from("articles")
       .select("id, title, slug, excerpt, content, cover_image_url, category_name, status, scheduled_at, published_at, created_at, updated_at, meta_title, meta_description, article_categories(id, name)")
       .order("updated_at", { ascending: false });
 
-    if (filterStatus === "tayang")    query = query.eq("status", "published");
-    else if (filterStatus === "arsip")    query = query.eq("status", "archived");
-    else if (filterStatus === "draft")    query = query.eq("status", "draft").is("scheduled_at", null);
-    else if (filterStatus === "terjadwal") query = query.eq("status", "draft").not("scheduled_at", "is", null);
-    if (q) query = query.ilike("title", `%${q}%`);
-
     const { data, error } = await query;
-    if (error) throw new RequestError(`Database error: ${error.message}`, 500);
+    if (error) throw new RequestError("Artikel belum dapat dimuat.", 500);
 
+    const ids = (data ?? []).map((row) => row.id);
+    const views = ids.length ? await db.from("article_view_counts").select("article_id,views").in("article_id", ids) : { data: [], error: null };
+    const viewCounts = new Map(views.data?.map(({ article_id, views }) => [article_id, views]));
+    const now = Date.now();
     const articles = (data ?? []).map(a => {
-      const blocks = Array.isArray(a.content) ? (a.content as Block[]) : [];
+      const blocks = Array.isArray(a.content) ? (a.content as Block[]).filter((block) => block && typeof block.type === "string") : [];
       const meta = extractMeta(blocks);
       const bodyBlocks = blocks.filter(b => !b.type.startsWith("_"));
       return {
         id: a.id, title: a.title, slug: a.slug, excerpt: a.excerpt ?? "",
-        status: displayStatus(a.status, a.scheduled_at),
+        status: articleDisplayStatus(a.status, a.scheduled_at, a.published_at, now),
+        views: views.error ? null : viewCounts.get(a.id) ?? 0,
         rawStatus: a.status, scheduledAt: a.scheduled_at, publishedAt: a.published_at,
         updatedAt: a.updated_at, createdAt: a.created_at,
         category: (a.article_categories as { name?: string } | null)?.name || a.category_name || "",
@@ -86,18 +79,12 @@ export async function GET(request: Request) {
       };
     });
 
-    // Count totals
-    const { data: allRaw } = await db.from("articles").select("status, scheduled_at");
-    const all = allRaw ?? [];
-    const counts = {
-      semua: all.length,
-      tayang: all.filter(a => a.status === "published").length,
-      draft: all.filter(a => a.status === "draft" && !a.scheduled_at).length,
-      terjadwal: all.filter(a => a.status === "draft" && a.scheduled_at && new Date(a.scheduled_at) > new Date()).length,
-      arsip: all.filter(a => a.status === "archived").length,
-    };
-
-    return NextResponse.json({ articles, counts });
+    const counts = { semua: articles.length, tayang: 0, draft: 0, terjadwal: 0, arsip: 0 };
+    for (const article of articles) counts[article.status]++;
+    const filtered = articles.filter((article) =>
+      (filterStatus === "semua" || filterStatus === article.status) &&
+      (!q || [article.title, article.category, article.authorName].some((value) => value.toLocaleLowerCase("id").includes(q))));
+    return NextResponse.json({ articles: filtered, counts }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) { return errorResponse(e); }
 }
 
@@ -133,6 +120,8 @@ export async function POST(request: Request) {
     const rawStatus = String(body.status ?? "draft");
     const dbStatus = rawStatus === "terjadwal" ? "draft" : rawStatus === "tayang" ? "published" : rawStatus === "arsip" ? "archived" : "draft";
     const scheduledAt = rawStatus === "terjadwal" && body.scheduledAt ? String(body.scheduledAt) : null;
+    if (rawStatus === "terjadwal" && !(scheduledAt && Date.parse(scheduledAt) > Date.now()))
+      throw new RequestError("Pilih waktu tayang yang akan datang.", 400);
     const publishedAt = rawStatus === "tayang" ? new Date().toISOString() : null;
 
     // Category
