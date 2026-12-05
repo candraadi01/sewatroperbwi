@@ -32,7 +32,7 @@ export default async function LoginPage() {
             <h1 className="text-3xl font-extrabold tracking-tight">Masuk</h1>
             <p className="mb-6 mt-2 text-sm leading-relaxed text-[#53606a]">Akses akun untuk mengelola atau melanjutkan pesanan Jeep Trooper Anda.</p>
             <Suspense fallback={<p role="status">Memuat formulir?</p>}>
-              <LoginForm testAccounts={testAccounts} />
+              <LoginForm testAccounts={testAccounts} hostedDemo={process.env.HOSTED_DEMO_LOGIN === "true"} />
             </Suspense>
           </div>
         </div>

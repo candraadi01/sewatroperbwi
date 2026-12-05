@@ -15,8 +15,11 @@ const messages = new Map([
   ["auth_callback_failed", "Tautan masuk tidak dapat digunakan. Buka proses masuk baru dari browser ini."],
 ]);
 type TestAccount = { label: string; email: string; password: string };
+const demoRoles = ["Admin", "Owner", "Buyer"] as const;
+type DemoRole = (typeof demoRoles)[number];
+const demoEmailKey = (role: DemoRole) => "trooper-demo-email:" + role;
 
-export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
+export function LoginForm({ testAccounts, hostedDemo = false }: { testAccounts: TestAccount[]; hostedDemo?: boolean }) {
   const params = useSearchParams();
   const destination = safeRedirectPath(params.get("redirectTo"));
   const [method, setMethod] = useState<"password" | "link">("password");
@@ -26,7 +29,22 @@ export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
   const [pending, setPending] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState(messages.get(params.get("error") ?? "") ?? "");
   const [notice, setNotice] = useState("");
+  const [demoRole, setDemoRole] = useState<DemoRole | null>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
+
+  function chooseHostedDemo(role: DemoRole) {
+    let savedEmail = "";
+    try { savedEmail = localStorage.getItem(demoEmailKey(role)) ?? ""; } catch { /* Storage is optional. */ }
+    setDemoRole(role);
+    setEmail(savedEmail);
+    setPassword("");
+    setVisible(false);
+    setMethod("password");
+    setError("");
+    setNotice(savedEmail ? "" : "Masuk sekali dengan akun uji ini. Email akan diingat di browser ini.");
+    window.requestAnimationFrame(() => (savedEmail ? passwordInput : emailInput).current?.focus());
+  }
 
   function fillTestAccount(account: TestAccount) {
     setEmail(account.email);
@@ -47,6 +65,8 @@ export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
   async function signIn(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (pending) return;
+    const form = event ? new FormData(event.currentTarget) : null;
+    const submittedEmail = String(form?.get("username") ?? "").trim();
     setPending(event ? "email" : "google");
     setError("");
     setNotice("");
@@ -69,19 +89,23 @@ export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
         return;
       }
       if (method === "link") {
-        const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: callbackUrl(), shouldCreateUser: false } });
+        const { error } = await supabase.auth.signInWithOtp({ email: submittedEmail, options: { emailRedirectTo: callbackUrl(), shouldCreateUser: false } });
         if (error) throw new Error("Link masuk belum dapat dikirim. Periksa email akun dan coba lagi.");
         setNotice("Link masuk telah dikirim. Buka tautan dari browser yang sama.");
         return;
       }
-      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const { data, error } = await supabase.auth.signInWithPassword({ email: submittedEmail, password: String(form?.get("password") ?? "") });
       if (error || !data.user) throw new Error("Gagal masuk. Periksa email dan kata sandi, lalu coba lagi.");
       const { data: roles, error: rolesError } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
       if (rolesError) {
         await supabase.auth.signOut({ scope: "local" });
         throw new Error("Akses akun belum dapat diverifikasi. Silakan coba lagi.");
       }
-      window.location.assign(loginDestination(destination, (roles ?? []).map(({ role }: { role: string }) => role)));
+      const verifiedRoles = (roles ?? []).map(({ role }: { role: string }) => role);
+      if (hostedDemo && demoRole && verifiedRoles.includes(demoRole.toLowerCase())) {
+        try { localStorage.setItem(demoEmailKey(demoRole), submittedEmail); } catch { /* Storage is optional. */ }
+      }
+      window.location.assign(loginDestination(destination, verifiedRoles));
     } catch (reason) {
       setError(reason instanceof Error && !(reason instanceof TypeError) ? reason.message : "Koneksi bermasalah. Silakan coba lagi.");
     } finally {
@@ -113,13 +137,23 @@ export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
           ))}
         </div>
       </section>}
+      {hostedDemo && testAccounts.length === 0 && <section aria-labelledby="hosted-demo-title" className="mb-5 rounded-xl border border-[#e3cf9f] bg-[#fff9ec] p-3">
+        <h2 id="hosted-demo-title" className="text-sm font-bold">Masuk Cepat · Demo</h2>
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {demoRoles.map((role) => <button key={role} type="button" aria-pressed={demoRole === role} disabled={!!pending}
+            onClick={() => chooseHostedDemo(role)}
+            className="min-h-11 rounded-md border border-[#d8c49d] bg-white px-1.5 text-xs font-semibold aria-pressed:bg-[#faefd9] aria-pressed:ring-1 aria-pressed:ring-[#805211]">
+            {role}
+          </button>)}
+        </div>
+      </section>}
       <button type="button" disabled={!!pending} onClick={() => void signIn()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#cfd6d9] px-3 text-sm font-bold hover:bg-[#f3f4f2] disabled:opacity-60">
         <span aria-hidden="true" className="text-base font-black text-[#3469cd]">G</span> {pending === "google" ? "Membuka Google…" : "Masuk dengan Google"}
       </button>
       <p className="my-4 text-center text-xs text-[#53606a]">atau masuk dengan email</p>
       <form onSubmit={signIn} className="space-y-4">
         <label className="block text-sm font-semibold">Email
-          <input className={inputClass} type="email" name="username" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+          <input ref={emailInput} className={inputClass} type="email" name="username" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
         {method === "password" && <label className="block text-sm font-semibold">Kata sandi
           <span className="relative block">
