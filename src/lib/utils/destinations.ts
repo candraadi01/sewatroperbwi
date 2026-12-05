@@ -37,6 +37,23 @@ export function getProductDestinationPoints(p: Product): DestinationPoint[] {
   const slug = p.slug?.toLowerCase() || "";
   const name = p.name?.toLowerCase() || "";
 
+  // Preferensi lokasi katalog yang disimpan Admin.
+  if (p.destinations && p.destinations.length > 0) {
+    return p.destinations.map((d) => ({
+      name: d,
+      slug: matchDestinationSlug(d),
+    }));
+  }
+
+  if (p.route_name && p.route_name.trim().length > 0) {
+    return [
+      {
+        name: p.route_name,
+        slug: matchDestinationSlug(p.route_name),
+      },
+    ];
+  }
+
   // 1. Sukamade Packages
   if (slug.includes("sukamade") || (name.includes("sukamade") && !name.includes("djawatan"))) {
     return [
@@ -106,24 +123,6 @@ export function getProductDestinationPoints(p: Product): DestinationPoint[] {
     return [
       { name: "Area Banyuwangi Raya", slug: "" },
       { name: "Rute Bebas & Fleksibel", slug: "" },
-    ];
-  }
-
-  // 10. Jika ada destinations eksplisit yang diisi admin
-  if (p.destinations && p.destinations.length > 0) {
-    return p.destinations.map((d) => ({
-      name: d,
-      slug: matchDestinationSlug(d),
-    }));
-  }
-
-  // 11. Fallback dari route_name atau short_description
-  if (p.route_name && p.route_name.trim().length > 0) {
-    return [
-      {
-        name: p.route_name,
-        slug: matchDestinationSlug(p.route_name),
-      },
     ];
   }
 

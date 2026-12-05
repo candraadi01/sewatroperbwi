@@ -4,11 +4,14 @@ import { createSnapTransaction, isMidtransCheckoutForMode } from "@/lib/midtrans
 import { RequestError } from "@/lib/security/http";
 import { getMidtransCheckoutEnvironment } from "@/lib/midtrans/mode";
 import type { VerifiedBookingPayment } from "@/lib/booking-documents";
+import { readFleetColors, type FleetColor } from "@/lib/fleet-color-options";
+
 export interface BookingRecord {
   id: string;
   database_id: string;
   product_id: string;
   product_name: string;
+  preferred_color?: FleetColor;
   service_date: string;
   start_time: string;
   num_units: number;
@@ -44,7 +47,7 @@ export interface StoredBooking {
   booking_code: string;
   user_id: string;
   product_id: string;
-  product_snapshot: { name?: string; product_name?: string };
+  product_snapshot: { name?: string; product_name?: string; preferred_color?: unknown };
   service_date: string;
   start_time: string;
   num_units: number;
@@ -98,6 +101,7 @@ export function mapBooking(b: StoredBooking): BookingRecord {
       b.product_snapshot?.name ??
       b.product_snapshot?.product_name ??
       "Jeep Trooper",
+    preferred_color: readFleetColors([b.product_snapshot?.preferred_color])[0],
     service_date: b.service_date,
     start_time: b.start_time,
     num_units: b.num_units,

@@ -265,7 +265,7 @@ export function BuyerProfileClient({ user }: BuyerProfileClientProps) {
               />
             </div>
             <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1">
-              Nama ini akan dicantumkan pada E-Tiket dan bukti reservasi resmi.
+              Nama ini akan dicantumkan pada pesanan dan nota pembayaran.
             </p>
           </div>
 

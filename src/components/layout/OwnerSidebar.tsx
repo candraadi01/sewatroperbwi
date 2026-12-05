@@ -37,7 +37,7 @@ export function OwnerSidebar({ user }: { user?: OwnerUser }) {
 
   const ownerNavItems = [
     { label: t("owner_menu_dashboard", "Dashboard"), href: "/owner", icon: LayoutDashboard },
-    { label: t("owner_menu_jadwal", "Jadwal & Kuota"), href: "/owner/jadwal", icon: Calendar },
+    { label: t("owner_menu_jadwal", "Jadwal katalog"), href: "/owner/jadwal", icon: Calendar },
     { label: t("owner_menu_armada", "Katalog Armada Pemilik"), href: "/owner/armada", icon: Car },
     { label: t("owner_menu_transaksi", "History Transaksi"), href: "/owner/transaksi", icon: ReceiptText },
     { label: t("owner_menu_tarik", "Tarik Tunai"), href: "/owner/tarik-dana", icon: Wallet },

@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { requireAdmin, requireOwner } from "@/lib/auth/helpers";
 import { idSchema } from "@/lib/validations/requests";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { revalidatePath } from "next/cache";
@@ -55,16 +56,31 @@ export async function reviewFleetVehicle(form: FormData) {
 }
 
 export async function saveVehicleCalendar(form: FormData) {
-  const input = z.object({ id: uuid, start: z.iso.date(), end: z.iso.date(),
+  const parsed = z.object({
+    catalogId: idSchema, start: z.iso.date(), end: z.iso.date(),
     kind: z.enum(["available", "offline", "personal", "maintenance"]), note: z.string().max(500),
-    portal: z.enum(["admin", "owner"]), month: z.string().regex(/^[0-9]{4}-[0-9]{2}$/),
+    portal: z.enum(["admin", "owner"]), month: z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/),
   }).safeParse(Object.fromEntries(form));
-  if (!input.success) redirect("/owner/jadwal?result=invalid");
-  const v = input.data;
+  if (!parsed.success) redirect("/owner/jadwal?result=invalid");
+  const v = parsed.data;
+  const user = v.portal === "admin" ? await requireAdmin() : await requireOwner("/owner/jadwal");
+  const path = "/" + v.portal + "/jadwal?catalogId=" + v.catalogId + "&month=" + v.month;
   const db = await createClient();
-  const result = await db.rpc("set_fleet_calendar_days", { p_id: v.id, p_start: v.start, p_end: v.end, p_kind: v.kind, p_note: v.note });
-  revalidatePath("/armada");
-  redirect("/" + v.portal + "/jadwal?vehicle=" + v.id + "&month=" + v.month + "&result=" + (result.error ? "invalid" : "saved"));
+  const { data: catalog, error: catalogError } = await db.from("products").select("fleet_vehicle_id")
+    .eq("id", v.catalogId).eq("status", "active").eq("is_owner_approved", true).eq("is_sample_data", false).maybeSingle();
+  if (catalogError || !catalog?.fleet_vehicle_id) redirect(path + "&result=invalid");
+  const fleet = db.from("fleet_vehicles").select("id").eq("id", catalog.fleet_vehicle_id).not("published", "is", null);
+  if (v.portal === "owner") fleet.eq("owner_id", user.id);
+  const { data: vehicle, error: vehicleError } = await fleet.maybeSingle();
+  if (vehicleError || !vehicle) redirect(path + "&result=invalid");
+
+  const { error } = await db.rpc("set_fleet_calendar_days", { p_id: vehicle.id, p_start: v.start, p_end: v.end, p_kind: v.kind, p_note: v.note });
+  if (!error) {
+    revalidatePath("/armada");
+    revalidatePath("/sewa");
+    revalidatePath("/" + v.portal + "/jadwal");
+  }
+  redirect(path + "&result=" + (error ? "invalid" : "saved"));
 }
 
 export async function updateAssignedFleet(form: FormData) {
@@ -117,14 +133,15 @@ export async function handleSandboxRefund(form: FormData) {
 export async function setPackageFleet(form: FormData) {
   const product = idSchema.safeParse(form.get("product"));
   const vehicles = z.array(uuid).max(200).safeParse(form.getAll("vehicle"));
-  if (!product.success || !vehicles.success) disposition("/admin/armada", false);
+  if (!product.success || !vehicles.success) redirect("/admin/jadwal?view=kapasitas&result=invalid");
   const db = await createClient();
   const { error } = await db.rpc("admin_set_fleet_package_vehicles", {
     p_product: product.data,
     p_vehicles: vehicles.data,
   });
   revalidatePath("/sewa");
-  disposition("/admin/armada", !error);
+  revalidatePath("/admin/jadwal");
+  redirect("/admin/jadwal?view=kapasitas&result=" + (error ? "invalid" : "saved"));
 }
 
 export async function extendBalanceDeadline(form: FormData) {

@@ -11,6 +11,7 @@ export interface DateScheduleItem {
   bookedUnits: number;
   maxUnits: number;
   blackoutId?: string;
+  globalBlackout?: boolean;
   quotaId?: string;
 }
 
@@ -48,7 +49,7 @@ export async function getScheduleRange(
   }
 
   try {
-    const supabase = createPublicClient();
+    const supabase = await createClient();
 
     // 1. Ambil blackout dates (tanggal ditutup)
     let blackoutQuery = supabase
@@ -71,7 +72,7 @@ export async function getScheduleRange(
       .lte("date", endDate);
 
     if (productId) {
-      quotaQuery = quotaQuery.or(`product_id.is.null,product_id.eq.${productId}`);
+      quotaQuery = quotaQuery.eq("product_id", productId);
     }
 
     // 3. Ambil jumlah booking aktif yang sudah masuk
@@ -80,7 +81,7 @@ export async function getScheduleRange(
       .select("service_date, num_units, status, product_id")
       .gte("service_date", startDate)
       .lte("service_date", endDate)
-      .not("status", "in", '("cancelled","rejected","cancelled_by_admin")');
+      .in("status", ["pending_review", "approved", "pending_payment", "payment_received", "confirmed", "in_progress", "completed"]);
 
     if (productId) {
       bookingsQuery = bookingsQuery.eq("product_id", productId);
@@ -92,11 +93,12 @@ export async function getScheduleRange(
       bookingsQuery,
     ]);
 
-    const blackoutMap = new Map<string, { id: string; reason: string }>();
+    if (blackoutsRes.error || quotasRes.error || bookingsRes.error) throw new Error("Data jadwal belum dapat dimuat.");
+    const blackoutMap = new Map<string, { id: string; reason: string; global: boolean }>();
     (blackoutsRes.data || []).forEach((b) => {
       // Prioritaskan spesifik produk jika ada
       if (b.product_id === productId || !blackoutMap.has(b.date)) {
-        blackoutMap.set(b.date, { id: b.id, reason: b.reason || "" });
+        blackoutMap.set(b.date, { id: b.id, reason: b.reason || "", global: b.product_id === null });
       }
     });
 
@@ -122,7 +124,7 @@ export async function getScheduleRange(
       const dateStr = curr.toISOString().slice(0, 10);
       const isBlackout = blackoutMap.has(dateStr);
       const quota = quotaMap.get(dateStr);
-      const booked = activeBookingsCount.get(dateStr) || quota?.bookedUnits || 0;
+      const booked = quota?.bookedUnits ?? activeBookingsCount.get(dateStr) ?? 0;
       const max = quota?.maxUnits ?? 0;
 
       result.push({
@@ -136,90 +138,17 @@ export async function getScheduleRange(
         bookedUnits: booked,
         maxUnits: max,
         blackoutId: blackoutMap.get(dateStr)?.id,
+        globalBlackout: blackoutMap.get(dateStr)?.global,
         quotaId: quota?.id,
       });
 
-      curr.setDate(curr.getDate() + 1);
+      curr.setUTCDate(curr.getUTCDate() + 1);
     }
 
     return result;
   } catch (err) {
     console.error("[getScheduleRange] Error fetching schedule:", err);
-    return [];
-  }
-}
-
-/**
- * Toggle ketersediaan tanggal (Buka / Tutup Jadwal).
- * Dijalankan oleh Admin atau Owner. Mendukung per-katalog maupun global.
- */
-export async function setDateAvailability(params: {
-  date: string;
-  isAvailable: boolean;
-  reason?: string;
-  needsConfirmation?: boolean;
-  maxUnits?: number;
-  productId?: string;
-}): Promise<{ success: boolean; message: string }> {
-  const supabase = await createClient();
-
-  if (params.isAvailable) {
-    // Buka jadwal: Hapus dari blackout_dates
-    let delQuery = supabase
-      .from("blackout_dates")
-      .delete()
-      .eq("date", params.date);
-
-    if (params.productId) {
-      delQuery = delQuery.eq("product_id", params.productId);
-    } else {
-      delQuery = delQuery.is("product_id", null);
-    }
-
-    const { error: delError } = await delQuery;
-    if (delError) {
-      throw new Error(`Gagal membuka jadwal: ${delError.message}`);
-    }
-
-    // Jika maxUnits ditentukan, perbarui quota
-    if (typeof params.maxUnits === "number" && params.maxUnits > 0) {
-      await supabase
-        .from("sales_quotas")
-        .upsert(
-          {
-            date: params.date,
-            product_id: params.productId || null,
-            max_units: params.maxUnits,
-          },
-          { onConflict: "product_id,date" }
-        );
-    }
-
-    return {
-      success: true,
-      message: `Jadwal tanggal ${params.date} berhasil dibuka (Tersedia / Ready).`,
-    };
-  } else {
-    // Tutup jadwal: Masukkan ke blackout_dates
-    const { error: insError } = await supabase
-      .from("blackout_dates")
-      .upsert(
-        {
-          date: params.date,
-          product_id: params.productId || null,
-          reason: params.reason || "Jadwal ditutup oleh Admin / Pemilik",
-        },
-        { onConflict: "product_id,date" }
-      );
-
-    if (insError) {
-      throw new Error(`Gagal menutup jadwal: ${insError.message}`);
-    }
-
-    return {
-      success: true,
-      message: `Jadwal tanggal ${params.date} berhasil ditutup (Tidak Tersedia).`,
-    };
+    throw err;
   }
 }
 
@@ -246,79 +175,30 @@ export async function updateProductDepartureSettings(
   };
 }
 
-/**
- * Bulk toggle ketersediaan rentang tanggal (Buka / Tutup Massal Cepat).
- * Dijalankan secara batch satu query efisien.
- */
+/** Perubahan satu atau beberapa tanggal, selalu untuk satu paket. */
 export async function bulkSetDateAvailability(params: {
   dates: string[];
   isAvailable: boolean;
   reason?: string;
-  needsConfirmation?: boolean;
   maxUnits?: number;
-  productId?: string;
-}): Promise<{ success: boolean; count: number }> {
-  if (!params.dates || params.dates.length === 0) {
-    return { success: true, count: 0 };
-  }
-
-  const supabase = await createClient();
-
-  if (params.isAvailable) {
-    // Buka jadwal massal: Hapus dari blackout_dates sekaligus
-    let delQuery = supabase
-      .from("blackout_dates")
-      .delete()
-      .in("date", params.dates);
-
-    if (params.productId) {
-      delQuery = delQuery.eq("product_id", params.productId);
-    } else {
-      delQuery = delQuery.is("product_id", null);
-    }
-
-    const { error: delError } = await delQuery;
-    if (delError) {
-      console.warn("[bulkSetDateAvailability] Error deleting blackouts:", delError);
-    }
-
-    // Jika maxUnits ditentukan, perbarui quota sekaligus
-    if (typeof params.maxUnits === "number" && params.maxUnits > 0) {
-      const quotaRows = params.dates.map((d) => ({
-        date: d,
-        product_id: params.productId || null,
-        max_units: params.maxUnits,
-      }));
-      await supabase
-        .from("sales_quotas")
-        .upsert(quotaRows, { onConflict: "product_id,date" });
-    }
+  productId: string;
+}): Promise<{ count: number }> {
+  const db = await createClient();
+  if (!params.isAvailable) {
+    const { error } = await db.from("blackout_dates").upsert(params.dates.map((date) => ({
+      date, product_id: params.productId, reason: params.reason || "Jadwal ditutup oleh Admin",
+    })), { onConflict: "product_id,date" });
+    if (error) throw error;
   } else {
-    // Tutup jadwal massal: Upsert ke blackout_dates sekaligus
-    const blackoutRows = params.dates.map((d) => ({
-      date: d,
-      product_id: params.productId || null,
-      reason: params.reason || "Jadwal ditutup oleh pengelola",
-    }));
-
-    const { error: insError } = await supabase
-      .from("blackout_dates")
-      .upsert(blackoutRows, { onConflict: "product_id,date" });
-
-    if (insError) {
-      console.warn("[bulkSetDateAvailability] Error upserting blackouts:", insError);
-      // Fallback satu per satu jika upsert constraint gagal
-      for (const d of params.dates) {
-        await supabase
-          .from("blackout_dates")
-          .insert({
-            date: d,
-            product_id: params.productId || null,
-            reason: params.reason || "Jadwal ditutup oleh pengelola",
-          });
-      }
+    if (params.maxUnits !== undefined) {
+      const { error } = await db.from("sales_quotas").upsert(params.dates.map((date) => ({
+        date, product_id: params.productId, max_units: params.maxUnits,
+      })), { onConflict: "product_id,date" });
+      if (error) throw error;
     }
+    const { error } = await db.from("blackout_dates").delete()
+      .eq("product_id", params.productId).in("date", params.dates);
+    if (error) throw error;
   }
-
-  return { success: true, count: params.dates.length };
+  return { count: params.dates.length };
 }

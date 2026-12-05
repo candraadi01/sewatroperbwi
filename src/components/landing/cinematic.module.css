@@ -194,7 +194,14 @@
 .vehicleCaption { color: #d2d7dc; margin: .5rem 0 0; text-align: center; font-size: .78rem; font-weight: 650; }
 
 .searchWrap { position: relative; z-index: 3; max-width: 59rem; margin-top: clamp(.65rem, 1.8vw, 1.3rem); scroll-margin-top: 5rem; }
+.catalogSearch { position: relative; z-index: 3; max-width: 64rem; margin-top: clamp(1rem, 2vw, 1.5rem); }
 .search { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: .45rem; padding: .45rem; border-radius: .85rem; border: 1px solid var(--line); background: #252c31ef; box-shadow: 0 10px 24px #0004; }
+.catalogSearch .search { background: var(--surface); box-shadow: 0 4px 14px #1118200c; }
+.catalogSearch .searchField { background: var(--raised); }
+.catalogSearch select { color-scheme: light; }
+.catalogSearch .searchField select, .catalogSearch .dateField > div > button > :is(span, svg) { color: var(--ink); }
+.catalogSearch .searchField select option { background: var(--surface); color: var(--ink); }
+.catalogSearch :is(.searchField label > span, .dateField > span) { color: var(--mist); }
 .searchField { display: flex; align-items: center; min-width: 0; gap: .48rem; padding: .28rem .54rem; min-height: 2.75rem; border-radius: .55rem; background: #ffffff0b; }
 .searchField select { padding-block: 0; min-height: 1.5rem; }
 .search .primary { min-height: 44px; padding: .3rem .7rem; }
@@ -226,6 +233,24 @@
 .sectionHeader { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: .65rem 1rem; margin-bottom: 1rem; }
 .sectionHeader h2, .steps h2 { font-weight: 800; font-size: clamp(1.5rem, 2.5vw, 2.3rem); letter-spacing: -.04em; line-height: 1.1; }
 .sectionHeader p { color: var(--mist); font-size: .89rem; margin-top: .3rem; }
+.sectionActions { display: flex; justify-content: flex-end; margin-top: .4rem; }
+.sectionActions .secondary {
+  min-height: 44px;
+  padding: 0;
+  gap: .4rem;
+  border: 0;
+  background: transparent;
+  color: var(--gold);
+  font-size: .8rem;
+  line-height: 1.3;
+}
+.sectionActions .secondary:hover,
+.sectionActions .secondary:focus-visible {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.sectionActions .secondary svg { width: .9rem; height: .9rem; flex: none; }
 .pageHeading { font-size: clamp(1.75rem, 3.4vw, 2.9rem); font-weight: 820; line-height: 1.12; letter-spacing: -.04em; }
 .contentGrid, .reviewGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
 .featuredGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -249,13 +274,16 @@
 .compactBody h3, .reviewCard h3 { font-size: .98rem; line-height: 1.25; font-weight: 800; overflow-wrap: anywhere; }
 .compactBody h3 a:hover { color: var(--gold); }
 .compactMeta { display: flex; flex-wrap: wrap; column-gap: .65rem; row-gap: .15rem; }
-.compactMeta span { display: inline-flex; align-items: center; gap: .25rem; color: var(--mist); font-size: .73rem; }
-.compactMeta svg { flex: none; color: var(--gold); }
+.compactMeta span { display: inline-flex; min-width: 0; align-items: flex-start; gap: .25rem; color: var(--mist); font-size: .74rem; line-height: 1.35; overflow-wrap: anywhere; }
+.compactMeta svg { flex: none; margin-top: .04rem; color: var(--gold); }
 .compactDescription { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--mist); font-size: .8rem; line-height: 1.45; overflow-wrap: anywhere; }
 .compactActions { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .35rem; margin-top: auto; padding-top: .38rem; }
-.compactActions small, .compactActions strong { display: block; }
+.compactActions > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .3rem; }
+.compactActions strong { display: block; }
 .compactActions small { color: var(--mist); font-size: .68rem; }
 .compactActions strong { font-size: .93rem; }
+.compactPrice { white-space: nowrap; }
+.compactPriceUnit { color: var(--mist); font-size: .67rem; font-weight: 650; white-space: nowrap; }
 .compactActions .primary { min-height: 44px; padding-inline: .58rem; font-size: .78rem; }
 .textAction { display: inline-flex; align-items: center; gap: .3rem; align-self: flex-start; min-height: 44px; margin-top: auto; color: var(--gold); font-size: .78rem; font-weight: 800; }
 .categoryLabel { color: var(--gold); font-size: .7rem; font-weight: 800; overflow-wrap: anywhere; }
@@ -340,14 +368,42 @@
   .contentGrid, .reviewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 767px) {
+  .reviewGrid { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .reviewCard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .55rem .4rem;
+    padding: .85rem;
+  }
+  .reviewCard header { min-width: 0; }
+  .reviewCard header p { font-size: .75rem; }
+  .reviewStars { padding-top: .23rem; }
+  .reviewCard blockquote { grid-column: 1 / -1; }
+}
+
 @media (max-width: 600px) {
-  .contentGrid, .reviewGrid { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
-  .compactCard { display: grid; grid-template-columns: minmax(86px, 31%) minmax(0, 1fr); }
-  .compactPhoto { min-height: 7.8rem; aspect-ratio: auto; }
-  .compactProduct .compactPhoto { border-radius: .8rem 0 0 .8rem; }
-  .compactBody, .reviewCard { padding: .64rem; }
-  .compactBody h3, .reviewCard h3 { font-size: .88rem; }
-  .compactDescription { font-size: .75rem; }
+  /* Dua kolom menjaga katalog tetap ringkas dan mudah dipindai di ponsel. */
+  .contentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .compactCard { display: flex; flex-direction: column; }
+  .compactPhoto { min-height: 0; aspect-ratio: 1.35; }
+  .compactProduct .compactPhoto { border-radius: .8rem .8rem 0 0; }
+  .compactBody { padding: .62rem; }
+  .compactBody h3 { font-size: .8rem; line-height: 1.25; }
+  .compactMeta { column-gap: .4rem; }
+  .compactMeta span { font-size: .66rem; }
+  .compactMeta span:first-child { max-width: 100%; }
+  .compactDescription { font-size: .7rem; }
+  .compactActions { align-items: stretch; gap: .45rem; }
+  .compactActions > div { display: block; }
+  .compactActions small { font-size: .62rem; }
+  .compactActions strong { font-size: .84rem; }
+  .compactPriceUnit { font-size: .6rem; }
+  .compactActions .primary { width: 100%; min-height: 40px; padding-inline: .35rem; font-size: .7rem; }
+  .bestSellerRibbon { width: 78px; height: 78px; inset: -4px auto auto -4px; }
+  .bestSellerRibbon > span { clip-path: polygon(0 48px, 48px 0, 78px 0, 0 78px); }
+  .bestSellerRibbon b { top: 31px; left: 31px; font-size: 9px; }
 }
 
 @media (max-width: 850px) {

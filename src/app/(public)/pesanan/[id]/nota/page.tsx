@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireBuyer } from "@/lib/auth/helpers";
 import { getBookingById, getVerifiedBookingPayments } from "@/lib/services/booking";
-import { canIssueTripTicket } from "@/lib/booking-documents";
 import { PaymentReceiptView } from "@/components/booking/PaymentReceiptView";
 
 export const metadata = {
@@ -29,7 +28,6 @@ export default async function PublicNotaPage({
       booking={booking}
       payments={payments}
       backUrl={`/pesanan/${booking.id}`}
-      ticketUrl={canIssueTripTicket(booking.booking_status) ? "/buyer/pesanan/" + booking.id + "/tiket" : undefined}
     />
   );
 }

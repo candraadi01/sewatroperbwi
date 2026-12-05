@@ -39,9 +39,11 @@ export function ArticleSection({ articles }: { articles: ContentRow[] }) {
     <section className={`${styles.container} ${styles.section}`}>
       <div className={styles.sectionHeader}>
         <div><h2>{t("articles_title", "Artikel wisata")}</h2><p>{t("articles_subtitle", "Panduan singkat sebelum berangkat.")}</p></div>
-        <Link href="/artikel" className={styles.secondary}>{t("articles_all", "Semua artikel")} <ArrowRight size={16} /></Link>
       </div>
       <ArticleCards articles={articles.slice(0, 3)} />
+      <div className={styles.sectionActions}>
+        <Link href="/artikel" className={styles.secondary}>{t("articles_all", "Lihat semua artikel")} <ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
     </section>
   );
 }

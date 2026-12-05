@@ -7,12 +7,14 @@ import { formatIDR } from "@/lib/utils/currency";
 export function PaymentButton({
   code,
   label,
+  sandbox = false,
   totalAmount,
   dpAmount,
   defaultChoice = "dp",
 }: {
   code: string;
   label?: string;
+  sandbox?: boolean;
   totalAmount?: number;
   dpAmount?: number;
   defaultChoice?: "dp" | "full";
@@ -72,78 +74,23 @@ export function PaymentButton({
   return (
     <>
       <div className="w-full space-y-3.5">
-        {/* PILIHAN 2 OPSI: DP (30%) ATAU LUNAS (100%) */}
+        {sandbox && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">Simulasi pembayaran Midtrans Sandbox. Gunakan metode pembayaran uji.</p>}
         {effectiveTotal > 0 && effectiveDp > 0 && (
-          <div className="space-y-2">
-            <span className="text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wide flex items-center gap-1.5">
-              <span>Pilih Jenis Pembayaran:</span>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.2 rounded-full">
-                2 Opsi Tersedia
-              </span>
-            </span>
-
-            <div className="grid sm:grid-cols-2 gap-2.5">
-              {/* Opsi DP */}
-              <button
-                type="button"
-                onClick={() => setChoice("dp")}
-                className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer flex flex-col justify-between ${
-                  choice === "dp"
-                    ? "border-[#327691] bg-white dark:bg-neutral-800 shadow-sm ring-2 ring-[#327691]/20"
-                    : "border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-900/60 hover:bg-white"
-                }`}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-black text-slate-900 dark:text-neutral-100">
-                    1. Bayar DP (30%)
-                  </span>
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                      choice === "dp" ? "border-[#327691] bg-[#327691]" : "border-slate-300"
-                    }`}
-                  >
-                    {choice === "dp" && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                  </div>
-                </div>
-                <p className="text-base sm:text-lg font-black text-[#263b46] dark:text-[#8abbd0] mt-1.5">
-                  {formatIDR(effectiveDp)}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1 leading-snug">
-                  Kunci jadwal trip sekarang (30%). Sisa pelunasan 70% dilunasi via website sebelum keberangkatan.
-                </p>
-              </button>
-
-              {/* Opsi Lunas */}
-              <button
-                type="button"
-                onClick={() => setChoice("full")}
-                className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer flex flex-col justify-between ${
-                  choice === "full"
-                    ? "border-[#327691] bg-white dark:bg-neutral-800 shadow-sm ring-2 ring-[#327691]/20"
-                    : "border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-900/60 hover:bg-white"
-                }`}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-black text-slate-900 dark:text-neutral-100">
-                    2. Bayar Lunas (100%)
-                  </span>
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                      choice === "full" ? "border-[#327691] bg-[#327691]" : "border-slate-300"
-                    }`}
-                  >
-                    {choice === "full" && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                  </div>
-                </div>
-                <p className="text-base sm:text-lg font-black text-[#263b46] dark:text-[#8abbd0] mt-1.5">
-                  {formatIDR(effectiveTotal)}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1 leading-snug">
-                  Bayar penuh sekarang (100%), transaksi beres dan jadwal langsung lunas resmi.
-                </p>
-              </button>
-            </div>
-          </div>
+          <fieldset className="grid grid-cols-2 gap-2">
+            <legend className="mb-2 text-sm font-semibold">Metode pembayaran</legend>
+            {[
+              { value: "dp" as const, title: "Uang muka (DP)", amount: effectiveDp },
+              { value: "full" as const, title: "Bayar lunas", amount: effectiveTotal },
+            ].map((option) => (
+              <label key={option.value} className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border p-2.5 focus-within:ring-2 focus-within:ring-[#327691] sm:p-3 ${choice === option.value ? "border-[#327691] bg-[#edf6f9]" : "border-slate-200 bg-white"}`}>
+                <input className="mt-0.5 shrink-0 accent-[#327691]" type="radio" name="payment-choice" checked={choice === option.value} onChange={() => setChoice(option.value)} disabled={busy} />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-slate-700">{option.title}</span>
+                  <strong className="block break-words text-sm tabular-nums text-slate-900">{formatIDR(option.amount)}</strong>
+                </span>
+              </label>
+            ))}
+          </fieldset>
         )}
 
         <button
@@ -154,16 +101,13 @@ export function PaymentButton({
           {busy ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin text-white" />
-              <span>Menyiapkan Gateway Pembayaran…</span>
+              <span>Menyiapkan pembayaran...</span>
             </>
           ) : (
             <>
               <CreditCard className="w-4 h-4 text-emerald-300" />
               <span>
-                {label ||
-                  `Bayar ${choice === "dp" ? "DP (30%)" : "Lunas (100%)"} Sekarang (${formatIDR(
-                    currentPayAmount || 0
-                  )})`}
+                {label || ("Bayar " + formatIDR(currentPayAmount))}
               </span>
             </>
           )}

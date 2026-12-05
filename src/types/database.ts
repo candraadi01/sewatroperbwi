@@ -28,6 +28,7 @@ export interface ProductCategory {
 }
 
 export interface Product {
+  fleet_vehicle_id?: string | null;
   id: string;
   category_id: string;
   name: string;

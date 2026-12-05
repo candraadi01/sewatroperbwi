@@ -6,7 +6,7 @@ import { formatIDR } from "@/lib/utils/currency";
 
 const links = [
   { href: "/owner/armada", label: "Kelola armada" },
-  { href: "/owner/jadwal", label: "Kalender kendaraan" },
+  { href: "/owner/jadwal", label: "Jadwal katalog" },
   { href: "/owner/transaksi", label: "Riwayat booking" },
   { href: "/owner/tarik-dana", label: "Pencairan dana" },
 ];

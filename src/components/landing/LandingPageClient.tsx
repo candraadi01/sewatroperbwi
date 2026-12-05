@@ -129,9 +129,6 @@ export function LandingPageClient({
             <h2 id="fleet-heading">{fleetHeading}</h2>
             <p>{fleetDesc}</p>
           </div>
-          <Link className={styles.secondary} href="/sewa">
-            {t("section_fleet_all", "Lihat semua paket")} <ArrowRight size={16} />
-          </Link>
         </div>
         {packages.length ? (
           <div className={`${styles.contentGrid} ${styles.featuredGrid}`}>
@@ -142,6 +139,11 @@ export function LandingPageClient({
         ) : (
           <p>{t("no_packages", "Belum ada paket yang bisa ditampilkan saat ini.")}</p>
         )}
+        <div className={styles.sectionActions}>
+          <Link className={styles.secondary} href="/sewa">
+            {t("section_fleet_all", "Lihat semua paket")} <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
       <section className={`${styles.container} ${styles.section}`} id="paket-wisata" aria-labelledby="routes-heading">
@@ -150,9 +152,6 @@ export function LandingPageClient({
             <h2 id="routes-heading">{routesHeading}</h2>
             <p>{routesDesc}</p>
           </div>
-          <Link className={styles.secondary} href="/destinasi">
-            {t("section_dest_all", "Lihat semua destinasi")} <ArrowRight size={16} />
-          </Link>
         </div>
         <div className={styles.routeGrid}>
           {destinations.slice(0, 3).map((route) => (
@@ -171,6 +170,11 @@ export function LandingPageClient({
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
           ))}
+        </div>
+        <div className={styles.sectionActions}>
+          <Link className={styles.secondary} href="/destinasi">
+            {t("section_dest_all", "Lihat semua destinasi")} <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
       </section>
 

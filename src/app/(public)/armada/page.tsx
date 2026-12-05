@@ -1,14 +1,8 @@
-import { canSeeDemoFleet } from "@/lib/services/fleet-demo";
-import Image from "next/image";
-import Link from "next/link";
-import { z } from "zod";
-import { createPublicClient } from "@/lib/supabase/public";
-import { formatIDR } from "@/lib/utils/currency";
-import styles from "@/components/landing/cinematic.module.css";
-
-type Vehicle = { id:string; name:string; model:string; photo:string; description:string; facilities:string; seats:number; sale_price:number; is_fixture:boolean };
-export const metadata = { title: "Armada Jeep Trooper" };
-export default async function PublicFleetPage({ searchParams }: { searchParams: Promise<{ date?:string; peserta?:string }> }) {
+import { redirect } from "next/navigation";
+export const metadata = { title: "Katalog Jeep Trooper" };
+export default function PublicFleetPage() {
+  redirect("/sewa");
+  /* Legacy implementation retained below only as a temporary migration note.
   const params = await searchParams;
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
   const parsed = z.object({ date:z.iso.date().optional(), peserta:z.coerce.number().int().min(1).max(20).optional() }).safeParse(params);
@@ -46,4 +40,5 @@ export default async function PublicFleetPage({ searchParams }: { searchParams: 
       ) : <p className="rounded-xl border p-4">Tidak ada armada yang sesuai. Coba tanggal atau jumlah peserta lain.</p>}
     </div>
   </main>;
+  */
 }

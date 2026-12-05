@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fleetColorDisplay } from "@/lib/fleet-color-options";
 import { getAllBookings } from "@/lib/services/booking";
 import { formatIDR } from "@/lib/utils/currency";
 import { bookingStatus } from "@/lib/utils/booking-status";
@@ -319,6 +320,7 @@ export default async function Orders({
                         <MapPin size={13} className="text-[#327691] shrink-0 mt-0.5" />
                         <span className="leading-snug">{b.pickup_address || "Titik awal layanan / Kota Banyuwangi"}</span>
                       </p>
+                      {b.preferred_color && <p className="text-sm">Warna yang diminta: <strong>{fleetColorDisplay[b.preferred_color].label}</strong></p>}
                       {b.notes && (
                         <p className="text-[11px] text-slate-500 dark:text-neutral-400 italic pt-1 border-t border-slate-200/60">
                           &ldquo;{b.notes}&rdquo;

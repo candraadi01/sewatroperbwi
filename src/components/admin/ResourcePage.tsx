@@ -92,7 +92,7 @@ export async function ResourcePage({
   }
   return (
     <div className="space-y-6">
-      <header className="pb-5 border-b border-[#e4ebef] dark:border-neutral-800">
+      {name !== "produk" && <header className="pb-5 border-b border-[#e4ebef] dark:border-neutral-800">
         <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#327691] dark:text-[#8abbd0]">
           Pengelolaan Usaha
         </span>
@@ -102,7 +102,7 @@ export async function ResourcePage({
         <p className="text-xs sm:text-sm text-[#64748b] dark:text-neutral-400 mt-1 max-w-2xl leading-relaxed">
           {config.description}
         </p>
-      </header>
+      </header>}
       {errorMessage ? (
         <div className="notice-error" role="alert">
           {errorMessage}

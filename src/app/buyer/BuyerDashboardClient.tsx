@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import styles from "@/components/landing/cinematic.module.css";
+import { ProductCard } from "@/components/ProductCard";
 import { formatIDR } from "@/lib/utils/currency";
 import { BuyerPortalLayout } from "@/components/layout/BuyerPortalLayout";
 import { useLanguage } from "@/lib/i18n/context";
@@ -13,8 +14,6 @@ import {
   CreditCard,
   Compass,
   Globe,
-  Users,
-  ArrowRight,
   ReceiptText,
 } from "lucide-react";
 import type { BookingRecord } from "@/lib/services/booking";
@@ -36,13 +35,11 @@ interface BuyerDashboardClientProps {
 export function BuyerDashboardClient({ user, orders, recommendedProducts }: BuyerDashboardClientProps) {
   const { t } = useLanguage();
 
-  // Ambil 4 rekomendasi teratas (fallback ke SAMPLE_PRODUCTS)
-  const displayRecommendations =
-    recommendedProducts && recommendedProducts.length >= 4
-      ? recommendedProducts.slice(0, 4)
-      : (recommendedProducts && recommendedProducts.length > 0
-          ? [...recommendedProducts, ...SAMPLE_PRODUCTS].slice(0, 4)
-          : SAMPLE_PRODUCTS.slice(0, 4));
+  const recommendations = recommendedProducts ?? [];
+  const fallbackRecommendations = SAMPLE_PRODUCTS.filter(
+    (sample) => !recommendations.some((product) => product.slug === sample.slug),
+  );
+  const displayRecommendations = [...recommendations, ...fallbackRecommendations].slice(0, 4);
 
   // 1. Kategorisasi Pesanan
   const waitingPaymentOrders = orders.filter((o) => o.booking_status === "approved");
@@ -343,92 +340,8 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
             </Link>
           </div>
 
-          {/* Grid 2 Kolom x 2 Baris = 4 Kartu Katalog (Kiri-Kanan Atas & Kiri-Kanan Bawah) */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4.5 mt-4 sm:mt-5">
-            {displayRecommendations.map((product, idx) => {
-              let rawImg = product.images?.[0] || "/images/landing/tour-trooper-baluran-savana.jpg";
-              if (rawImg.includes("tour-baluran.jpg")) {
-                rawImg = "/images/landing/tour-trooper-baluran-savana.jpg";
-              }
-              const mainImage = rawImg;
-              const productUrl = `/sewa/${product.slug}`;
-              const capacity = product.passenger_capacity || 6;
-              const duration = product.duration_text || (product.duration_minutes ? `${Math.round(product.duration_minutes / 60)} Jam` : "1 Hari");
-
-              return (
-                <Link
-                  key={product.id || idx}
-                  href={productUrl}
-                  className="group flex flex-col justify-between bg-[#f8fafc] dark:bg-neutral-800/40 hover:bg-white dark:hover:bg-neutral-800 border border-[#e4ebef] dark:border-neutral-700/60 rounded-2xl overflow-hidden hover:shadow-md hover:border-[#327691]/40 dark:hover:border-neutral-600 transition-all duration-200"
-                >
-                  {/* Foto Thumbnail Proporsional (Aspect ratio tidak gepeng / tidak perot) */}
-                  <div className="relative w-full aspect-4/3 sm:aspect-16/10 overflow-hidden bg-slate-900 select-none">
-                    <Image
-                      src={mainImage}
-                      alt={product.name}
-                      fill
-                      sizes="(max-width: 640px) 45vw, 25vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      unoptimized={mainImage.startsWith("https://") && !mainImage.startsWith("https://res.cloudinary.com/")}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 pointer-events-none" />
-
-                    {/* Badge Top Left */}
-                    <div className="absolute top-2 left-2 flex items-center gap-1">
-                      {product.is_best_seller || idx === 0 ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[#f4bd42] text-[#151510] text-[10px] font-bold shadow-xs">
-                          Best Seller
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-[#2c6881] text-white text-[10px] font-bold shadow-xs">
-                          Jeep 4x4
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Badge Bottom Left: Kapasitas */}
-                    <div className="absolute bottom-2 left-2 flex items-center gap-1.5 text-white text-[10px] font-semibold drop-shadow-xs">
-                      <span className="px-1.5 py-0.5 rounded-md bg-black/50 backdrop-blur-xs flex items-center gap-1">
-                        <Users size={11} />
-                        <span>{capacity} Seat</span>
-                      </span>
-                      <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-md bg-black/50 backdrop-blur-xs items-center gap-1">
-                        <Clock size={11} />
-                        <span>{duration}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Body Kartu */}
-                  <div className="p-2.5 sm:p-3.5 flex flex-col justify-between flex-1 gap-2">
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-bold text-[#1e293b] dark:text-neutral-100 group-hover:text-[#327691] dark:group-hover:text-[#8abbd0] line-clamp-2 transition-colors">
-                        {product.name}
-                      </h4>
-                      <p className="text-[10px] sm:text-xs text-[#64748b] dark:text-neutral-400 line-clamp-1 mt-0.5">
-                        {product.short_description || "Paket Adventure 4x4 Banyuwangi"}
-                      </p>
-                    </div>
-
-                    {/* Footer Harga & Tombol Detail */}
-                    <div className="pt-2 border-t border-[#eaf0f4] dark:border-neutral-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mt-auto">
-                      <div>
-                        <span className="text-[9px] sm:text-[10px] text-[#8e9da5] block leading-tight">
-                          {t("price_starting_from", "Mulai dari")}
-                        </span>
-                        <span className="text-xs sm:text-sm font-black text-[#2c6881] dark:text-[#8abbd0] block">
-                          {formatIDR(product.base_price || 750000)}
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#327691] group-hover:bg-[#2c6881] text-white text-[11px] font-bold shadow-2xs transition shrink-0">
-                        <span>{t("buyer_btn_detail", "Detail")}</span>
-                        <ArrowRight size={12} />
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+          <div className={`${styles.landing} ${styles.publicPageBackdrop} mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-4`}>
+            {displayRecommendations.map((product) => <ProductCard key={product.id} product={product} compact />)}
           </div>
         </div>
       </div>

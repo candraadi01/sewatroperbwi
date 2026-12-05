@@ -14,7 +14,7 @@ const messages = new Map([
   ["access_denied", "Permintaan masuk dibatalkan atau ditolak. Silakan coba lagi."],
   ["auth_callback_failed", "Tautan masuk tidak dapat digunakan. Buka proses masuk baru dari browser ini."],
 ]);
-type TestAccount = { label: string; email: string; password?: string };
+type TestAccount = { label: string; email: string; password: string };
 
 export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
   const params = useSearchParams();
@@ -29,9 +29,8 @@ export function LoginForm({ testAccounts }: { testAccounts: TestAccount[] }) {
   const passwordInput = useRef<HTMLInputElement>(null);
 
   function fillTestAccount(account: TestAccount) {
-    const pwd = account.password || "Password123!";
     setEmail(account.email);
-    setPassword(pwd);
+    setPassword(account.password);
     setVisible(false);
     setMethod("password");
     setError("");

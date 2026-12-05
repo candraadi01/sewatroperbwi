@@ -1,11 +1,13 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { TrooperBrand } from "@/components/layout/TrooperBrand";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage() {
-  const testAccounts = process.env.NODE_ENV === "development"
+  const devHost = process.env.NODE_ENV === "development" ? (await headers()).get("host") ?? "" : "";
+  const testAccounts = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(devHost)
     ? (["Admin", "Owner", "Buyer"] as const).flatMap((label) => {
         const prefix = "DEV_TEST_" + label.toUpperCase();
         const email = process.env[prefix + "_EMAIL"]?.trim();

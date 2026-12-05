@@ -2,28 +2,34 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { canIssueTripTicket } from "@/lib/booking-documents";
 import {
   Calendar,
   Clock,
-  Users,
   Car,
   CheckCircle2,
   ArrowRight,
   CreditCard,
-  Phone,
-  Printer,
-  MapPin,
-  Receipt,
   Search,
-  Check,
-  XCircle,
   Sparkles,
   Globe,
 } from "lucide-react";
 import type { BookingRecord } from "@/lib/services/booking";
 import { formatIDR } from "@/lib/utils/currency";
 import { bookingStatus } from "@/lib/utils/booking-status";
+
+const tripDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
+const secondaryAction = "inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-[#255b70] hover:bg-slate-50 dark:border-neutral-700 dark:text-sky-200 dark:hover:bg-neutral-800";
+const orderLabels: Record<string, string> = {
+  pending_review: "Menunggu konfirmasi",
+  approved: "Siap dibayar",
+  payment_received: "Pembayaran diterima",
+  confirmed: "Terkonfirmasi",
+  in_progress: "Sedang berlangsung",
+  completed: "Selesai",
+  cancelled_by_admin: "Dibatalkan",
+  cancelled_by_buyer: "Dibatalkan",
+  rejected: "Ditolak",
+};
 
 type FilterTab = "semua" | "terkonfirmasi" | "siap_bayar" | "menunggu" | "selesai_batal";
 
@@ -254,9 +260,6 @@ export function BuyerPesananClient({
               ? "Tidak ada pesanan yang menunggu konfirmasi admin"
               : "Belum Ada Pesanan Jeep"}
           </h3>
-          <p className="text-xs sm:text-sm text-[#64748b] dark:text-neutral-400 mt-1 max-w-md mx-auto leading-relaxed">
-            Pilih destinasi impian Anda dan nikmati sensasi petualangan menjelajahi keindahan alam Banyuwangi dengan Isuzu Trooper 4x4!
-          </p>
           <div className="mt-6">
             <Link
               href="/sewa"
@@ -270,231 +273,47 @@ export function BuyerPesananClient({
       ) : (
         <div className="space-y-4">
           {filteredOrders.map((order) => {
-            const statusLabel = bookingStatus[order.booking_status] || order.booking_status;
-            const isApproved = order.booking_status === "approved";
-            const isConfirmed = ["confirmed", "payment_received", "in_progress"].includes(order.booking_status);
-            const isWaiting = ["pending_payment", "pending_review"].includes(order.booking_status);
-            const isCancelled = ["cancelled_by_admin", "cancelled_by_buyer", "rejected"].includes(order.booking_status);
-
-            const isFullyPaid =
-              (order.remaining_amount ?? 0) <= 0 ||
-              (order.amount_paid ?? 0) >= (order.total_amount ?? 0) ||
-              order.payment_status === "settlement";
-
-            const waDriverLink =
-              order.assigned_driver_phone && isFullyPaid
-                ? `https://wa.me/62${order.assigned_driver_phone.replace(/^0/, "")}?text=${encodeURIComponent(
-                    `Halo ${order.assigned_driver_name || "Driver"}, saya ${order.contact_name} pemesan Jeep Trooper dengan kode booking #${order.id} untuk trip ${order.service_date}.`
-                  )}`
-                : "";
+            const status = order.booking_status;
+            const detail = `/buyer/pesanan/${order.id}`;
+            const approved = status === "approved";
+            const canSettle = ["confirmed", "payment_received", "in_progress", "completed"].includes(status)
+              && order.remaining_amount > 0 && order.amount_paid < order.total_amount && order.payment_status !== "settlement";
+            const paid = order.amount_paid > 0;
+            const date = order.service_date ? tripDate.format(new Date(order.service_date + "T00:00:00Z")) : "Jadwal belum ditentukan";
+            const label = orderLabels[status] ?? bookingStatus[status] ?? status;
+            const tone = approved || status === "pending_payment"
+              ? "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+              : ["confirmed", "in_progress", "completed"].includes(status)
+                ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                : "bg-slate-100 text-slate-700 dark:bg-neutral-800 dark:text-neutral-200";
 
             return (
-              <div
-                key={order.id}
-                className={`bg-white dark:bg-neutral-900 rounded-3xl border p-5 sm:p-6 transition-all shadow-xs space-y-4 ${
-                  isConfirmed
-                    ? "border-emerald-400 dark:border-emerald-700 border-l-[6px] border-l-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/40 bg-emerald-50/10"
-                    : isApproved
-                    ? "border-amber-400 dark:border-amber-600 border-l-[6px] border-l-amber-500 ring-2 ring-amber-100 dark:ring-amber-950/40 bg-amber-50/10"
-                    : isWaiting
-                    ? "border-sky-300 dark:border-sky-700 border-l-[6px] border-l-sky-500 bg-sky-50/10"
-                    : isCancelled
-                    ? "border-rose-200 dark:border-rose-800 border-l-[6px] border-l-rose-400 opacity-90"
-                    : "border-[#e4ebef] dark:border-neutral-800 hover:border-[#327691]"
-                }`}
-              >
-                {/* Header Row: Code & Distinct Status Badge */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#f0f4f6] dark:border-neutral-800">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-mono text-xs sm:text-sm font-bold text-[#327691] dark:text-[#8abbd0] px-3 py-1 rounded-xl bg-[#e9f3f7] dark:bg-neutral-800">
-                      #{order.id}
-                    </span>
-
-                    {/* Badge tab: Kendaraan Terkonfirmasi → singkat */}
-                    {isConfirmed && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200">
-                        <Check size={13} className="text-emerald-600" />
-                        Terkonfirmasi
-                      </span>
-                    )}
-
-                    {isApproved && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200">
-                        <Sparkles size={13} className="text-amber-600" />
-                        Siap Dibayar
-                      </span>
-                    )}
-
-                    {isWaiting && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-200">
-                        <Clock size={13} className="text-sky-600" />
-                        Menunggu Konfirmasi
-                      </span>
-                    )}
-
-                    {isCancelled && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-1 rounded-full bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300">
-                        <XCircle size={14} className="text-rose-700" />
-                        <span>{statusLabel}</span>
-                      </span>
-                    )}
-
-                    {!isConfirmed && !isApproved && !isWaiting && !isCancelled && (
-                      <span className="text-xs font-bold px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border border-neutral-200">
-                        {statusLabel}
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="text-xs text-[#8e9da5] dark:text-neutral-400">
-                    Dipesan pada: {new Date(order.created_at).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
+              <article key={order.id} className="min-w-0 rounded-2xl border border-[#e4ebef] bg-white p-4 shadow-xs sm:p-5 dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="break-all font-mono text-xs text-slate-600 dark:text-neutral-400">#{order.id}</span>
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${tone}`}>{label}</span>
                 </div>
-
-                {/* Body Content */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  <div className="md:col-span-2 space-y-3">
-                    <h3 className="text-base sm:text-lg font-extrabold text-[#1e293b] dark:text-neutral-100">
-                      {order.product_name || "Paket Jeep Trooper 4x4"}
-                    </h3>
-
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#64748b] dark:text-neutral-400">
-                      <span className="flex items-center gap-1.5">
-                        <Calendar size={14} className="text-[#327691]" />
-                        <span className="font-semibold text-neutral-800 dark:text-neutral-200">{order.service_date}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Clock size={14} className="text-[#327691]" />
-                        <span>Pukul {order.start_time?.slice(0, 5) || "08:00"} WIB</span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Car size={14} className="text-[#327691]" />
-                        <span>{order.num_units} Unit Jeep</span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Users size={14} className="text-[#327691]" />
-                        <span>{order.num_passengers} Penumpang</span>
-                      </span>
-                    </div>
-
-                    {order.pickup_address && (
-                      <p className="text-xs text-[#64748b] dark:text-neutral-400 flex items-start gap-1.5">
-                        <MapPin size={13} className="text-[#327691] shrink-0 mt-0.5" />
-                        <span>Titik Jemput: {order.pickup_address}</span>
-                      </p>
-                    )}
-
-                    {/* pickup address */}
+                <h2 className="mt-2 break-words text-base font-extrabold text-slate-900 sm:text-lg dark:text-neutral-100">
+                  <Link href={detail} className="hover:underline">{order.product_name || "Paket Jeep Trooper"}</Link>
+                </h2>
+                <p className="mt-1.5 flex items-center gap-2 text-sm text-slate-600 dark:text-neutral-300">
+                  <Calendar size={15} className="shrink-0 text-[#327691]" aria-hidden="true" />
+                  <span>{date}{order.start_time ? ` \u00b7 ${order.start_time.slice(0, 5)} WIB` : ""}</span>
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-slate-100 pt-3 dark:border-neutral-800">
+                  <div>
+                    <span className="block text-xs text-slate-600 dark:text-neutral-400">{approved ? "Tagihan" : canSettle ? "Sisa tagihan" : "Total pesanan"}</span>
+                    <strong className="text-base text-slate-900 dark:text-neutral-100">{formatIDR(approved ? order.amount_to_pay : canSettle ? order.remaining_amount : order.total_amount)}</strong>
                   </div>
-
-                  {/* Price & Action Buttons */}
-                  <div className="flex flex-col md:items-end justify-between pt-3 md:pt-0 border-t md:border-t-0 border-[#f0f4f6] dark:border-neutral-800">
-                    <div>
-                      <span className="text-[11px] font-semibold text-[#8e9da5] dark:text-neutral-400 uppercase tracking-wider block md:text-right">
-                        Total Tarif
-                      </span>
-                      <span className="text-lg sm:text-xl font-black text-[#1e293b] dark:text-neutral-100 block md:text-right">
-                        {formatIDR(order.total_amount)}
-                      </span>
-                      <span className="text-[11px] text-[#8e9da5] dark:text-neutral-400 block md:text-right">
-                        {order.payment_choice === "dp" ? `DP: ${formatIDR(order.amount_to_pay)}` : "Tarif Penuh"}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 flex items-center gap-2 flex-wrap justify-end">
-                      {/* FITUR 3: TOMBOL BAYAR INSTAN JIKA DISETUJUI */}
-                      {isApproved && (
-                        <Link
-                          href={`/buyer/pesanan/${order.id}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition animate-pulse-subtle"
-                        >
-                          <CreditCard size={14} />
-                          <span>Bayar ({formatIDR(order.amount_to_pay)})</span>
-                        </Link>
-                      )}
-
-                      {/* TOMBOL PELUNASAN JIKA SUDAH DP */}
-                      {(isConfirmed || order.booking_status === "completed") && !isFullyPaid && (order.remaining_amount ?? 0) > 0 && (
-                        <Link
-                          href={`/buyer/pesanan/${order.id}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition"
-                        >
-                          <CreditCard size={14} />
-                          <span>Pelunasan ({formatIDR(order.remaining_amount)})</span>
-                        </Link>
-                      )}
-
-                      {/* FITUR 2: TOMBOL E-TIKET */}
-                      {canIssueTripTicket(order.booking_status) && (order.amount_paid ?? 0) > 0 && (
-                        <Link
-                          href={`/buyer/pesanan/${order.id}/tiket`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#e9f3f7] dark:bg-neutral-800 text-[#327691] dark:text-[#8abbd0] hover:bg-[#d5e9f1] text-xs font-bold transition"
-                        >
-                          <Printer size={14} />
-                          <span>E-Tiket</span>
-                        </Link>
-                      )}
-
-                      {/* TOMBOL NOTA / KWITANSI */}
-                      {((order.amount_paid ?? 0) > 0) && (
-                        <Link
-                          href={`/buyer/pesanan/${order.id}/nota`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-emerald-600 dark:border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-bold transition shadow-2xs"
-                        >
-                          <Receipt size={14} />
-                          <span>Kwitansi / Nota</span>
-                        </Link>
-                      )}
-
-                      {/* Tombol Detail Pesanan */}
-                      <Link
-                        href={`/buyer/pesanan/${order.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#e4ebef] dark:border-neutral-700 hover:bg-[#f8fafc] dark:hover:bg-neutral-800 text-xs font-bold text-[#53636d] dark:text-neutral-300 hover:text-[#1e293b] transition"
-                      >
-                        <span>Detail</span>
-                        <ArrowRight size={13} />
-                      </Link>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {paid && <Link href={detail + "/nota"} className={secondaryAction}>Nota</Link>}
+                    <Link href={detail} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#327691] px-3.5 text-sm font-bold text-white hover:bg-[#255b70]">
+                      {approved ? "Bayar" : canSettle ? "Lunasi" : "Lihat detail"}
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
                   </div>
                 </div>
-
-                {/* DRIVER & ARMADA JIKA KENDARAAN TERKONFIRMASI */}
-                {isConfirmed && (
-                  <div className="pt-3 border-t border-emerald-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/40 dark:bg-neutral-800/40 p-3.5 rounded-2xl">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <Car size={16} />
-                      </div>
-                      <div className="text-xs">
-                        <span className="text-neutral-500 dark:text-neutral-400">Driver &amp; Armada: </span>
-                        <strong className="text-neutral-900 dark:text-neutral-100">
-                          {order.assigned_driver_name || "Pak Slamet Hidayat"}
-                        </strong>
-                        <span className="text-neutral-400 mx-1.5">·</span>
-                        <span className="font-mono font-bold text-[#327691] dark:text-[#8abbd0]">
-                          {order.assigned_vehicle_plate || "P 1888 VJ"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {waDriverLink && (
-                      <a
-                        href={waDriverLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shrink-0"
-                      >
-                        <Phone size={12} />
-                        <span>Hubungi Driver</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
+              </article>
             );
           })}
         </div>

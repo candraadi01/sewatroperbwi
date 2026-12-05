@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { PricingQuote } from "@/types/database";
 import styles from "@/components/landing/cinematic.module.css";
+import { fleetColorDisplay, readFleetColors, type FleetColor } from "@/lib/fleet-color-options";
 import { formatIDR } from "@/lib/utils/currency";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -48,7 +49,7 @@ function formatIndonesianDate(dateStr: string) {
 function Checkout() {
   const router = useRouter();
   const params = useSearchParams();
-  const [quote, setQuote] = useState<(PricingQuote & { product_slug?: string }) | null>(null);
+  const [quote, setQuote] = useState<(PricingQuote & { product_slug?: string; preferredColor?: FleetColor }) | null>(null);
   const [ready, setReady] = useState(false);
   const [choice, setChoice] = useState<"dp" | "full">("dp");
   const [busy, setBusy] = useState(false);
@@ -79,7 +80,7 @@ function Checkout() {
           "null";
         const saved = JSON.parse(raw);
         if (saved && (saved.product_id || saved.quote_id)) {
-          setQuote(saved);
+          setQuote({ ...saved, preferredColor: readFleetColors([saved.preferredColor])[0] });
         }
 
         // Restore draft fields if saved before login
@@ -156,6 +157,7 @@ function Checkout() {
       contactPhone: String(fields.get("phone")),
       contactEmail: String(fields.get("email")),
       paymentChoice: choice,
+      preferredColor: quote.preferredColor,
       termsAccepted: fields.get("terms") === "on",
       notes: String(fields.get("notes") || ""),
       idempotencyKey: "",
@@ -335,6 +337,7 @@ function Checkout() {
                 <span>
                   <strong>{quote.num_units} Unit</strong> Jeep Trooper •{" "}
                   <strong>{quote.num_passengers} Orang</strong>
+                  {quote.preferredColor && <span className="mt-1 block">Warna yang diminta: <strong>{fleetColorDisplay[quote.preferredColor].label}</strong></span>}
                 </span>
               </div>
               <div className="flex items-center gap-2">

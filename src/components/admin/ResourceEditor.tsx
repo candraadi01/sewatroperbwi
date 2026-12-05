@@ -15,6 +15,7 @@ import {
   FileText,
   AlertCircle,
   Eye,
+  MapPin,
 } from "lucide-react";
 import type { AdminResource, AdminField } from "@/lib/admin/resources";
 import { formatIDR } from "@/lib/utils/currency";
@@ -25,6 +26,18 @@ import Image from "next/image";
 import { isGalleryImage } from "@/lib/gallery";
 
 type Row = Record<string, unknown>;
+
+function AdminPackageLocation({ row }: { row: Row }) {
+  const location = [row.location_label, row.route_name, ...(Array.isArray(row.destinations) ? row.destinations : [])]
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0);
+  return (
+    <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-600 dark:text-neutral-300">
+      <MapPin size={14} className="shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+      <span>{location || "Lokasi belum ditentukan"}</span>
+      <Link className="shrink-0 font-semibold underline" href={`/admin/warna-armada?kind=${row.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(row.fleet_vehicle_id ?? row.id))}`}>Atur warna</Link>
+    </p>
+  );
+}
 
 export function ResourceEditor({
   resourceKey,
@@ -271,6 +284,14 @@ export function ResourceEditor({
     if (col === "base_price" || col.includes("price") || col.includes("tarif")) {
       const num = Number(val);
       if (!isNaN(num) && num > 0) {
+        if (resourceKey === "produk" && col === "base_price") {
+          return (
+            <span className="inline-flex flex-col text-[#263b46] dark:text-neutral-100">
+              <small className="text-[11px] font-medium text-slate-600 dark:text-neutral-400">*Mulai</small>
+              <strong className="whitespace-nowrap font-extrabold">{formatIDR(num)} <span className="text-[11px] font-medium">/ Jeep</span></strong>
+            </span>
+          );
+        }
         return <span className="font-extrabold text-[#263b46] dark:text-neutral-100">{formatIDR(num)}</span>;
       }
     }
@@ -587,6 +608,7 @@ export function ResourceEditor({
               <div>{renderBadgeOrValue("status", row.status ?? row.is_active)}</div>
             </div>
 
+            {resourceKey === "produk" && <AdminPackageLocation row={row} />}
             {isGallery && renderBadgeOrValue("image_url", row.image_url)}
             {Boolean(row.short_description) && (
               <p className="text-xs text-[#64748b] dark:text-neutral-400 line-clamp-2">
@@ -597,9 +619,9 @@ export function ResourceEditor({
             <div className="flex items-center justify-between pt-2 border-t border-[#f1f5f9] dark:border-neutral-800 text-xs">
               <div>
                 {row.base_price !== undefined ? (
-                  <span className="font-extrabold text-[#327691] dark:text-[#8abbd0]">
-                    {formatIDR(Number(row.base_price))}
-                  </span>
+                  resourceKey === "produk" && Number(row.base_price) > 0
+                    ? renderBadgeOrValue("base_price", row.base_price)
+                    : <span className="font-extrabold text-[#327691] dark:text-[#8abbd0]">{formatIDR(Number(row.base_price))}</span>
                 ) : (
                   renderBadgeOrValue("service_type", row.service_type)
                 )}
@@ -654,6 +676,7 @@ export function ResourceEditor({
                   {columns.map((c) => (
                     <td key={c} className="px-5 py-4 max-w-72 text-[#334155] dark:text-neutral-200">
                       {renderBadgeOrValue(c, row[c])}
+                      {c === "name" && resourceKey === "produk" && <AdminPackageLocation row={row} />}
                     </td>
                   ))}
                   {!config.readOnly && (

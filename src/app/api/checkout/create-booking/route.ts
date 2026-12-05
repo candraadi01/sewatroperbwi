@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
+import { fleetColorTarget, getFleetColors } from "@/lib/services/fleet-colors";
 import { fleetDemoAllowed } from "@/lib/services/fleet-demo";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { getAuthUser } from "@/lib/auth/helpers";
@@ -54,6 +55,14 @@ export async function POST(request: Request) {
       getBusinessSettings(),
       createAdminClient(),
     ]);
+    if (p.preferredColor) {
+      if (!product) throw new RequestError("Paket atau armada tidak ditemukan.", 409);
+      const available = await getFleetColors(fleetColorTarget(product)).catch(() => {
+        throw new RequestError("Pilihan warna belum dapat diperiksa. Coba lagi.", 503);
+      });
+      if (!available.includes(p.preferredColor))
+        throw new RequestError("Warna yang dipilih tidak tersedia. Ubah pilihan di detail paket.", 409);
+    }
     const payload = {
       user_id: user.id,
       fleet_demo_allowed: fleetDemoAllowed(user.email),
@@ -80,7 +89,7 @@ export async function POST(request: Request) {
       payment_choice: p.paymentChoice,
       notes: p.notes,
       price_snapshot: quote,
-      product_snapshot: product,
+      product_snapshot: p.preferredColor ? { ...product, preferred_color: p.preferredColor } : product,
       terms_snapshot: {
         version: business.version,
         balance_deadline_hours: business.balance_payment_deadline_hours,

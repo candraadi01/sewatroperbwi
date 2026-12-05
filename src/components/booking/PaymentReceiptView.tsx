@@ -1,53 +1,65 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Printer, ReceiptText } from "lucide-react";
 import { formatIDR } from "@/lib/utils/currency";
 import { summarizeVerifiedPayments, type VerifiedBookingPayment } from "@/lib/booking-documents";
 import type { BookingRecord } from "@/lib/services/booking";
 
-const paymentNames = { dp: "DP", full: "Bayar lunas", balance: "Pelunasan" };
-const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+const paymentNames = { dp: "Uang muka (DP)", full: "Bayar lunas", balance: "Pelunasan" };
+const transactionDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+const tripDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" });
 
-export function PaymentReceiptView({ booking, payments, backUrl = "/buyer/pesanan", ticketUrl }: {
-  booking: BookingRecord; payments: VerifiedBookingPayment[]; backUrl?: string; ticketUrl?: string;
+export function PaymentReceiptView({ booking, payments, backUrl = "/buyer/pesanan" }: {
+  booking: BookingRecord; payments: VerifiedBookingPayment[]; backUrl?: string;
 }) {
   const { received, remaining, sandbox } = summarizeVerifiedPayments(booking.total_amount, payments);
+  const verified = payments.length > 0;
+  const status = !verified ? "Belum terverifikasi" : remaining > 0 ? "Dibayar sebagian" : "Lunas";
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 print:bg-white">
-      <div className="mx-auto max-w-2xl space-y-4">
-        <nav aria-label="Dokumen pesanan" className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <Link href={backUrl} className="inline-flex min-h-11 items-center gap-2 font-semibold"><ArrowLeft size={16} /> Kembali</Link>
-          <div className="flex flex-wrap items-center gap-3">
-            {ticketUrl && <Link href={ticketUrl} className="inline-flex min-h-11 items-center px-3 font-semibold">E-Tiket</Link>}
-            {payments.length > 0 && <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-400 px-4 font-semibold text-slate-950"><Printer size={16} /> Cetak / Simpan PDF</button>}
-          </div>
+    <main className="min-h-screen bg-[#f4f7f9] px-4 py-6 text-slate-900 sm:py-10 print:min-h-0 print:bg-white print:p-0">
+      <div className="mx-auto max-w-2xl space-y-3">
+        <nav aria-label="Dokumen pesanan" className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <Link href={backUrl} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#255b70]"><ArrowLeft size={16} aria-hidden="true" /> Kembali</Link>
+          {verified && <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#27667d] px-4 text-sm font-bold text-white hover:bg-[#1b5064]"><Printer size={16} aria-hidden="true" /> Cetak / Simpan PDF</button>}
         </nav>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-8 print:border-0">
-          <header className="space-y-2">
-            {sandbox && <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950">SIMULASI MIDTRANS SANDBOX</span>}
-            <h1 className="text-2xl font-bold">{payments.length ? "Bukti pembayaran" : "Ringkasan tagihan"}</h1>
-            <p className="font-mono text-xs">{booking.id}</p>
-            <p className="font-semibold">{booking.product_name}</p>
-            <p className="text-sm text-slate-600">{booking.service_date} ? {booking.contact_name}</p>
+        <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm print:rounded-none print:shadow-none">
+          <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 bg-[#eef6f8] px-5 py-5 sm:px-8 print:bg-white">
+            <div>
+              <p className="flex items-center gap-2 text-xs font-bold text-[#255b70]"><ReceiptText size={17} aria-hidden="true" /> Sewa Trooper Banyuwangi</p>
+              <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{verified ? "Nota pembayaran" : "Ringkasan tagihan"}</h1>
+              <p className="mt-1 break-all font-mono text-xs text-slate-600">{booking.id}</p>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${verified && remaining === 0 ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>{status}</span>
           </header>
-          {payments.length ? (
-            <ul className="my-5 divide-y divide-slate-200 rounded-xl border border-slate-200">
-              {payments.map(payment => <li key={payment.id} className="flex flex-wrap justify-between gap-2 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="font-semibold">{paymentNames[payment.purpose]}{payment.environment === "sandbox" ? " ? SIMULASI" : ""}</p>
-                  <p className="text-xs text-slate-600">{date.format(new Date(payment.recordedAt))} WIB</p>
-                  <p className="break-all font-mono text-xs text-slate-600">{payment.orderId}</p>
-                </div>
-                <strong className="text-sm">{formatIDR(payment.amount)}</strong>
-              </li>)}
-            </ul>
-          ) : <p className="my-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">Belum ada pembayaran yang terverifikasi untuk pesanan ini.</p>}
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-4"><dt>Total tagihan</dt><dd>{formatIDR(booking.total_amount)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>Pembayaran terverifikasi</dt><dd>{formatIDR(received)}</dd></div>
-            <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 font-bold"><dt>Sisa tagihan</dt><dd>{formatIDR(remaining)}</dd></div>
-          </dl>
+          <div className="space-y-5 p-5 sm:p-8">
+            {sandbox && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">Simulasi Midtrans Sandbox</p>}
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="sm:col-span-2"><dt className="text-xs text-slate-600">Paket</dt><dd className="font-bold">{booking.product_name}</dd></div>
+              <div><dt className="text-xs text-slate-600">Pemesan</dt><dd className="break-words font-semibold">{booking.contact_name}</dd></div>
+              <div><dt className="text-xs text-slate-600">Tanggal trip</dt><dd className="font-semibold">{booking.service_date ? tripDate.format(new Date(booking.service_date + "T00:00:00Z")) : "Belum ditentukan"}</dd></div>
+            </dl>
+            <section aria-labelledby="verified-transactions" className="space-y-2">
+              <h2 id="verified-transactions" className="text-sm font-bold">Riwayat transaksi</h2>
+              {verified ? (
+                <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+                  {payments.map((payment) => <li key={payment.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-3 sm:px-4 print:break-inside-avoid">
+                    <div className="min-w-0 flex-[1_1_12rem]">
+                      <p className="text-sm font-bold">{paymentNames[payment.purpose]}{payment.environment === "sandbox" ? " (Simulasi)" : ""}</p>
+                      <p className="mt-1 text-xs text-slate-600">{transactionDate.format(new Date(payment.recordedAt))} WIB</p>
+                      <p className="break-all text-xs text-slate-600">Ref. {payment.orderId}</p>
+                    </div>
+                    <strong className="text-sm tabular-nums">{formatIDR(payment.amount)}</strong>
+                  </li>)}
+                </ul>
+              ) : <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">Belum ada pembayaran terverifikasi.</p>}
+            </section>
+            <dl className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm tabular-nums print:break-inside-avoid print:bg-white">
+              <div className="flex justify-between gap-3"><dt>Total tagihan</dt><dd className="text-right">{formatIDR(booking.total_amount)}</dd></div>
+              <div className="flex justify-between gap-3"><dt>Pembayaran terverifikasi</dt><dd className="text-right">{formatIDR(received)}</dd></div>
+              <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 font-bold"><dt>Sisa tagihan</dt><dd className="text-right text-base">{formatIDR(remaining)}</dd></div>
+            </dl>
+          </div>
         </article>
       </div>
     </main>

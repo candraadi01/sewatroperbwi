@@ -7,8 +7,8 @@ type Day = { service_date: string; kind: string; note: string };
 const status: Record<string,string> = { available: "Tersedia", booking: "Dipesan", offline: "Sewa offline", personal: "Penggunaan pribadi", maintenance: "Perawatan" };
 const field = "min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3";
 
-export function FleetCalendar({ vehicle, portal, month, days, today }: {
-  vehicle: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string;
+export function FleetCalendar({ catalogId, portal, month, days, today }: {
+  catalogId: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string;
 }) {
   const [selected, select] = useState("");
   const panel = useRef<HTMLDialogElement>(null);
@@ -18,7 +18,7 @@ export function FleetCalendar({ vehicle, portal, month, days, today }: {
   const lookup = new Map(days.map(day => [day.service_date, day]));
   const day = lookup.get(selected);
   const options = (suffix: string) => <form action={saveVehicleCalendar} key={selected + suffix} className="space-y-3">
-    <input type="hidden" name="id" value={vehicle} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
+    <input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
     <h3 className="font-bold">{selected || "Pilih tanggal"}</h3>
     <p className="text-sm">{selected ? status[day?.kind ?? "available"] : "Pilih hari untuk melihat atau mengubah jadwal."}</p>
     {day?.note && <p className="text-sm">{day.note}</p>}
@@ -33,7 +33,7 @@ export function FleetCalendar({ vehicle, portal, month, days, today }: {
     </>}
   </form>;
   return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
-    <section className="rounded-2xl border border-slate-300 p-3 sm:p-5" aria-label="Kalender armada">
+    <section className="rounded-2xl border border-slate-300 p-3 sm:p-5" aria-label="Kalender katalog">
       <div className="mb-3 flex flex-wrap gap-3 text-xs"><span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-950">Tersedia</span><span className="rounded-md bg-sky-100 px-2 py-1 text-sky-900">Dipesan</span><span className="rounded-md bg-amber-100 px-2 py-1 text-amber-950">Tidak tersedia</span></div>
       <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(name => <div key={name} className="text-center text-xs font-semibold">{name}</div>)}
@@ -48,7 +48,7 @@ export function FleetCalendar({ vehicle, portal, month, days, today }: {
       </div>
     </section>
     <aside className="hidden rounded-2xl border border-slate-300 p-5 lg:block">{options("desktop")}</aside>
-    <dialog ref={panel} aria-label="Pengaturan tanggal kendaraan" className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none rounded-t-2xl bg-white p-5 text-slate-950 backdrop:bg-black/60 lg:hidden">
+    <dialog ref={panel} aria-label="Pengaturan tanggal katalog" className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none rounded-t-2xl bg-white p-5 text-slate-950 backdrop:bg-black/60 lg:hidden">
       <button type="button" onClick={()=>panel.current?.close()} className="mb-3 min-h-11 rounded-xl border px-4 text-sm">Tutup</button>{options("mobile")}
     </dialog>
   </div>;

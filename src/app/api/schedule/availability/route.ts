@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth/helpers";
+import { getAuthUser } from "@/lib/auth/helpers";
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { idSchema } from "@/lib/validations/requests";
@@ -27,7 +27,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "Rentang jadwal tidak valid." }, { status: 400 });
     }
     const legacy = searchParams.get("legacy") === "1";
-    if (legacy) await requireAdmin();
+    if (legacy) {
+      const user = await getAuthUser();
+      if (!user?.roles.includes("admin")) return NextResponse.json({ success: false }, { status: 403 });
+      if (!productId) return NextResponse.json({ success: false, error: "Pilih paket." }, { status: 400 });
+    }
     const data = await getScheduleRange(start, end, productId, legacy);
 
     return NextResponse.json(

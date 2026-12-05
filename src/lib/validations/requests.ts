@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fleetColors } from "@/lib/fleet-color-options";
 export const idSchema = z
   .string()
   .regex(
@@ -50,6 +51,7 @@ export const createBookingSchema = z
       .regex(/^(?:\+62|62|0)8[0-9]{7,12}$/, "Nomor WhatsApp tidak valid."),
     contactEmail: z.email().max(255),
     paymentChoice: z.enum(["dp", "full"]),
+    preferredColor: z.enum(fleetColors).optional(),
     termsAccepted: z.literal(true),
     notes: z.string().trim().max(1000).default(""),
     idempotencyKey: z.uuid(),

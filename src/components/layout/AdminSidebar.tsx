@@ -15,7 +15,6 @@ import {
   LogOut,
   Newspaper,
   Compass,
-  Calendar,
   Search,
 } from "lucide-react";
 import { cn } from "@/components/ui";
@@ -48,9 +47,8 @@ export function AdminSidebar({ user }: { user?: AdminUser }) {
   const adminNavItems: NavItem[] = [
     { label: t("admin_menu_dashboard", "Dashboard"), href: "/admin", icon: LayoutDashboard },
     { label: t("admin_menu_pesanan", "Transaksi & Pesanan"), href: "/admin/pesanan", icon: ShoppingBag },
-    { label: t("admin_menu_jadwal", "Jadwal & Kuota"), href: "/admin/jadwal", icon: Calendar },
+    { label: t("admin_menu_produk", "Tour & Armada"), href: "/admin/produk", icon: Package },
     { label: "Publikasi Armada", href: "/admin/armada", icon: Package },
-    { label: t("admin_menu_produk", "Paket Tour"), href: "/admin/produk", icon: Package },
     { label: t("admin_menu_tim", "Tim Driver"), href: "/admin/tim", icon: Compass },
     { label: t("admin_menu_users", "Manajemen Users"), href: "/admin/users", icon: Users },
     { label: t("admin_menu_artikel", "Kelola Artikel"), href: "/admin/artikel", icon: Newspaper },
@@ -60,6 +58,7 @@ export function AdminSidebar({ user }: { user?: AdminUser }) {
   ];
 
   function isActive(href: string) {
+    if (href === "/admin/produk" && pathname.startsWith("/admin/jadwal")) return true;
     if (href === "/admin") return pathname === "/admin";
     if (href === "/admin/pengaturan") {
       return (
