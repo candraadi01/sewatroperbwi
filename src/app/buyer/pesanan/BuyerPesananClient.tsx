@@ -18,7 +18,8 @@ import { formatIDR } from "@/lib/utils/currency";
 import { bookingStatus } from "@/lib/utils/booking-status";
 
 const tripDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
-const secondaryAction = "inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-[#255b70] hover:bg-slate-50 dark:border-neutral-700 dark:text-sky-200 dark:hover:bg-neutral-800";
+const deadlineDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+const secondaryAction = "inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-[#255b70] hover:bg-slate-50 dark:border-neutral-700 dark:text-sky-200 dark:hover:bg-neutral-800";
 const orderLabels: Record<string, string> = {
   pending_review: "Menunggu konfirmasi",
   approved: "Siap dibayar",
@@ -35,8 +36,10 @@ type FilterTab = "semua" | "terkonfirmasi" | "siap_bayar" | "menunggu" | "selesa
 
 export function BuyerPesananClient({
   orders,
+  requestedAt,
 }: {
   orders: BookingRecord[];
+  requestedAt: number;
 }) {
   const [activeTab, setActiveTab] = useState<FilterTab>("semua");
   const [searchQuery, setSearchQuery] = useState("");
@@ -102,45 +105,6 @@ export function BuyerPesananClient({
           <span>Ke Beranda Website</span>
         </Link>
       </div>
-
-      {/* QUICK NOTIFICATION IF APPROVED ORDERS EXIST */}
-      {approvedOrders.length > 0 && (
-        <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/40 dark:to-emerald-950/40 border-2 border-emerald-500 shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xl shrink-0 shadow-xs">
-                <CheckCircle2 size={24} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-[11px] font-extrabold uppercase tracking-wide">
-                    Siap Dibayar
-                  </span>
-                  <span className="text-xs text-emerald-800 dark:text-emerald-300 font-bold">
-                    {approvedOrders.length} Pesanan Telah Disetujui Admin!
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-lg font-extrabold text-emerald-950 dark:text-emerald-200 mt-1">
-                  Armada Jeep Siap. Silakan selesaikan pembayaran untuk mengunci jadwal.
-                </h3>
-                <p className="text-xs text-emerald-800/90 dark:text-emerald-300 mt-0.5">
-                  Pembayaran aman didukung QRIS, Virtual Account, & Kartu Kredit melalui Midtrans.
-                </p>
-              </div>
-            </div>
-
-            <div className="shrink-0">
-              <Link
-                href={`/buyer/pesanan/${approvedOrders[0].id}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition"
-              >
-                <CreditCard size={15} />
-                <span>Bayar Sekarang ({formatIDR(approvedOrders[0].amount_to_pay)})</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* FILTER TABS & SUMMARY COUNTERS */}
       <div className="space-y-3">
@@ -276,11 +240,18 @@ export function BuyerPesananClient({
             const status = order.booking_status;
             const detail = `/buyer/pesanan/${order.id}`;
             const approved = status === "approved";
+            const approvalExpired = approved && !!order.approval_expires_at && Date.parse(order.approval_expires_at) < requestedAt;
+            const canChoosePayment = approved && !approvalExpired;
+            const balanceExpired = !!order.balance_deadline && Date.parse(order.balance_deadline) <= requestedAt;
             const canSettle = ["confirmed", "payment_received", "in_progress", "completed"].includes(status)
-              && order.remaining_amount > 0 && order.amount_paid < order.total_amount && order.payment_status !== "settlement";
+              && order.amount_paid > 0 && order.remaining_amount > 0 && order.amount_paid < order.total_amount && order.payment_status !== "settlement" && !balanceExpired;
             const paid = order.amount_paid > 0;
+            const hasBalance = paid && order.remaining_amount > 0 && order.amount_paid < order.total_amount &&
+              ["approved", "pending_payment", "payment_received", "confirmed", "in_progress", "completed"].includes(status);
             const date = order.service_date ? tripDate.format(new Date(order.service_date + "T00:00:00Z")) : "Jadwal belum ditentukan";
-            const label = orderLabels[status] ?? bookingStatus[status] ?? status;
+            const label = approvalExpired ? "Tenggat berakhir" : status === "payment_received" && paid
+              ? hasBalance ? "DP diterima" : "Lunas"
+              : orderLabels[status] ?? bookingStatus[status] ?? status;
             const tone = approved || status === "pending_payment"
               ? "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
               : ["confirmed", "in_progress", "completed"].includes(status)
@@ -300,17 +271,26 @@ export function BuyerPesananClient({
                   <Calendar size={15} className="shrink-0 text-[#327691]" aria-hidden="true" />
                   <span>{date}{order.start_time ? ` \u00b7 ${order.start_time.slice(0, 5)} WIB` : ""}</span>
                 </p>
+                {hasBalance && (
+                  <p className="mt-2 text-xs font-semibold text-[#255b70] dark:text-sky-200">
+                    DP {formatIDR(order.amount_paid)} diterima
+                    {order.balance_deadline && ` · Pelunasan ${deadlineDate.format(new Date(order.balance_deadline))} WIB`}
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-slate-100 pt-3 dark:border-neutral-800">
                   <div>
-                    <span className="block text-xs text-slate-600 dark:text-neutral-400">{approved ? "Tagihan" : canSettle ? "Sisa tagihan" : "Total pesanan"}</span>
-                    <strong className="text-base text-slate-900 dark:text-neutral-100">{formatIDR(approved ? order.amount_to_pay : canSettle ? order.remaining_amount : order.total_amount)}</strong>
+                    <span className="block text-xs text-slate-600 dark:text-neutral-400">{hasBalance ? "Sisa tagihan" : "Total pesanan"}</span>
+                    <strong className="text-base text-slate-900 dark:text-neutral-100">{formatIDR(hasBalance ? order.remaining_amount : order.total_amount)}</strong>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                     {paid && <Link href={detail + "/nota"} className={secondaryAction}>Nota</Link>}
-                    <Link href={detail} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#327691] px-3.5 text-sm font-bold text-white hover:bg-[#255b70]">
-                      {approved ? "Bayar" : canSettle ? "Lunasi" : "Lihat detail"}
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
+                    <Link href={detail} className={secondaryAction}>Lihat detail</Link>
+                    {(canChoosePayment || canSettle) && (
+                      <Link href={`/pesanan/${encodeURIComponent(order.id)}#pembayaran`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-3.5 text-center text-sm leading-tight font-bold text-white hover:bg-[#255b70]">
+                        <CreditCard size={16} className="shrink-0" aria-hidden="true" />
+                        {approved ? "Pilih pembayaran" : "Lanjut pelunasan"}
+                      </Link>
+                    )}
                   </div>
                 </div>
               </article>

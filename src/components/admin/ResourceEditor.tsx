@@ -19,6 +19,7 @@ import type { AdminResource, AdminField } from "@/lib/admin/resources";
 import { formatIDR } from "@/lib/utils/currency";
 import { TimeListEditor } from "./TimeListEditor";
 import { ProductEditorForm } from "./ProductEditorForm";
+import { PickupAreasLink } from "./PickupAreasLink";
 import Link from "next/link";
 import Image from "next/image";
 import { isGalleryImage } from "@/lib/gallery";
@@ -32,7 +33,6 @@ function AdminPackageLocation({ row }: { row: Row }) {
     <p className="mt-1 flex flex-wrap items-start gap-1.5 text-xs text-slate-600 dark:text-neutral-300">
       <MapPin size={14} className="shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
       <span>{location || "Lokasi belum ditentukan"}</span>
-      <Link className="shrink-0 font-semibold underline" href={`/admin/warna-armada?kind=${row.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(row.fleet_vehicle_id ?? row.id))}`}>Atur warna</Link>
     </p>
   );
 }
@@ -602,8 +602,40 @@ export function ResourceEditor({
         </section>
       ) : null}
 
+      {resourceKey === "produk" && !selected && (
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
+          {rows.map((row) => {
+            const location = [row.location_label, row.route_name, ...(Array.isArray(row.destinations) ? row.destinations : [])]
+              .find((value): value is string => typeof value === "string" && value.trim().length > 0);
+            const image = typeof row.cover_image_url === "string" && row.cover_image_url
+              ? row.cover_image_url : "/images/landing/tour-trooper-baluran-savana.jpg";
+            return (
+              <article key={String(row.id)} className="min-w-0 overflow-hidden rounded-2xl border border-[#e4ebef] bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 sm:aspect-[16/10]">
+                  <Image src={image} alt={String(row.name ?? "Jeep Trooper")} fill sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 400px" className="object-cover" />
+                  <div className="absolute right-2 top-2">{renderBadgeOrValue("status", row.status)}</div>
+                </div>
+                <div className="flex flex-col gap-2 p-3 sm:p-4">
+                  <h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-[#1e293b] sm:text-base dark:text-neutral-100">{String(row.name || "Paket Jeep Trooper")}</h3>
+                  <p className="flex min-w-0 items-start gap-1 text-xs text-slate-600 dark:text-neutral-300">
+                    <MapPin size={14} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span className="line-clamp-2">{location || "Lokasi belum ditentukan"}</span>
+                  </p>
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-slate-100 pt-2 dark:border-neutral-800">
+                    {renderBadgeOrValue("base_price", row.base_price)}
+                    <button type="button" onClick={() => start(row)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#2c6881] px-3 text-xs font-bold text-white hover:bg-[#23566c] sm:text-sm">
+                      <Edit3 size={15} aria-hidden="true" /> Edit paket
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
       {/* Mobile Friendly Card View (< md) */}
-      <div className="md:hidden space-y-3">
+      {resourceKey !== "produk" && <div className="md:hidden space-y-3">
         {rows.map((row) => (
           <div
             key={String(row.id)}
@@ -624,6 +656,7 @@ export function ResourceEditor({
             </div>
 
             {resourceKey === "produk" && <AdminPackageLocation row={row} />}
+            {resourceKey === "produk" && <div className="grid"><PickupAreasLink productId={String(row.id)} /></div>}
             {isGallery && renderBadgeOrValue("image_url", row.image_url)}
             {!compactCatalog && Boolean(row.short_description) && (
               <p className="text-xs text-[#64748b] dark:text-neutral-400 line-clamp-2">
@@ -668,10 +701,10 @@ export function ResourceEditor({
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* Desktop Table View (>= md) */}
-      <div className="hidden md:block bg-white dark:bg-neutral-900 rounded-2xl border border-[#e4ebef] dark:border-neutral-800 shadow-xs overflow-hidden">
+      {resourceKey !== "produk" && <div className="hidden md:block bg-white dark:bg-neutral-900 rounded-2xl border border-[#e4ebef] dark:border-neutral-800 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs sm:text-sm text-left">
             <thead>
@@ -698,10 +731,11 @@ export function ResourceEditor({
                   ))}
                   {!config.readOnly && (
                     <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         {visibilityButton(row)}
                         {resourceKey === "produk" && (
                           <>
+                            <PickupAreasLink productId={String(row.id)} />
                             {Boolean(row.slug) && (
                               <a
                                 href={`/sewa/${row.slug}`}
@@ -739,7 +773,7 @@ export function ResourceEditor({
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
 
       {/* Empty State */}
       {!rows.length && (

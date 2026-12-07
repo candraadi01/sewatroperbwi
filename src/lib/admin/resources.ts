@@ -187,12 +187,6 @@ export const resources: Record<string, AdminResource> = {
         type: "checkbox",
         default: false,
       },
-      {
-        key: "is_best_seller",
-        label: "Tandai Produk BEST SELLER (Muncul pita merah di foto katalog)",
-        type: "checkbox",
-        default: false,
-      },
     ],
   },
   kategori: {

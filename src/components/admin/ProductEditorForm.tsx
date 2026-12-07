@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { 
   X, 
   Check, 
@@ -15,6 +16,7 @@ import {
   Layers,
   Eye
 } from "lucide-react";
+import { PickupAreasLink } from "./PickupAreasLink";
 import { TimeListEditor } from "./TimeListEditor";
 import { CoordinateMapPicker } from "./CoordinateMapPicker";
 import { resolveProductCoordinates } from "@/lib/utils/destinations";
@@ -54,19 +56,23 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
     selected.driver_included !== undefined ? Boolean(selected.driver_included) : true
   );
   const [coverUrl, setCoverUrl] = useState<string>(String(selected.cover_image_url || ""));
+  const [mapOpen, setMapOpen] = useState(false);
   const fallbackCoord = resolveProductCoordinates(selected as unknown as Product);
+  const catalogDestinations = Array.isArray(selected.destinations)
+    ? selected.destinations.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
   const [latitude, setLatitude] = useState<string>(
     selected.latitude !== undefined && selected.latitude !== null && selected.latitude !== ""
       ? String(selected.latitude)
-      : String(fallbackCoord.lat)
+      : ""
   );
   const [longitude, setLongitude] = useState<string>(
     selected.longitude !== undefined && selected.longitude !== null && selected.longitude !== ""
       ? String(selected.longitude)
-      : String(fallbackCoord.lng)
+      : ""
   );
   const [locationLabel, setLocationLabel] = useState<string>(
-    String(selected.location_label || fallbackCoord.label || "")
+    String(selected.location_label || "")
   );
 
   const tabs = [
@@ -111,6 +117,24 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         </button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#e4ebef] bg-white px-3.5 py-3 sm:px-5 dark:border-neutral-800 dark:bg-neutral-900">
+        {Boolean(selected.id) && <Link href={`/admin/warna-armada?kind=${selected.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(selected.fleet_vehicle_id ?? selected.id))}`}
+          className="inline-flex min-h-11 items-center rounded-xl border border-[#b8d5e2] bg-[#edf6f9] px-3 text-sm font-semibold text-[#255b70] hover:bg-[#dceef4] dark:border-slate-600 dark:bg-slate-800 dark:text-sky-100">Atur warna</Link>}
+        {Boolean(selected.id) && <PickupAreasLink productId={String(selected.id)} />}
+        {Boolean(selected.id) && <Link href={`/admin/jadwal?catalogId=${selected.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#b8d5e2] bg-[#edf6f9] px-3 text-sm font-semibold text-[#255b70] hover:bg-[#dceef4] dark:border-slate-600 dark:bg-slate-800 dark:text-sky-100"><Calendar size={16} aria-hidden="true" /> Atur jadwal</Link>}
+      </div>
+
+      <div className="flex items-center gap-3 border-b border-[#e4ebef] bg-slate-50/70 px-3.5 py-3 sm:px-5 dark:border-neutral-800 dark:bg-neutral-800/40">
+        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-slate-200 sm:size-20">
+          <Image src={coverUrl || "/images/landing/tour-trooper-baluran-savana.jpg"} alt="" fill sizes="80px" className="object-cover" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#327691] dark:text-sky-300">Pratinjau katalog</p>
+          <p className="line-clamp-2 font-bold text-slate-900 dark:text-neutral-100">{name || "Nama paket"}</p>
+          <p className="text-sm font-semibold text-slate-700 dark:text-neutral-200">{price > 0 ? formatIDR(price) + " / Jeep" : "Tarif belum diisi"}</p>
+        </div>
+      </div>
+
       {/* 2. Tab Bar: Pengelompokan Jelas & Terstruktur */}
       <div className="border-b border-[#e4ebef] dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2 sm:px-4 py-2 flex flex-wrap items-center gap-1">
         {tabs.map((tab) => {
@@ -152,6 +176,8 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         <input type="hidden" name="terms_version" value={String(selected.terms_version || "v1")} />
 
         {/* ================= TAB 1: INFORMASI UTAMA & BANNER ================= */}
+        <input type="hidden" name="start_point" value={String(selected.start_point ?? "")} />
+        <input type="hidden" name="end_point" value={String(selected.end_point ?? "")} />
         <input type="hidden" name="latitude" value={latitude} />
         <input type="hidden" name="longitude" value={longitude} />
         <input type="hidden" name="location_label" value={locationLabel} />
@@ -159,7 +185,6 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm"><input type="checkbox" name="is_owner_approved" defaultChecked={Boolean(selected.is_owner_approved)} /> Harga dan layanan disetujui</label>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="is_best_seller" defaultChecked={Boolean(selected.is_best_seller)} /> Best Seller</label>
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
                   Nama Paket Wisata / Sewa Jeep <span className="text-rose-500">*</span>
@@ -364,18 +389,20 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               />
             </div>
 
-            {Boolean(selected.id) && (
-              <Link href={`/admin/jadwal?catalogId=${selected.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold">
-                <Calendar size={16} aria-hidden="true" /> Atur kalender dan kuota
-              </Link>
-            )}
         </div>
 
         {/* ================= TAB 4: RUTE & PENJEMPUTAN ================= */}
         <div data-editor-tab="route" hidden={activeTab !== "route"} className="space-y-4">
+            {!selected.id && <p className="text-sm text-slate-600 dark:text-neutral-400">Simpan paket untuk mengatur area jemput dan tarif.</p>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="space-y-1.5 md:col-span-2">
+              {catalogDestinations.length > 0 ? (
+                <div className="space-y-1.5 md:col-span-2">
+                  <p className="text-sm font-semibold">Destinasi di katalog</p>
+                  <p className="text-sm text-slate-600 dark:text-neutral-300">{catalogDestinations.join(" · ")}</p>
+                  <input type="hidden" name="route_name" value={String(selected.route_name ?? "")} />
+                </div>
+              ) : <div className="space-y-1.5 md:col-span-2">
                 <label htmlFor="trip-route" className="block text-sm font-semibold">
                   Destinasi atau rute
                 </label>
@@ -387,35 +414,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   placeholder="Contoh: TN Baluran, Savana Bekol & Pantai Bama"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="trip-pickup" className="block text-sm font-semibold">
-                  Titik jemput bawaan
-                </label>
-                <input
-                  type="text"
-                  id="trip-pickup"
-                  name="start_point"
-                  defaultValue={String(selected.start_point || "Area Kota Banyuwangi / Hotel")}
-                  placeholder="Area Banyuwangi Kota (Hotel / Stasiun)"
-                  className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="trip-dropoff" className="block text-sm font-semibold">
-                  Titik antar
-                </label>
-                <input
-                  type="text"
-                  id="trip-dropoff"
-                  name="end_point"
-                  defaultValue={String(selected.end_point || "Kembali ke titik penjemputan semula")}
-                  placeholder="Kembali ke hotel / Stasiun Banyuwangi"
-                  className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
-                />
-              </div>
+              </div>}
 
               <div className="space-y-1.5">
                 <label htmlFor="trip-lead-time" className="block text-sm font-semibold">
@@ -433,20 +432,21 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               </div>
             </div>
 
-            {Boolean(selected.id) && <Link href={`/admin/penjemputan?productId=${selected.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2c6881] underline dark:text-sky-300">
-              Kelola area jemput & tarif paket
-            </Link>}
-            {/* Pengaturan Titik Lokasi Google Maps */}
-            <CoordinateMapPicker
-              latitude={latitude}
-              longitude={longitude}
-              locationLabel={locationLabel}
-              onChange={({ lat, lng, label }) => {
-                setLatitude(lat);
-                setLongitude(lng);
-                setLocationLabel(label);
-              }}
-            />
+            <details className="rounded-xl border border-slate-200 px-3 dark:border-neutral-700" onToggle={(event) => setMapOpen(event.currentTarget.open)}>
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
+                <MapPin size={15} aria-hidden="true" /> Lokasi di peta katalog
+              </summary>
+              {activeTab === "route" && mapOpen && <CoordinateMapPicker
+                latitude={latitude || String(fallbackCoord.lat)}
+                longitude={longitude || String(fallbackCoord.lng)}
+                locationLabel={locationLabel || fallbackCoord.label}
+                onChange={({ lat, lng, label }) => {
+                  setLatitude(lat);
+                  setLongitude(lng);
+                  setLocationLabel(label);
+                }}
+              />}
+            </details>
         </div>
 
         {/* ================= TAB 5: FASILITAS & KETENTUAN ================= */}
@@ -456,7 +456,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Sparkles size={13} className="text-emerald-600" />
-                  Fasilitas Termasuk (Pisahkan dengan baris baru Enter)
+                  Termasuk
                 </label>
                 <textarea
                   name="included_facilities"
@@ -464,18 +464,18 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   defaultValue={
                     Array.isArray(selected.included_facilities)
                       ? selected.included_facilities.join("\n")
-                      : "Kendaraan Jeep Trooper 4x4 Terawat\nDriver Profesional Berpengalaman\nBahan Bakar Minyak (BBM) Selama Trip\nAir Mineral Botol untuk Tamu"
+                      : ""
                   }
                   placeholder="Contoh per baris:&#10;Kendaraan Jeep Trooper 4x4&#10;Driver berpengalaman&#10;BBM selama trip"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-emerald-300 dark:border-emerald-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-neutral-100 outline-none focus:border-emerald-600 transition leading-relaxed font-medium"
                 />
-                <span className="text-[11px] text-slate-500">Tiap baris otomatis diberi tanda centang hijau (✓).</span>
+                <span className="text-[11px] text-slate-500">Satu item per baris.</span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-700 dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <X size={13} className="text-slate-500" />
-                  Di Luar Harga / Belum Termasuk (Pisahkan dengan baris baru Enter)
+                  Di luar harga
                 </label>
                 <textarea
                   name="excluded_facilities"
@@ -483,17 +483,17 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   defaultValue={
                     Array.isArray(selected.excluded_facilities)
                       ? selected.excluded_facilities.join("\n")
-                      : "Tiket Masuk Destinasi Wisata\nMakan & Pengeluaran Pribadi\nPenginapan / Hotel"
+                      : ""
                   }
                   placeholder="Contoh per baris:&#10;Tiket masuk wisata&#10;Makan dan pengeluaran pribadi"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-neutral-100 outline-none focus:border-slate-500 transition leading-relaxed font-medium"
                 />
-                <span className="text-[11px] text-slate-500">Tiap baris otomatis diberi tanda silang (✕).</span>
+                <span className="text-[11px] text-slate-500">Satu item per baris.</span>
               </div>
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Deskripsi Lengkap (Tentang Layanan Ini)
+                  Deskripsi paket
                 </label>
                 <textarea
                   name="description"
@@ -506,12 +506,12 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Ketentuan Layanan & Informasi Penting
+                  Ketentuan paket
                 </label>
                 <textarea
                   name="terms_content"
                   rows={3}
-                  defaultValue={String(selected.terms_content || "Disarankan membawa jaket hangat, sepatu yang nyaman, dan obat-obatan pribadi.")}
+                  defaultValue={String(selected.terms_content ?? "")}
                   placeholder="Informasi persiapan fisik, perlengkapan yang disarankan, atau kebijakan khusus."
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition leading-relaxed"
                 />

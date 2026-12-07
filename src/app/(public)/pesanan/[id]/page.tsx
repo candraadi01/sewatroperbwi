@@ -63,7 +63,7 @@ export default async function Order({ params, searchParams }: {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="break-all font-mono text-xs text-slate-600">#{b.id}</p>
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${cancelled ? "bg-rose-50 text-rose-800" : canPay || approvalExpired ? "bg-amber-50 text-amber-900" : "bg-[#e9f3f7] text-[#255b70]"}`}>
-              {approvalExpired ? "Tenggat pembayaran berakhir" : statuses[status] ?? "Lihat status pesanan"}
+              {approvalExpired ? "Tenggat pembayaran berakhir" : status === "payment_received" ? fullyPaid ? "Lunas" : "DP diterima" : statuses[status] ?? "Lihat status pesanan"}
             </span>
           </div>
           <h1 className="mt-2 break-words text-xl font-extrabold tracking-tight sm:text-3xl">{b.product_name}</h1>
@@ -72,19 +72,22 @@ export default async function Order({ params, searchParams }: {
         </header>
 
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section className={panel + " space-y-3 md:col-start-2 md:row-start-1"} aria-labelledby="payment-title">
+          <section id="pembayaran" className={panel + " scroll-mt-28 space-y-3 md:col-start-2 md:row-start-1"} aria-labelledby="payment-title">
             <h2 id="payment-title" className="font-extrabold">Pembayaran</h2>
             <dl className="space-y-2 text-sm tabular-nums">
               <div className="flex justify-between gap-3"><dt>Total tagihan</dt><dd className="text-right font-bold">{formatIDR(b.total_amount)}</dd></div>
               {paid && <div className="flex justify-between gap-3"><dt>Sudah dibayar</dt><dd className="text-right font-semibold">{formatIDR(b.amount_paid)}</dd></div>}
               {hasBalance && <div className="flex justify-between gap-3"><dt>Sisa tagihan</dt><dd className="text-right font-bold">{formatIDR(b.remaining_amount)}</dd></div>}
             </dl>
+            {hasBalance && <p className="rounded-xl bg-[#edf6f9] px-3 py-2.5 text-sm font-semibold text-[#255b70]">DP diterima. Sisa {formatIDR(b.remaining_amount)} belum lunas.</p>}
+            {fullyPaid && !cancelled && <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">Lunas. Pembayaran telah terverifikasi.</p>}
             {canPay ? (
               <>
                 {b.approval_expires_at && <p className="text-xs font-semibold text-amber-900">Bayar sebelum {deadlineDate.format(new Date(b.approval_expires_at))} WIB</p>}
                 <PaymentButton sandbox={sandbox} code={b.id} totalAmount={b.total_amount}
                   dpAmount={b.amount_to_pay && b.amount_to_pay < b.total_amount ? b.amount_to_pay : Math.round(b.total_amount * 0.3)}
-                  defaultChoice={b.payment_choice === "full" ? "full" : "dp"} />
+                  defaultChoice={b.payment_choice === "full" ? "full" : "dp"}
+                  balanceDeadlineLabel={b.balance_deadline ? deadlineDate.format(new Date(b.balance_deadline)) + " WIB" : undefined} />
               </>
             ) : approvalExpired ? (
               <p className="text-sm text-amber-900">Hubungi Admin untuk meninjau tenggat pembayaran.</p>

@@ -88,13 +88,6 @@ export async function updateAssignedFleet(form: FormData) {
   const operation = form.get("operation");
   if (!id.success) redirect("/admin/pesanan?fleet=invalid");
   const db = await createClient();
-  if (operation === "assign") {
-    const vehicles = z.array(uuid).min(1).max(25).safeParse(form.getAll("vehicle"));
-    if (!vehicles.success) redirect("/admin/pesanan?fleet=invalid");
-    const { error } = await db.rpc("admin_assign_fleet", { p_booking_id: id.data, p_vehicles: vehicles.data });
-    revalidatePath("/admin/jadwal");
-    redirect("/admin/pesanan?fleet=" + (error ? "invalid" : "saved"));
-  }
   const date = z.iso.date().safeParse(form.get("date"));
   const time = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).safeParse(form.get("time"));
   const reason = z.string().trim().min(1).max(500).safeParse(form.get("reason"));
@@ -129,20 +122,6 @@ export async function handleSandboxRefund(form: FormData) {
   revalidatePath("/admin/laporan");
   revalidatePath("/pesanan", "layout");
   redirect("/admin/pesanan?refund="+(result.error?"invalid":"saved"));
-}
-
-export async function setPackageFleet(form: FormData) {
-  const product = idSchema.safeParse(form.get("product"));
-  const vehicles = z.array(uuid).max(200).safeParse(form.getAll("vehicle"));
-  if (!product.success || !vehicles.success) redirect("/admin/jadwal?view=kapasitas&result=invalid");
-  const db = await createClient();
-  const { error } = await db.rpc("admin_set_fleet_package_vehicles", {
-    p_product: product.data,
-    p_vehicles: vehicles.data,
-  });
-  revalidatePath("/sewa");
-  revalidatePath("/admin/jadwal");
-  redirect("/admin/jadwal?view=kapasitas&result=" + (error ? "invalid" : "saved"));
 }
 
 export async function extendBalanceDeadline(form: FormData) {

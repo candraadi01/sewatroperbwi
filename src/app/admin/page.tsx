@@ -57,7 +57,7 @@ export default async function AdminDashboardPage() {
           <Link key={href} href={href}
             className={cn(
               "min-w-0 rounded-2xl border border-[#e4ebef] bg-white p-3 shadow-xs transition-colors hover:border-[#327691] sm:p-4 dark:border-neutral-800 dark:bg-neutral-900",
-              href.endsWith("pending_review") && pendingReview > 0 && "border-amber-400 dark:border-amber-700",
+              href.endsWith("pending_review") && pendingReview > 0 && "border-amber-300 bg-amber-50/70 hover:border-amber-500 dark:border-amber-700 dark:bg-amber-950/50",
             )}>
             <div className="flex items-start justify-between gap-1.5">
               <span className="text-xs leading-snug font-semibold text-[#53636d] sm:text-sm dark:text-neutral-300">{label}</span>
@@ -88,7 +88,12 @@ export default async function AdminDashboardPage() {
               return (
                 <li key={id}>
                   <Link href={"/admin/pesanan?" + query}
-                    className="grid gap-2 rounded-xl px-3.5 py-3 hover:bg-[#f8fafc] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5 dark:hover:bg-neutral-800/60"
+                    className={cn(
+                      "grid gap-2 border-s-4 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5",
+                      status === "pending_review"
+                        ? "border-s-amber-400 bg-amber-50 hover:bg-amber-100/70 dark:bg-amber-950/40 dark:hover:bg-amber-950/70"
+                        : "border-s-transparent hover:bg-[#f8fafc] dark:hover:bg-neutral-800/60",
+                    )}
                     aria-label={(status === "pending_review" ? "Tinjau pesanan " : "Lihat pesanan ") + id}>
                     <div className="min-w-0 space-y-1">
                       <h3 className="text-sm font-bold wrap-break-word">{booking.product_name}</h3>
@@ -99,7 +104,9 @@ export default async function AdminDashboardPage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                       <span className={cn("rounded-full px-2 py-1 text-[11px] font-semibold", statusTones[status] ?? neutralTone)}>
-                        {statusLabels[status] ?? bookingStatus[status] ?? status}
+                        {status === "pending_review" ? "Pesanan baru" : status === "payment_received" && booking.amount_paid > 0
+                          ? booking.remaining_amount > 0 ? "DP diterima" : "Lunas"
+                          : statusLabels[status] ?? bookingStatus[status] ?? status}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-sm font-bold">
                         {formatIDR(booking.total_amount)}

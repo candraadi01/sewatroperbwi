@@ -11,6 +11,7 @@ export function PaymentButton({
   totalAmount,
   dpAmount,
   defaultChoice = "dp",
+  balanceDeadlineLabel,
 }: {
   code: string;
   label?: string;
@@ -18,6 +19,7 @@ export function PaymentButton({
   totalAmount?: number;
   dpAmount?: number;
   defaultChoice?: "dp" | "full";
+  balanceDeadlineLabel?: string;
 }) {
   const [choice, setChoice] = useState<"dp" | "full">(defaultChoice);
   const [error, setError] = useState("");
@@ -92,6 +94,12 @@ export function PaymentButton({
             ))}
           </fieldset>
         )}
+        {effectiveTotal > effectiveDp && choice === "dp" && (
+          <p className="rounded-xl bg-[#edf6f9] px-3 py-2.5 text-xs leading-relaxed text-[#255b70]">
+            Setelah DP terverifikasi, sisa {formatIDR(effectiveTotal - effectiveDp)} dapat dilunasi melalui halaman pesanan.
+            {balanceDeadlineLabel && <> Pelunasan paling lambat <strong>{balanceDeadlineLabel}</strong>.</>}
+          </p>
+        )}
 
         <button
           onClick={openPayment}
@@ -107,7 +115,7 @@ export function PaymentButton({
             <>
               <CreditCard className="w-4 h-4 text-emerald-300" />
               <span>
-                {label || ("Bayar " + formatIDR(currentPayAmount))}
+                {label || `${choice === "dp" ? "Bayar DP" : "Bayar lunas"} ${formatIDR(currentPayAmount)}`}
               </span>
             </>
           )}

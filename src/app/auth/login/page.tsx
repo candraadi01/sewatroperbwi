@@ -15,6 +15,12 @@ export default async function LoginPage() {
         return email && password ? [{ label, email, password }] : [];
       })
     : [];
+  const hostedDemo = process.env.HOSTED_DEMO_LOGIN === "true";
+  const hostedDemoEmails = hostedDemo ? {
+    Admin: process.env.HOSTED_DEMO_ADMIN_EMAIL?.trim(),
+    Owner: process.env.HOSTED_DEMO_OWNER_EMAIL?.trim(),
+    Buyer: process.env.HOSTED_DEMO_BUYER_EMAIL?.trim(),
+  } : undefined;
 
   return (
     <main className="grid min-h-svh bg-[#f6f6f3] text-[#192127] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -32,7 +38,7 @@ export default async function LoginPage() {
             <h1 className="text-3xl font-extrabold tracking-tight">Masuk</h1>
             <p className="mb-6 mt-2 text-sm leading-relaxed text-[#53606a]">Akses akun untuk mengelola atau melanjutkan pesanan Jeep Trooper Anda.</p>
             <Suspense fallback={<p role="status">Memuat formulir?</p>}>
-              <LoginForm testAccounts={testAccounts} hostedDemo={process.env.HOSTED_DEMO_LOGIN === "true"} />
+              <LoginForm testAccounts={testAccounts} hostedDemo={hostedDemo} hostedDemoEmails={hostedDemoEmails} />
             </Suspense>
           </div>
         </div>

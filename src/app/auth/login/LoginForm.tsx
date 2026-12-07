@@ -19,7 +19,11 @@ const demoRoles = ["Admin", "Owner", "Buyer"] as const;
 type DemoRole = (typeof demoRoles)[number];
 const demoEmailKey = (role: DemoRole) => "trooper-demo-email:" + role;
 
-export function LoginForm({ testAccounts, hostedDemo = false }: { testAccounts: TestAccount[]; hostedDemo?: boolean }) {
+export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }: {
+  testAccounts: TestAccount[];
+  hostedDemo?: boolean;
+  hostedDemoEmails?: Partial<Record<DemoRole, string>>;
+}) {
   const params = useSearchParams();
   const destination = safeRedirectPath(params.get("redirectTo"));
   const [method, setMethod] = useState<"password" | "link">("password");
@@ -37,13 +41,14 @@ export function LoginForm({ testAccounts, hostedDemo = false }: { testAccounts: 
     let savedEmail = "";
     try { savedEmail = localStorage.getItem(demoEmailKey(role)) ?? ""; } catch { /* Storage is optional. */ }
     setDemoRole(role);
-    setEmail(savedEmail);
+    const accountEmail = hostedDemoEmails?.[role] || savedEmail;
+    setEmail(accountEmail);
     setPassword("");
     setVisible(false);
     setMethod("password");
     setError("");
-    setNotice(savedEmail ? "" : "Masuk sekali dengan akun uji ini. Email akan diingat di browser ini.");
-    window.requestAnimationFrame(() => (savedEmail ? passwordInput : emailInput).current?.focus());
+    setNotice(accountEmail ? "Email akun demo terisi. Gunakan kata sandi akun atau autofill browser." : "Masuk sekali dengan akun uji ini. Email akan diingat di browser ini.");
+    window.requestAnimationFrame(() => (accountEmail ? passwordInput : emailInput).current?.focus());
   }
 
   function fillTestAccount(account: TestAccount) {

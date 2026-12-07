@@ -12,7 +12,7 @@ import { extendBalanceDeadline, handleBookingCancellation, handleSandboxRefund, 
 import { Calendar, ChevronDown, MapPin, Phone, Search } from "lucide-react";
 
 const orderStatusLabels: Record<string, string> = {
-  pending_review: "Perlu ditinjau",
+  pending_review: "Pesanan baru",
   approved: "Disetujui · siap bayar",
   pending_payment: "Pembayaran tertunda",
   payment_received: "Pembayaran diterima",
@@ -48,10 +48,7 @@ export default async function Orders({
     status: typeof query.status === "string" ? query.status : undefined,
   };
   const db = await createClient();
-  const [bookings, fleetResult] = await Promise.all([
-    getAllBookings(), db.from("fleet_vehicles").select("id,published").not("published","is",null),
-  ]);
-  const fleet = fleetResult.data ?? [];
+  const bookings = await getAllBookings();
   const ids = bookings.map(booking => booking.database_id);
   const [cancellations, attempts] = ids.length ? await Promise.all([
     db.from("booking_cancellation_requests").select("booking_id,status,reason,admin_note").in("booking_id",ids),
@@ -74,7 +71,7 @@ export default async function Orders({
     <div className="space-y-6 font-sans">
       {(q.cancel || q.refund) && <p role="status" className="rounded-xl border p-3 text-sm">{(q.cancel ?? q.refund)==="saved"?"Perubahan tersimpan.":"Perubahan ditolak. Periksa status dan nominal."}</p>}
             {q.deadline && <p role="status" className="rounded-xl border p-3 text-sm">{q.deadline === "saved" ? "Tenggat pelunasan diperbarui." : "Tenggat belum dapat diperbarui. Periksa status tagihan Midtrans."}</p>}
-      {q.fleet && <p role="status" className="rounded-xl border p-3 text-sm">{q.fleet === "saved" ? "Armada atau jadwal diperbarui." : "Perubahan ditolak. Periksa kapasitas, jadwal, dan harga dasar."}</p>}
+      {q.fleet && <p role="status" className="rounded-xl border p-3 text-sm">{q.fleet === "saved" ? "Jadwal diperbarui." : "Perubahan jadwal ditolak. Periksa tanggal dan status pesanan."}</p>}
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Transaksi &amp; pesanan</h1>
         <p className="text-sm text-slate-600 dark:text-neutral-400">{rows.length} dari {bookings.length} pesanan</p>
@@ -104,13 +101,14 @@ export default async function Orders({
           const whatsapp = phoneDigits.startsWith("0") ? "62" + phoneDigits.slice(1) : phoneDigits;
           const cancellation = cancellations.data?.find((item) => item.booking_id === b.database_id);
           const pendingCancellation = cancellation?.status === "pending";
-          const needsReview = status === "pending_review" || status === "refund_pending" || pendingCancellation ||
+          const newOrder = status === "pending_review";
+          const needsReview = newOrder || status === "refund_pending" || pendingCancellation ||
             latePayments.some((item) => item.booking_id === b.database_id);
 
           return (
             <details key={b.id} open={Boolean(q.q === b.id || needsReview)}
-              className="group/order rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-              <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-2xl px-3 py-3.5 sm:px-5 [&::-webkit-details-marker]:hidden">
+              className={`group/order rounded-2xl border bg-white shadow-xs dark:bg-neutral-900 ${newOrder ? "border-amber-300 dark:border-amber-700" : "border-slate-200 dark:border-neutral-800"}`}>
+              <summary className={`grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-2xl px-3 py-3.5 sm:px-5 [&::-webkit-details-marker]:hidden ${newOrder ? "bg-amber-50 dark:bg-amber-950/40" : ""}`}>
                 <div className="min-w-0 space-y-1">
                   <h2 className="text-sm font-extrabold wrap-break-word sm:text-base">{b.product_name}</h2>
                   <p className="text-xs wrap-break-word text-slate-600 dark:text-neutral-400">{b.contact_name} · {b.id}</p>
@@ -122,7 +120,9 @@ export default async function Orders({
                 <div className="flex items-start gap-1.5 sm:gap-3">
                   <div className="flex flex-col items-end gap-1.5 text-right">
                     <span className={needsReview ? "rounded-lg bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900" : "rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700 dark:bg-neutral-800 dark:text-neutral-200"}>
-                      {pendingCancellation ? "Pembatalan diajukan" : orderStatusLabels[status] ?? bookingStatus[status] ?? status}
+                      {pendingCancellation ? "Pembatalan diajukan" : status === "payment_received" && b.amount_paid > 0
+                        ? b.remaining_amount > 0 ? "DP diterima" : "Lunas"
+                        : orderStatusLabels[status] ?? bookingStatus[status] ?? status}
                     </span>
                     <strong className="text-sm tabular-nums">{formatIDR(b.total_amount)}</strong>
                   </div>
@@ -195,35 +195,17 @@ export default async function Orders({
                     status={b.booking_status}
                     key={b.booking_status}
                   />
-                  {["pending_review","approved","pending_payment","payment_received","confirmed"].includes(b.booking_status) && (
+                  {["pending_review","approved","pending_payment","payment_received","confirmed"].includes(b.booking_status) &&
+                    assignmentResult.data?.some(a => a.booking_id === b.database_id) && (
                     <details className="rounded-xl border border-slate-300 p-3 text-sm">
-                      <summary className="cursor-pointer font-semibold">Armada dan perubahan jadwal</summary>
-                      {(() => {
-                        const units = assignmentResult.data?.filter((unit) => unit.booking_id === b.database_id) ?? [];
-                        if (units.length !== b.num_units) return null;
-                        const cost = units.reduce((sum, unit) => sum + unit.owner_base_price, 0);
-                        return <p className="mt-2">Harga dasar Owner {formatIDR(cost)}. Margin kotor {formatIDR(b.total_amount - cost)}.</p>;
-                      })()}
-                      <form action={updateAssignedFleet} className="mt-3 space-y-2">
-                        <input type="hidden" name="id" value={b.database_id} />
-                        <p>Pilih {b.num_units} unit untuk {b.num_passengers} peserta.</p>
-                        <div className="max-h-40 overflow-y-auto">
-                          {fleet.map(unit => <label className="flex min-h-8 items-center gap-2" key={unit.id}>
-                            <input type="checkbox" name="vehicle" value={unit.id} defaultChecked={assignmentResult.data?.some(a => a.booking_id === b.database_id && a.vehicle_id === unit.id)} />
-                            {unit.published.name} &middot; {unit.published.seats} peserta
-                          </label>)}
-                        </div>
-                        {fleet.length > 0 && <button className="min-h-11 rounded-lg border px-3 font-semibold" name="operation" value="assign">Tetapkan unit</button>}
-                      </form>
-                      {assignmentResult.data?.some(a => a.booking_id === b.database_id) && (
-                        <form action={updateAssignedFleet} className="mt-3 grid gap-2 border-t pt-3">
+                      <summary className="cursor-pointer font-semibold">Ubah jadwal</summary>
+                        <form action={updateAssignedFleet} className="mt-3 grid gap-2">
                           <input type="hidden" name="id" value={b.database_id} />
                           <label>Tanggal baru<input className="block min-h-11 w-full rounded-lg border px-2" type="date" name="date" defaultValue={b.service_date} required /></label>
                           <label>Jam WIB<input className="block min-h-11 w-full rounded-lg border px-2" type="time" name="time" defaultValue={b.start_time?.slice(0,5)} required /></label>
                           <label>Alasan perubahan<input className="block min-h-11 w-full rounded-lg border px-2" name="reason" maxLength={500} required /></label>
                           <button className="min-h-11 rounded-lg bg-amber-400 px-3 font-semibold text-slate-950" name="operation" value="reschedule">Pindahkan jadwal</button>
                         </form>
-                      )}
                     </details>
                   )}
                 </div>

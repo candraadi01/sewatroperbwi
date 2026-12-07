@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMidtransCheckoutEnvironment } from "@/lib/midtrans/mode";
-import { createGmailTransport, emailSiteOrigin, sendTransactionalEmail, type QueuedEmail } from "@/lib/services/transactional-email";
+import { createGmailTransport, dpBalanceEmailNote, emailSiteOrigin, sendTransactionalEmail, type QueuedEmail } from "@/lib/services/transactional-email";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -60,37 +60,55 @@ async function processEmailQueue({ fromAddress, password, fromName, origin }: {
     if (error) throw new Error("claim_failed");
 
     const jobs = data as QueuedEmail[];
-    const eventKeys = new Map<string, string>();
+    const eventKeys = new Map<string, { event_key: string; setting_key: string }>();
     if (jobs.length) {
-      const paymentEvents = await db.from("transactional_email_outbox").select("id,event_key")
+      const paymentEvents = await db.from("transactional_email_outbox").select("id,event_key,setting_key")
         .in("id", jobs.map(job => job.id)).in("setting_key", ["buyer_payment", "admin_payment"]);
       if (paymentEvents.error) throw new Error("payment_email_lookup_failed");
-      for (const row of paymentEvents.data) eventKeys.set(row.id, row.event_key);
+      for (const row of paymentEvents.data) eventKeys.set(row.id, row);
     }
 
     const transport = createGmailTransport(fromAddress, password);
     const results = await Promise.all(jobs.map(async (job) => {
       let email = job;
-      const eventKey = eventKeys.get(job.id);
-      if (eventKey) {
-        const payment = /^booking:([0-9a-f-]{36}):paid:([0-9]{1,10})$/i.exec(eventKey);
+      const paymentEvent = eventKeys.get(job.id);
+      if (paymentEvent) {
+        const payment = /^booking:([0-9a-f-]{36}):paid:([0-9]{1,10})$/i.exec(paymentEvent.event_key);
         if (!payment) return "unrecorded";
         const [, bookingId, balanceAfter] = payment;
         const ledger = await db.from("payment_ledger")
           .select("payment_attempts(snap_redirect_url)")
           .eq("booking_id", bookingId).eq("entry_type", "payment")
           .eq("balance_after", Number(balanceAfter)).maybeSingle();
-        if (ledger.error) return "unrecorded";
-        const attempt = ledger.data?.payment_attempts as { snap_redirect_url?: string } | null | undefined;
+        if (ledger.error || !ledger.data) return "unrecorded";
+        const attempt = ledger.data.payment_attempts as { snap_redirect_url?: string } | null | undefined;
         const mode = getMidtransCheckoutEnvironment(attempt?.snap_redirect_url);
+        if (paymentEvent.setting_key === "buyer_payment") {
+          const booking = await db.from("bookings")
+            .select("total_amount,balance_payment_expires_at,service_date,start_time,terms_snapshot")
+            .eq("id", bookingId).maybeSingle();
+          if (booking.error || !booking.data) return "unrecorded";
+          const record = booking.data;
+          const rawHours = (record.terms_snapshot as { balance_deadline_hours?: unknown } | null)?.balance_deadline_hours;
+          const hours = typeof rawHours === "number" ? rawHours : NaN;
+          const tripStart = Date.parse(`${record.service_date}T${record.start_time}+07:00`);
+          const derivedDeadline = Number.isInteger(hours) && hours >= 0 && Number.isFinite(tripStart)
+            ? new Date(tripStart - hours * 3600000).toISOString() : null;
+          const note = dpBalanceEmailNote({
+            paidAmount: Number(balanceAfter),
+            totalAmount: Number(record.total_amount),
+            deadline: record.balance_payment_expires_at ?? derivedDeadline,
+          });
+          if (note) email = { ...email, body: email.body + "\n\n" + note };
+        }
         if (mode === "sandbox") email = {
-          ...job,
-          subject: "[SIMULASI] " + job.subject,
-          body: job.body + "\n\nIni simulasi pembayaran Midtrans Sandbox. Tidak ada dana nyata yang diterima.",
+          ...email,
+          subject: "[SIMULASI] " + email.subject,
+          body: email.body + "\n\nIni simulasi pembayaran Midtrans Sandbox. Tidak ada dana nyata yang diterima.",
         };
         else if (mode === "unknown") email = {
-          ...job,
-          body: job.body + "\n\nMode pembayaran belum dapat diverifikasi. Periksa rincian transaksi di portal.",
+          ...email,
+          body: email.body + "\n\nMode pembayaran belum dapat diverifikasi. Periksa rincian transaksi di portal.",
         };
       }
       const { data: startedAt, error: startError } = await db.rpc("start_transactional_email", {

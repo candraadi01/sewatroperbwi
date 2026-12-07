@@ -10,6 +10,26 @@ export interface QueuedEmail {
   target_path: string;
 }
 
+const wibDeadline = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Jakarta",
+});
+
+export function dpBalanceEmailNote(input: {
+  paidAmount: number;
+  totalAmount: number;
+  deadline?: string | null;
+}): string | null {
+  const remaining = input.totalAmount - input.paidAmount;
+  if (!Number.isSafeInteger(remaining) || remaining <= 0 || !Number.isSafeInteger(input.paidAmount) || input.paidAmount <= 0) return null;
+  const deadline = input.deadline ? new Date(input.deadline) : null;
+  const due = deadline && !Number.isNaN(deadline.getTime())
+    ? ` Tenggat pelunasan: ${wibDeadline.format(deadline)} WIB.`
+    : "";
+  return `Sisa tagihan setelah DP: Rp ${remaining.toLocaleString("id-ID")}.${due} Lihat halaman pesanan untuk status terbaru.`;
+}
+
 type EmailConfig = { origin: string; fromAddress: string; fromName: string };
 type Delivery = { status: "sent" } | { status: "retry" | "failed" | "review"; code: string };
 

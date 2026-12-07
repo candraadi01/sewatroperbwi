@@ -14,7 +14,7 @@ export default async function BuyerPesananPage() {
 
   return (
     <BuyerPortalLayout user={user} activeMenu="pesanan">
-      <BuyerPesananClient orders={orders} />
+      <BuyerPesananClient orders={orders} requestedAt={new Date().getTime()} />
     </BuyerPortalLayout>
   );
 }
