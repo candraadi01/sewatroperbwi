@@ -18,7 +18,7 @@ export function FleetShowcase({ slides }: { slides?: FleetSlide[] }) {
     previous: -1,
     direction: 1,
   });
-  const [firstJeepReady, setFirstJeepReady] = useState(false);
+  const [firstJeepLoaded, setFirstJeepLoaded] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
@@ -64,7 +64,7 @@ export function FleetShowcase({ slides }: { slides?: FleetSlide[] }) {
       >
         {fleet.map((jeep, index) => {
           const state = index === active
-            ? previous >= 0 ? "enter" : firstJeepReady ? "arrival" : "parked"
+            ? previous >= 0 ? "enter" : firstJeepLoaded === jeep.photo ? "arrival" : "waiting"
             : index === previous ? "exit" : "hidden";
           return (
             <div
@@ -80,12 +80,11 @@ export function FleetShowcase({ slides }: { slides?: FleetSlide[] }) {
                   sizes="(max-width: 767px) 94vw, (max-width: 1300px) 58vw, 760px"
                   loading="eager"
                   fetchPriority={index === 0 ? "high" : "auto"}
-                  onLoad={index === 0 ? () => setFirstJeepReady(true) : undefined}
+                  onLoad={index === 0 ? () => setFirstJeepLoaded(jeep.photo) : undefined}
                   style={jeep.flip ? { transform: "scaleX(-1)" } : undefined}
                   onError={() => {
                     if (jeep.photo !== (illustrations[index] ?? illustrations[0]).photo)
                       setUnavailable((photos) => photos.includes(jeep.photo) ? photos : [...photos, jeep.photo]);
-                    else if (index === 0) setFirstJeepReady(true);
                   }}
                   draggable={false}
                 />

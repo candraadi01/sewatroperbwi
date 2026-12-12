@@ -10,11 +10,13 @@ import styles from "./cinematic.module.css";
 
 export function AvailabilitySearch({
   destinations,
+  passengerOptions,
   initialDestination = "",
   initialDate = "",
   initialPassengers = "",
 }: {
   destinations: DestinationItem[];
+  passengerOptions: number[];
   initialDestination?: string;
   initialDate?: string;
   initialPassengers?: string;
@@ -58,7 +60,7 @@ export function AvailabilitySearch({
           <CalendarDays size={20} aria-hidden="true" />
           <div className={styles.dateField}>
             <span>{t("search_date_label", "Tanggal sewa")}</span>
-            <HeroDatePicker value={date} onChange={setDate} schedules={[]} />
+            <HeroDatePicker value={date} onChange={setDate} schedules={[]} lookup={{ destination, passengers }} />
           </div>
         </div>
         <div className={styles.searchField}>
@@ -67,8 +69,10 @@ export function AvailabilitySearch({
             <span>{language === "id" ? "Jumlah peserta" : "Party size"}</span>
             <select value={passengers} onChange={(event) => setPassengers(event.target.value)}>
               <option value="">{t("search_select_count", "Pilih jumlah")}</option>
-              {Array.from({ length: 8 }, (_, index) => index + 1).map((count) =>
-                <option value={count} key={count}>{count === 8 ? "8+" : count} {t("search_passenger_unit", "peserta")}</option>
+              {initialPassengers && !passengerOptions.includes(Number(initialPassengers)) &&
+                <option value={initialPassengers}>{initialPassengers} {t("search_passenger_unit", "peserta")}</option>}
+              {passengerOptions.map((count) =>
+                <option value={count} key={count}>{count} {t("search_passenger_unit", "peserta")}</option>
               )}
             </select>
           </label>

@@ -1,12 +1,11 @@
-import { canSeeDemoFleet } from "@/lib/services/fleet-demo";
 import styles from "@/components/landing/cinematic.module.css";
 import Link from "next/link";
 import { getProducts } from "@/lib/services/catalog";
 import { getDestinations } from "@/lib/services/destinations";
-import { getScheduleRange } from "@/lib/services/schedule";
+import { getSearchCalendar, jakartaDate, parseSearchPassengers } from "@/lib/services/availability-search";
+import { getPassengerOptions } from "@/lib/services/search-options";
 import { ProductCard, serviceLabels } from "@/components/ProductCard";
 import { AvailabilitySearch } from "@/components/landing/AvailabilitySearch";
-import { createPublicClient } from "@/lib/supabase/public";
 import { z } from "zod";
 
 export default async function Catalog({
@@ -16,7 +15,7 @@ export default async function Catalog({
 }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const today = jakartaDate();
   const requestedDate = z.iso.date().safeParse(params.date);
   const date = requestedDate.success && requestedDate.data >= today ? requestedDate.data : "";
   const kategori =
@@ -37,9 +36,7 @@ export default async function Catalog({
       : typeof params.duration === "string"
         ? params.duration
         : "";
-  const peserta = typeof params.peserta === "string" && /^[1-8]$/.test(params.peserta)
-    ? Number(params.peserta)
-    : 0;
+  const peserta = parseSearchPassengers(params.peserta);
   const service =
     typeof params.service === "string" && params.service in serviceLabels
       ? params.service
@@ -50,16 +47,17 @@ export default async function Catalog({
       ? params.sort
       : "popular";
 
-  const [matches, destinations] = await Promise.all([getProducts({
+  const [matches, destinations, passengerOptions] = await Promise.all([getProducts({
     search: q,
     categorySlug: kategori,
     destination: destinasi,
     duration: durasi,
     serviceType: service,
+    includeFleet: Boolean(date),
     sort: sort as "popular" | "price_asc" | "price_desc" | "duration_asc",
-  }), getDestinations()]);
-  const isGroup = peserta >= 8;
-  const candidates = peserta ? matches.filter((product) => product.passenger_capacity * (isGroup ? 10 : 1) >= peserta) : matches;
+  }), getDestinations(), getPassengerOptions()]);
+  const candidates = matches.filter((product) => (!date || !product.is_sample_data) &&
+    (!peserta || product.passenger_capacity * (product.slug.startsWith("armada-") ? 1 : 10) >= peserta));
 
   const hasActiveFilter = Boolean(q || kategori || destinasi || durasi || peserta || service || (sort && sort !== "popular"));
   const isSearchFiltered = Boolean(date || hasActiveFilter);
@@ -69,45 +67,21 @@ export default async function Catalog({
   const manualProducts = new Set<string>();
   let alternativeDates: string[] = [];
   if (date && candidates.length) {
-    const db = createPublicClient();
-    const includeFixture = await canSeeDemoFleet();
     const nextDays = Array.from({ length: 4 }, (_, offset) =>
       new Date(Date.parse(date) + offset * 86400000).toISOString().slice(0, 10)
     );
-    const checks = await Promise.allSettled(candidates.map(async (product) => {
-      if (product.is_sample_data) return null;
-      const calendar = await getScheduleRange(date, nextDays[3], product.id);
-      const time = product.default_start_time?.match(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]/)?.[0] ?? "08:00";
-      const unitsNeeded = isGroup ? Math.ceil(peserta / product.passenger_capacity) : 1;
-      async function checkDay(day: string) {
-        const schedule = calendar.find((item) => item.date === day);
-        if (!schedule?.isAvailable) return null;
-        if (schedule.needsConfirmation) return "manual";
-        if (peserta <= 1) return "open";
-        const { data, error } = await db.rpc("fleet_product_open_units", {
-          p_product: product.id,
-          p_date: day,
-          p_start: time,
-          p_passengers: Math.ceil(peserta / unitsNeeded),
-          p_include_fixture: includeFixture,
-        });
-        if (error) throw new Error("Ketersediaan tidak dapat diperiksa");
-        return Number(data) >= unitsNeeded ? "open" : null;
-      }
-      return { product, checkDay, status: await checkDay(date) };
-    }));
-    unavailable = checks.some((check) => check.status === "rejected");
-    const checked = checks.flatMap((check) => check.status === "fulfilled" && check.value ? [check.value] : []);
-    products = checked.flatMap(({ product, status }) => {
-      if (status === "manual") manualProducts.add(product.id);
-      return status ? [product] : [];
-    });
-    if (!products.length) {
-      const alternatives = await Promise.all(nextDays.slice(1).map(async (day) => {
-        const results = await Promise.allSettled(checked.map(({ checkDay }) => checkDay(day)));
-        return results.some((result) => result.status === "fulfilled" && result.value) ? [day] : [];
+    try {
+      const calendar = await getSearchCalendar(candidates.map(({ id }) => id), date, nextDays[3], peserta);
+      const open = new Set(calendar.filter((entry) => entry.service_date === date).map((entry) => {
+        if (entry.product_id && entry.needs_confirmation) manualProducts.add(entry.product_id);
+        return entry.product_id;
       }));
-      alternativeDates = alternatives.flat();
+      products = candidates.filter(({ id }) => open.has(id));
+      if (!products.length) alternativeDates = nextDays.slice(1).filter((day) =>
+        calendar.some((entry) => entry.service_date === day));
+    } catch {
+      unavailable = true;
+      products = [];
     }
   }
   return (
@@ -131,6 +105,7 @@ export default async function Catalog({
           <AvailabilitySearch
             key={JSON.stringify([destinasi, date, peserta])}
             destinations={destinations}
+            passengerOptions={passengerOptions}
             initialDestination={destinasi}
             initialDate={date}
             initialPassengers={peserta ? String(peserta) : ""}
@@ -141,7 +116,7 @@ export default async function Catalog({
         {/* Filter Count & Reset */}
         <div className="my-6 flex flex-wrap justify-between items-center gap-3 text-xs text-[color:var(--mist)]">
           <div className="flex items-center gap-2 flex-wrap">
-            {peserta > 0 && <span className="rounded-md bg-[var(--raised)] px-2 py-1">{isGroup ? `Rombongan · ${peserta} peserta` : `Kapasitas min. ${peserta} peserta / Jeep`}</span>}
+            {peserta > 0 && <span className="rounded-md bg-[var(--raised)] px-2 py-1">{peserta} peserta</span>}
             <p className="font-semibold text-[color:var(--ink)]">
               Ditemukan <span className="text-[color:var(--gold)] font-bold">{products.length}</span> pilihan paket tour Jeep
             </p>
@@ -152,7 +127,7 @@ export default async function Catalog({
             )}
             {destinasi && (
               <span className="px-2 py-0.5 bg-[#15342b] text-emerald-300 rounded-md font-medium text-[11px]">
-                Destinasi: {destinasi}
+              Destinasi: {destinations.find(({ queryParam }) => queryParam === destinasi)?.name ?? destinasi}
               </span>
             )}
             {durasi && (
@@ -181,7 +156,7 @@ export default async function Catalog({
         ) : (
           <div className="bg-[var(--surface)] rounded-2xl p-12 text-center border border-[var(--line)]">
             <h2 className="text-lg font-bold text-[color:var(--ink)]">
-              {unavailable ? "Ketersediaan sebagian paket belum dapat diperiksa." : date && candidates.length ? "Belum ada jadwal yang bisa diajukan pada tanggal ini." : "Belum ada paket yang sesuai dengan pencarian."}
+              {unavailable ? "Ketersediaan belum dapat diperiksa. Coba lagi sebentar." : date && candidates.length ? "Belum ada jadwal yang bisa diajukan pada tanggal ini." : "Belum ada paket yang sesuai dengan pencarian."}
             </h2>
             <p className="mt-2 text-xs text-[color:var(--mist)]">
               {date && candidates.length ? "Coba pilihan tanggal lain." : "Coba ubah destinasi, jumlah peserta, atau filter lainnya."}

@@ -6,6 +6,7 @@ import { gallerySectionType, isGalleryImage, sampleGallery } from "@/lib/gallery
 import { LandingPageClient } from "@/components/landing/LandingPageClient";
 import { heroFleetSlide, readHeroFleet } from "@/lib/hero-fleet";
 import { getHeroFleetSetting } from "@/lib/services/hero-fleet";
+import { getPassengerOptions } from "@/lib/services/search-options";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -19,9 +20,9 @@ function items(value: unknown) {
 }
 
 export default async function Home() {
-  const [products, destinations, reviews, articles, sections, fleetSetting] = await Promise.all([
+  const [products, destinations, reviews, articles, sections, fleetSetting, passengerOptions] = await Promise.all([
     getProducts({ sort: "popular" }), getDestinations(), getTestimonials(),
-    getContent("articles"), getLandingSections(), getHeroFleetSetting().catch(() => null),
+    getContent("articles"), getLandingSections(), getHeroFleetSetting().catch(() => null), getPassengerOptions(),
   ]);
   const packages = products.slice(0, 4);
   const hero = sections.find((section) => section.section_type === "hero");
@@ -49,6 +50,7 @@ export default async function Home() {
   return (
     <LandingPageClient
       destinations={destinations}
+      passengerOptions={passengerOptions}
       packages={packages}
       reviews={reviews}
       articles={articles}

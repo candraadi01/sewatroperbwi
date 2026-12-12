@@ -26,231 +26,92 @@ export interface NotificationItem {
 }
 
 interface PortalNotificationProps {
-  role?: "admin" | "owner" | "buyer";
-  userId?: string;
-}
-
-function getLocalIds(key: string): Set<string> {
-  if (typeof window === "undefined") return new Set();
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw);
-    return new Set(Array.isArray(parsed) ? parsed : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveLocalIds(key: string, set: Set<string>) {
-  if (typeof window === "undefined") return;
-  try {
-    const arr = Array.from(set).slice(-150);
-    localStorage.setItem(key, JSON.stringify(arr));
-  } catch {
-    // Abaikan masalah storage quota
-  }
+  role: "admin" | "owner" | "buyer";
+  userId: string;
 }
 
 export function PortalNotification({ role, userId }: PortalNotificationProps) {
-  void role;
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [activeUserId, setActiveUserId] = useState<string | undefined>(userId);
+  const [error, setError] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
+  const requestVersion = useRef(0);
+  const updating = useRef(false);
 
-  const readKey = activeUserId ? `portal_notif_read_${activeUserId}` : "portal_notif_read";
-  const dismissedKey = activeUserId ? `portal_notif_dismissed_${activeUserId}` : "portal_notif_dismissed";
-
-  // Ambil notifikasi dari API backend dan sinkronkan dengan cache persisten lokal
   const fetchNotifications = useCallback(async () => {
+    if (updating.current) return;
+    const version = ++requestVersion.current;
+    try {
+      const res = await fetch("/api/notifications?portal=" + role, { cache: "no-store" });
+      if (!res.ok) throw new Error("Notifikasi belum dapat dimuat.");
+      const data = await res.json();
+      if (version !== requestVersion.current || data.userId !== userId) return;
+      setNotifications(data.notifications);
+      setError("");
+    } catch {
+      if (version === requestVersion.current) setError("Notifikasi belum dapat dimuat.");
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
+  }, [role, userId]);
+
+  useEffect(() => {
+    function refreshWhenVisible() {
+      if (!document.hidden) void fetchNotifications();
+    }
+    function closeOutside(event: MouseEvent) {
+      if (!dropdownRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    refreshWhenVisible();
+    const interval = window.setInterval(refreshWhenVisible, 20000);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    document.addEventListener("mousedown", closeOutside);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      document.removeEventListener("mousedown", closeOutside);
+    };
+  }, [fetchNotifications]);
+
+  async function updateNotifications(ids: string[], action: "read" | "dismiss") {
+    if (!ids.length || updating.current) return;
+    updating.current = true;
+    requestVersion.current++;
+    const selected = new Set(ids);
     try {
       const res = await fetch("/api/notifications", {
+        method: action === "read" ? "POST" : "DELETE",
         headers: { "Content-Type": "application/json" },
-        cache: "no-store",
+        body: JSON.stringify({ ids }),
+        keepalive: true,
       });
-      if (res.ok) {
-        const data = await res.json();
-        const effectiveUid = data.userId || userId;
-        if (effectiveUid && effectiveUid !== activeUserId) {
-          setActiveUserId(effectiveUid);
-        }
-
-        const rKey = effectiveUid ? `portal_notif_read_${effectiveUid}` : "portal_notif_read";
-        const dKey = effectiveUid ? `portal_notif_dismissed_${effectiveUid}` : "portal_notif_dismissed";
-        const localRead = getLocalIds(rKey);
-        const localDismissed = getLocalIds(dKey);
-
-        if (Array.isArray(data.notifications)) {
-          const merged = data.notifications
-            .filter((n: NotificationItem) => !localDismissed.has(n.id))
-            .map((n: NotificationItem) => ({
-              ...n,
-              read: Boolean(n.read || localRead.has(n.id)),
-            }));
-          setNotifications(merged);
-        }
-      }
-    } catch (err) {
-      console.error("[PortalNotification] fetch error:", err);
+      if (!res.ok) throw new Error("Status notifikasi belum dapat disimpan.");
+      setNotifications((items) => action === "read"
+        ? items.map((item) => selected.has(item.id) ? { ...item, read: true } : item)
+        : items.filter((item) => !selected.has(item.id)));
+      setError("");
+    } catch {
+      setError("Status notifikasi belum tersimpan. Coba lagi.");
     } finally {
+      updating.current = false;
       setLoading(false);
     }
-  }, [userId, activeUserId]);
+  }
 
-  // Mount awal & polling background berkala (tanpa me-reset status baca/hapus pengguna)
-  useEffect(() => {
-    let isMounted = true;
-    async function initFetch() {
-      try {
-        const res = await fetch("/api/notifications", {
-          headers: { "Content-Type": "application/json" },
-          cache: "no-store",
-        });
-        if (res.ok && isMounted) {
-          const data = await res.json();
-          const effectiveUid = data.userId || userId;
-          if (effectiveUid) {
-            setActiveUserId(effectiveUid);
-          }
-
-          const rKey = effectiveUid ? `portal_notif_read_${effectiveUid}` : "portal_notif_read";
-          const dKey = effectiveUid ? `portal_notif_dismissed_${effectiveUid}` : "portal_notif_dismissed";
-          const localRead = getLocalIds(rKey);
-          const localDismissed = getLocalIds(dKey);
-
-          if (Array.isArray(data.notifications)) {
-            const merged = data.notifications
-              .filter((n: NotificationItem) => !localDismissed.has(n.id))
-              .map((n: NotificationItem) => ({
-                ...n,
-                read: Boolean(n.read || localRead.has(n.id)),
-              }));
-            setNotifications(merged);
-          }
-        }
-      } catch (err) {
-        console.error("[PortalNotification] init error:", err);
-      }
-    }
-
-    initFetch();
-    const interval = setInterval(initFetch, 45000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, [userId]);
-
-  // Tutup dropdown saat klik di luar
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // Tandai semua notifikasi sudah dibaca (Realtime & Persisten)
-  const markAllAsRead = async () => {
-    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
-    if (unreadIds.length === 0) return;
-
-    // Optimistic UI update seketika
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-
-    // Simpan ke localStorage agar tidak kembali normal saat di-refresh
-    const localRead = getLocalIds(readKey);
-    notifications.forEach((n) => localRead.add(n.id));
-    saveLocalIds(readKey, localRead);
-
-    try {
-      await fetch("/api/notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ all: true, readIds: notifications.map((n) => n.id) }),
-      });
-    } catch (err) {
-      console.error("[PortalNotification] markAllAsRead error:", err);
-    }
+  const markAllAsRead = () => updateNotifications(notifications.filter((item) => !item.read).map(({ id }) => id), "read");
+  const markAsRead = (id: string, event?: React.MouseEvent) => {
+    event?.stopPropagation();
+    if (notifications.some((item) => item.id === id && !item.read)) void updateNotifications([id], "read");
   };
-
-  // Tandai satu notifikasi sudah dibaca (Realtime & Persisten)
-  const markAsRead = async (id: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    const target = notifications.find((n) => n.id === id);
-    if (!target || target.read) return;
-
-    // Optimistic UI update
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
-
-    // Simpan ke localStorage
-    const localRead = getLocalIds(readKey);
-    localRead.add(id);
-    saveLocalIds(readKey, localRead);
-
-    try {
-      await fetch("/api/notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-    } catch (err) {
-      console.error("[PortalNotification] markAsRead error:", err);
-    }
+  const deleteNotification = (id: string, event: React.MouseEvent) => {
+    event.stopPropagation();
+    void updateNotifications([id], "dismiss");
   };
-
-  // Hapus satu notifikasi (Realtime & Persisten)
-  const deleteNotification = async (id: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-
-    // Optimistic UI update seketika
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-
-    // Simpan ke localStorage dismissed
-    const localDismissed = getLocalIds(dismissedKey);
-    localDismissed.add(id);
-    saveLocalIds(dismissedKey, localDismissed);
-
-    try {
-      await fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-      });
-    } catch (err) {
-      console.error("[PortalNotification] deleteNotification error:", err);
-    }
-  };
-
-  // Bersihkan semua notifikasi (Realtime & Persisten)
-  const clearAll = async () => {
-    if (notifications.length === 0) return;
-    const allIds = notifications.map((n) => n.id);
-
-    // Optimistic UI update
-    setNotifications([]);
-
-    // Simpan ke localStorage
-    const localDismissed = getLocalIds(dismissedKey);
-    allIds.forEach((id) => localDismissed.add(id));
-    saveLocalIds(dismissedKey, localDismissed);
-
-    try {
-      await fetch("/api/notifications", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allIds }),
-      });
-    } catch (err) {
-      console.error("[PortalNotification] clearAll error:", err);
-    }
-  };
+  const clearAll = () => updateNotifications(notifications.map(({ id }) => id), "dismiss");
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -342,12 +203,13 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
             </div>
           </div>
 
+          {error && <p role="alert" className="px-3 py-2 text-xs text-rose-700 dark:text-rose-300">{error}</p>}
           {/* List Notifications */}
           <div className="max-h-[min(25rem,65dvh)] divide-y divide-slate-100 overflow-y-auto overscroll-contain dark:divide-neutral-800">
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-neutral-400">
                 <CheckCircle2 size={32} className="mx-auto text-emerald-500/70 mb-2" />
-                <p role="status" className="text-sm text-neutral-700 dark:text-neutral-200">{loading ? "Memuat notifikasi…" : "Belum ada notifikasi."}</p>
+                <p role="status" className="text-sm text-neutral-700 dark:text-neutral-200">{loading ? "Memuat notifikasi…" : error ? "Buka kembali untuk mencoba lagi." : "Belum ada notifikasi."}</p>
               </div>
             ) : (
               notifications.map((item) => (

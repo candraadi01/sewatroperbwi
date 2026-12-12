@@ -9,20 +9,46 @@ interface HeroDatePickerProps {
   value: string; // YYYY-MM-DD
   onChange: (date: string) => void;
   schedules: DateScheduleItem[];
+  lookup?: { destination: string; passengers: string };
 }
 
 export function HeroDatePicker({
   value,
   onChange,
   schedules,
+  lookup,
 }: HeroDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Parse tanggal saat ini atau tanggal terpilih untuk bulan kalender
-  const initialDate = value ? new Date(value + "T00:00:00Z") : new Date();
-  const [viewYear, setViewYear] = useState(() => initialDate.getFullYear());
-  const [viewMonth, setViewMonth] = useState(() => initialDate.getMonth()); // 0-indexed
+  const todayStr = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date());
+  const initialDate = new Date(value || todayStr);
+  const [viewYear, setViewYear] = useState(() => initialDate.getUTCFullYear());
+  const [viewMonth, setViewMonth] = useState(() => initialDate.getUTCMonth());
+  const lookupQuery = lookup && new URLSearchParams({
+    catalog: "1",
+    start: new Date(Date.UTC(viewYear, viewMonth, 1)).toISOString().slice(0, 10),
+    end: new Date(Date.UTC(viewYear, viewMonth + 1, 0)).toISOString().slice(0, 10),
+    destinasi: lookup.destination,
+    peserta: lookup.passengers,
+  }).toString();
+  const [loaded, setLoaded] = useState<{ query: string; days: { service_date: string; needs_confirmation: boolean }[] | null }>();
+  useEffect(() => {
+    if (!isOpen || !lookupQuery) return;
+    const request = new AbortController();
+    fetch("/api/schedule/availability?" + lookupQuery, { signal: request.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Jadwal belum dapat dimuat");
+        const { data } = await response.json();
+        if (!request.signal.aborted) setLoaded({ query: lookupQuery, days: data });
+      })
+      .catch(() => { if (!request.signal.aborted) setLoaded({ query: lookupQuery, days: null }); });
+    return () => request.abort();
+  }, [isOpen, lookupQuery]);
+  const activeDays = lookupQuery && loaded?.query === lookupQuery ? loaded.days : undefined;
+  const openDates = new Map(activeDays?.map((day) => [day.service_date, day]));
+  const loadingSchedule = Boolean(lookupQuery && activeDays === undefined);
 
   // Tutup dropdown saat klik di luar
   useEffect(() => {
@@ -118,8 +144,7 @@ export function HeroDatePicker({
     });
   }
 
-  const todayObj = new Date();
-  const todayStr = todayObj.toISOString().slice(0, 10);
+  const todayObj = new Date(todayStr);
 
   function handleSelectDate(dateStr: string) {
     onChange(dateStr);
@@ -132,12 +157,14 @@ export function HeroDatePicker({
   }
 
   function handleToday() {
+    if (viewYear !== todayObj.getUTCFullYear() || viewMonth !== todayObj.getUTCMonth()) {
+      setViewYear(todayObj.getUTCFullYear());
+      setViewMonth(todayObj.getUTCMonth());
+      return;
+    }
     const schedule = scheduleMap.get(todayStr);
-    // Jika hari ini tersedia atau belum diset ditutup
-    if (!schedule || schedule.isAvailable) {
+    if (!loadingSchedule && (!activeDays || openDates.has(todayStr)) && (!schedule || schedule.isAvailable)) {
       onChange(todayStr);
-      setViewYear(todayObj.getFullYear());
-      setViewMonth(todayObj.getMonth());
       setIsOpen(false);
     }
   }
@@ -226,6 +253,7 @@ export function HeroDatePicker({
               </div>
             ))}
           </div>
+          {lookup && (loadingSchedule || activeDays === null) && <p role="status" className="py-1 text-center text-xs text-[color:var(--mist)]">{loadingSchedule ? "Memuat jadwal…" : "Jadwal belum dimuat. Anda masih bisa mencari."}</p>}
 
           {/* Grid Tanggal Kalender Kompak */}
           <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
@@ -239,11 +267,10 @@ export function HeroDatePicker({
               const isBlockedByAdmin =
                 cell.isCurrentMonth &&
                 !isPast &&
-                schedule &&
-                !schedule.isAvailable;
+                (activeDays ? !openDates.has(cell.dateStr) : Boolean(schedule && !schedule.isAvailable));
 
               // Tanggal Gelap (Mati / Tidak Bisa Diklik)
-              if (!cell.isCurrentMonth || isPast || isBlockedByAdmin) {
+              if (!cell.isCurrentMonth || isPast || isBlockedByAdmin || loadingSchedule) {
                 return (
                   <div
                     key={cell.dateStr}
@@ -276,7 +303,7 @@ export function HeroDatePicker({
                       ? "bg-neutral-800 text-white font-extrabold hover:bg-neutral-900"
                       : "text-[color:var(--ink)] hover:bg-[var(--raised)] hover:text-[color:var(--gold)]"
                   }`}
-                  title={schedule?.needsConfirmation || !schedule ? "Ketersediaan menunggu konfirmasi" : "Tersedia untuk diajukan"}
+                  title={(openDates.get(cell.dateStr)?.needs_confirmation ?? schedule?.needsConfirmation ?? !schedule) ? "Dapat diajukan" : "Tersedia untuk diajukan"}
                 >
                   {cell.dayNum}
                 </button>

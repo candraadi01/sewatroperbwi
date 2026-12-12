@@ -16,10 +16,18 @@ import {
   Camera,
   Mail,
   CarFront,
+  Search,
 } from "lucide-react";
 
 export default function SettingsPage() {
   const settingsCategories = [
+    {
+      label: "Pilihan Pencarian",
+      href: "/admin/pengaturan/pilihan-pencarian",
+      icon: Search,
+      active: false,
+      description: "Pilihan destinasi dan jumlah peserta",
+    },
     {
       label: "Animasi Jeep Beranda",
       href: "/admin/pengaturan/animasi-jeep",

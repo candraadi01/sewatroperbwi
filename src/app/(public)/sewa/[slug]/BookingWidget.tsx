@@ -150,7 +150,7 @@ export function BookingWidget(props: {
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(defaultTime);
   const requestedPassengers = props.initialPassengers ?? 4;
-  const initialUnits = !isVehicle && requestedPassengers >= 8
+  const initialUnits = !isVehicle
     ? Math.min(10, Math.ceil(requestedPassengers / Math.max(1, product.passenger_capacity)))
     : 1;
   const [units, setUnits] = useState(initialUnits);
@@ -335,7 +335,7 @@ export function BookingWidget(props: {
       sessionStorage.setItem("checkout_draft_fields", JSON.stringify(updated));
       localStorage.setItem("checkout_draft_fields", JSON.stringify(updated));
     } catch { }
-    router.push("/checkout?quote_id=" + encodeURIComponent(quote.quote_id));
+    router.push("/buyer/checkout?quote_id=" + encodeURIComponent(quote.quote_id));
   }
 
   const baseDisplayPrice =

@@ -28,6 +28,7 @@ export interface LandingSection {
 
 export function LandingPageClient({
   destinations,
+  passengerOptions,
   packages,
   reviews,
   articles,
@@ -43,6 +44,7 @@ export function LandingPageClient({
   bookingSubtitle,
 }: {
   destinations: DestinationItem[];
+  passengerOptions: number[];
   packages: Product[];
   reviews: TestimonialItem[];
   articles: ContentRow[];
@@ -101,6 +103,7 @@ export function LandingPageClient({
     <div className={`min-h-screen ${styles.landing}`}>
       <CinematicHero
         destinations={destinations}
+        passengerOptions={passengerOptions}
         heading={heroConfig.title}
         accent={heroConfig.accent}
         description={heroConfig.description}

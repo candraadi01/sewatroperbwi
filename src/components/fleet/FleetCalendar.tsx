@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Check, X } from "lucide-react";
+import { CalendarDays, CalendarRange, Check, X } from "lucide-react";
 import { saveVehicleCalendar } from "@/app/fleet-actions";
 
 type Day = { service_date: string; kind: string; note: string };
-const status: Record<string,string> = { available: "Tersedia", booking: "Dipesan", offline: "Sewa offline", personal: "Penggunaan pribadi", maintenance: "Perawatan" };
+const status: Record<string,string> = { available: "Tersedia", booking: "Dipesan", offline: "Tidak tersedia · Sewa di luar situs", personal: "Tidak tersedia · Keperluan pribadi", maintenance: "Tidak tersedia · Perawatan" };
 const field = "mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2.5 dark:border-neutral-700 dark:bg-neutral-800";
 const dayDate = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const wideCalendar = "(min-width: 80rem)";
@@ -18,13 +18,26 @@ const tones = {
 export function FleetCalendar({ catalogId, portal, month, days, today }: {
   catalogId: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string;
 }) {
-  const [selected, select] = useState("");
+  const [selection, select] = useState<{ day: string; range: boolean }>();
   const panel = useRef<HTMLDialogElement>(null);
   const monthDate = new Date(month + "-01T00:00:00Z");
   const firstDay = (monthDate.getUTCDay() + 6) % 7;
   const count = new Date(Date.UTC(monthDate.getUTCFullYear(),monthDate.getUTCMonth()+1,0)).getUTCDate();
   const lookup = new Map(days.map(day => [day.service_date, day]));
+  const first = month + "-01";
+  const last = month + "-" + count;
+  const editableFrom = today > first ? today : first;
+  const selected = selection?.day ?? (editableFrom <= last
+    ? Array.from({ length: count }, (_, index) => month + "-" + String(index + 1).padStart(2, "0"))
+      .find((date) => date >= editableFrom && lookup.get(date)?.kind !== "booking") ?? ""
+    : "");
   const day = lookup.get(selected);
+  const range = selection?.range ?? false;
+
+  function chooseDate(date: string, range = false) {
+    select({ day: date, range });
+    if (!window.matchMedia(wideCalendar).matches) panel.current?.showModal();
+  }
   useEffect(() => {
     const media = window.matchMedia(wideCalendar);
     const closeOnWide = (event: MediaQueryListEvent) => { if (event.matches) panel.current?.close(); };
@@ -32,12 +45,13 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
     return () => media.removeEventListener("change", closeOnWide);
   }, []);
 
-  const options = (suffix: string) => <form action={saveVehicleCalendar} key={selected + suffix} onSubmit={suffix === "mobile" ? () => panel.current?.close() : undefined} className="space-y-3">
+  const options = (suffix: string) => <form action={saveVehicleCalendar} key={selected + suffix + range} onSubmit={suffix === "mobile" ? () => panel.current?.close() : undefined} className="space-y-3">
     <input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
-    <h3 className="font-bold">{selected ? dayDate.format(new Date(`${selected}T00:00:00Z`)) : "Pilih tanggal"}</h3>
-    <p className="text-sm text-slate-600 dark:text-neutral-300">{selected ? status[day?.kind ?? "available"] : "Pilih tanggal pada kalender untuk mengatur ketersediaan."}</p>
-    {day?.note && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-sm dark:bg-neutral-800">{day.note}</p>}
-    {selected && selected >= today && day?.kind !== "booking" && <>
+    <h3 className="font-bold">{range ? "Atur rentang tanggal" : selected ? dayDate.format(new Date(`${selected}T00:00:00Z`)) : "Pilih tanggal"}</h3>
+    <p className="text-sm text-slate-600 dark:text-neutral-300">{range ? "Terapkan satu status untuk beberapa hari." : selected ? status[day?.kind ?? "available"] : "Klik hari pada kalender atau pilih rentang tanggal."}</p>
+    {!range && day?.note && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-sm dark:bg-neutral-800">{day.note}</p>}
+    {!range && selected && (selected < today || day?.kind === "booking") && <p className="text-xs font-medium text-slate-600 dark:text-neutral-300">{selected < today ? "Tanggal yang sudah lewat hanya bisa dilihat." : "Tanggal ini sudah dipesan dan terkunci."}</p>}
+    {selected && selected >= today && (range || day?.kind !== "booking") && <>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-1 2xl:grid-cols-2">
         <label className="min-w-0 text-xs font-semibold">Mulai<input className={field + " text-sm"} type="date" name="start" min={today} max="2099-12-31" defaultValue={selected} required onChange={(event) => {
           const end = event.currentTarget.form?.elements.namedItem("end");
@@ -45,17 +59,23 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
           end.min = event.currentTarget.value || today;
           if (end.value < end.min) end.value = end.min;
         }} /></label>
-        <label className="min-w-0 text-xs font-semibold">Sampai<input className={field + " text-sm"} type="date" name="end" min={selected} max="2099-12-31" defaultValue={selected} required /></label>
+        <label className="min-w-0 text-xs font-semibold">Sampai<input className={field + " text-sm"} type="date" name="end" min={selected} max="2099-12-31" defaultValue={range ? last : selected} required /></label>
       </div>
-      <label className="block text-xs font-semibold">Ketersediaan<select className={field + " text-sm"} name="kind" defaultValue={day?.kind ?? "available"}>
+      <label className="block text-xs font-semibold">Ketersediaan<select className={field + " text-sm"} name="kind" defaultValue={range ? "available" : day?.kind ?? "available"}>
         {Object.entries(status).filter(([key])=>key!=="booking").map(([key,label])=><option key={key} value={key}>{label}</option>)}
       </select></label>
-      <details><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[#255f74] dark:text-sky-200">Catatan</summary><textarea aria-label="Catatan jadwal" className={field + " py-2 text-sm"} name="note" rows={3} maxLength={500} defaultValue={day?.note ?? ""} /></details>
+      <label className="block text-xs font-semibold">Catatan penutupan <span className="font-normal">(opsional)</span>
+        <textarea className={field + " py-2 text-sm"} name="note" rows={2} maxLength={500} placeholder="Misalnya servis atau sewa di luar situs" defaultValue={range ? "" : day?.note ?? ""} />
+      </label>
       <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#256278] px-4 text-sm font-bold text-white hover:bg-[#1b4d60]"><Check size={16} aria-hidden="true" /> Simpan jadwal</button>
     </>}
   </form>;
   return <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
     <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-4 dark:border-neutral-800 dark:bg-neutral-900" aria-label="Kalender katalog">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-600 dark:text-neutral-300">Pilih hari untuk mengubah jadwal armada.</p>
+        {editableFrom <= last && <button type="button" onClick={() => chooseDate(editableFrom, true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#256278] px-3 text-sm font-bold text-white hover:bg-[#1b4d60]"><CalendarRange size={16} aria-hidden="true" /> Atur rentang tanggal</button>}
+      </div>
       <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 border-b border-slate-100 pb-3 text-xs font-semibold dark:border-neutral-800">
         {Object.values(tones).map(({ label, dot, text }) => <span key={label} className={`inline-flex items-center gap-1.5 ${text}`}><span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />{label}</span>)}
       </div>
@@ -66,7 +86,7 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
           const number=index+1, iso=month+"-"+String(number).padStart(2,"0");
           const kind = lookup.get(iso)?.kind ?? "available";
           const tone = kind === "available" || kind === "booking" ? tones[kind] : tones.closed;
-          return <button key={iso} type="button" onClick={() => { select(iso); if (!window.matchMedia(wideCalendar).matches) panel.current?.showModal(); }}
+          return <button key={iso} type="button" onClick={() => chooseDate(iso)}
             aria-label={`${dayDate.format(new Date(`${iso}T00:00:00Z`))}, ${status[kind] ?? tone.label}`} aria-pressed={iso === selected} aria-current={iso === today ? "date" : undefined}
             className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border text-xs font-bold tabular-nums hover:border-[#327691] sm:min-h-14 sm:text-sm ${tone.fill} ${tone.text} ${iso === selected || iso === today ? "border-[#327691] dark:border-sky-400" : "border-transparent"} ${iso === selected ? "ring-1 ring-inset ring-[#327691] dark:ring-sky-400" : ""}`}>
             {number}<span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />

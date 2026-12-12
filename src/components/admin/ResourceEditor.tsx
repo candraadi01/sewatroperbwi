@@ -95,6 +95,35 @@ export function ResourceEditor({
     );
   }
 
+  async function removeDestination(row: Row) {
+    if (busy || typeof row.id !== "string" || !window.confirm(`Hapus destinasi ${row.name ?? "ini"} dari website?`)) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/destinasi", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id }),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error ?? "Destinasi belum dapat dihapus.");
+      }
+      setMessage("Destinasi dihapus.");
+      router.refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Destinasi belum dapat dihapus.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function deleteDestinationButton(row: Row) {
+    return resourceKey === "destinasi" && <button type="button" disabled={busy} onClick={() => removeDestination(row)}
+      className="min-h-9 rounded-lg border border-rose-200 px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950">Hapus</button>;
+  }
+
   function start(row: Row = {}) {
     setSelected({ ...row });
     setError("");
@@ -321,6 +350,7 @@ export function ResourceEditor({
   return (
     <div className="space-y-6">
       {/* Toast Feedback Message */}
+      {!selected && error && <p role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950 dark:text-rose-200">{error}</p>}
       {message && (
         <div className="flex items-center gap-3 p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-sm text-emerald-800 dark:text-emerald-300 shadow-xs">
           <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
@@ -665,6 +695,7 @@ export function ResourceEditor({
               {!config.readOnly && (
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                   {visibilityButton(row)}
+                  {deleteDestinationButton(row)}
                   {resourceKey === "produk" && (
                     <Link
                       href={`/admin/jadwal?catalogId=${row.id}`}
@@ -719,6 +750,7 @@ export function ResourceEditor({
                     <td className="px-5 py-4 text-right">
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         {visibilityButton(row)}
+                        {deleteDestinationButton(row)}
                         {resourceKey === "produk" && (
                           <>
                             <PickupAreasLink productId={String(row.id)} />

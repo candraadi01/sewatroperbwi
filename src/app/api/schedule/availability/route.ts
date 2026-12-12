@@ -3,18 +3,16 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { idSchema } from "@/lib/validations/requests";
 import { getScheduleRange } from "@/lib/services/schedule";
+import { getAvailabilityProducts, getSearchCalendar, jakartaDate, parseSearchPassengers } from "@/lib/services/availability-search";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const defaultStart = today.toISOString().slice(0, 10);
-    const futureDate = new Date(today);
-    futureDate.setDate(futureDate.getDate() + 45);
+    const defaultStart = jakartaDate();
+    const futureDate = new Date(defaultStart);
+    futureDate.setUTCDate(futureDate.getUTCDate() + 45);
     const defaultEnd = futureDate.toISOString().slice(0, 10);
 
     const start = searchParams.get("start") || defaultStart;
@@ -27,6 +25,17 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "Rentang jadwal tidak valid." }, { status: 400 });
     }
     const legacy = searchParams.get("legacy") === "1";
+    if (searchParams.get("catalog") === "1" && !legacy) {
+      if (Date.parse(end) - Date.parse(start) > 30 * 86400000)
+        return NextResponse.json({ success: false, error: "Pilih satu bulan." }, { status: 400 });
+      const passengers = parseSearchPassengers(searchParams.get("peserta"));
+      const products = await getAvailabilityProducts({
+        includeFleet: true,
+        destination: searchParams.get("destinasi")?.slice(0, 100),
+      }, passengers);
+      const data = await getSearchCalendar(products.map(({ id }) => id), start, end, passengers, true);
+      return NextResponse.json({ success: true, data }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (legacy) {
       const user = await getAuthUser();
       if (!user?.roles.includes("admin")) return NextResponse.json({ success: false }, { status: 403 });

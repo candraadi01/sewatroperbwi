@@ -94,7 +94,7 @@ export function PortalNavbar({ user, portalType }: PortalNavbarProps) {
         {/* SISI KANAN: Lonceng Notifikasi + Avatar Bulat Profil Akun (Persis Foto 2) */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {/* Functional Notification Bell (Minimalis & Ringkas) */}
-          <PortalNotification role={portalType} userId={user.id} />
+          {user.id && <PortalNotification key={user.id + portalType} role={portalType} userId={user.id} />}
 
           {/* User Profile Avatar Circle (Foto 2: Bulat Biru [P] / [A] 30px) */}
           <div className="relative" ref={userMenuRef} onKeyDown={(event) => {

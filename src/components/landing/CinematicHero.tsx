@@ -10,8 +10,9 @@ import { useLanguage } from "@/lib/i18n/context";
 
 import type { DestinationItem } from "@/lib/services/destinations";
 
-export function CinematicHero({ destinations, heading, accent, description, backdrop, eyebrow, fleet }: {
+export function CinematicHero({ destinations, passengerOptions, heading, accent, description, backdrop, eyebrow, fleet }: {
   destinations: DestinationItem[];
+  passengerOptions: number[];
   heading: string;
   accent: string;
   description: string;
@@ -46,7 +47,7 @@ export function CinematicHero({ destinations, heading, accent, description, back
         <FleetShowcase key={JSON.stringify(fleet)} slides={fleet} />
       </div>
       <div className={`${styles.container} ${styles.searchWrap}`} id="cari-trip">
-        <AvailabilitySearch destinations={destinations} />
+        <AvailabilitySearch destinations={destinations} passengerOptions={passengerOptions} />
       </div>
     </section>
   );

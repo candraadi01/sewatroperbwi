@@ -13,6 +13,26 @@ import {
 } from "@/lib/security/http";
 import { z } from "zod";
 
+export async function DELETE(request: Request, { params }: { params: Promise<{ resource: string }> }) {
+  try {
+    assertSameOrigin(request);
+    const user = await getAuthUser();
+    if (!user?.roles.includes("admin")) throw new RequestError("Akses Admin diperlukan.", 403);
+    if ((await params).resource !== "destinasi") throw new RequestError("Halaman tidak ditemukan.", 404);
+    const input = z.object({ id: z.string().uuid() }).strict().safeParse(await readJson(request, 1000));
+    if (!input.success) throw new RequestError("Destinasi tidak valid.", 400);
+    const db = await createClient();
+    const { data, error } = await db.from("destinations").delete().eq("id", input.data.id).select("id").maybeSingle();
+    if (error) throw new RequestError("Destinasi belum dapat dihapus.", 409);
+    if (!data) throw new RequestError("Destinasi tidak ditemukan.", 404);
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/destinasi");
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ resource: string }> },

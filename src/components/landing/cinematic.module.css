@@ -143,6 +143,7 @@
 }
 .stage[data-direction="reverse"] { --entry: 82%; --exit: -82%; --turn: 150deg; }
 .vehicle { position: absolute; width: 96%; left: 2%; bottom: -3%; }
+.vehicle[data-motion="waiting"] { opacity: 0; }
 .vehicle[data-motion="enter"] { z-index: 1; animation: pull-in 1040ms cubic-bezier(.18,.65,.27,1) both; }
 .vehicle[data-motion="arrival"] { animation: pull-in 1180ms cubic-bezier(.19,.62,.28,1) both; --entry: 39%; --turn: 150deg; }
 .vehicle[data-motion="exit"] { animation: drive-out 790ms cubic-bezier(.58,.04,.78,.4) both; pointer-events: none; }
@@ -506,6 +507,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .vehicle[data-motion="waiting"] { opacity: 1; }
   .vehicle[data-motion], .vehicle[data-motion] .suspension, .vehicle[data-motion] .wheel img { animation: none; }
   .vehicle[data-motion="exit"] { visibility: hidden; }
   .route img { transition: none; }

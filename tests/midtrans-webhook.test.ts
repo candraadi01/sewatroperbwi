@@ -577,6 +577,22 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         try { await assert.rejects(query(), expected); }
         finally { await db.exec("ROLLBACK TO denied; RESET ROLE; RESET request.jwt.claim.sub; RELEASE SAVEPOINT denied"); }
       };
+      await fleetTest.test("notification read and dismiss state is scoped to the signed-in account", async () => {
+        await db.exec(await readFile(new URL("043_portal_notification_state.sql", migrations), "utf8"));
+        const save = (userId: string, action: string) => db.query(
+          "INSERT INTO portal_notification_state(user_id,event_id,action) VALUES ($1,'request-test',$2) ON CONFLICT DO NOTHING",
+          [userId, action],
+        );
+        await asFleetActor(buyer, async () => {
+          await save(buyer, "read");
+          await save(buyer, "read");
+          await save(buyer, "dismiss");
+        });
+        const list = () => db.query("SELECT action FROM portal_notification_state ORDER BY action");
+        assert.deepEqual((await asFleetActor(buyer, list)).rows, [{ action: "dismiss" }, { action: "read" }]);
+        assert.deepEqual((await asFleetActor(owner, list)).rows, []);
+        await rejectsAs(owner, () => save(buyer, "dismiss"), /row-level security/);
+      });
       await rejectsAs(owner, () => review(425000), /Admin required/);
       await rejectsAs(admin, () => review(349999), /below owner agreement/);
       await asFleetActor(admin, () => review(425000));
@@ -673,6 +689,26 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       assert.deepEqual((await countOn("2027-01-09",2)).rows,[{units:0}]);
       assert.deepEqual((await countOn("2027-01-10",7)).rows,[{units:0}]);
       assert.deepEqual((await countOn("2027-01-10",2)).rows,[{units:1}]);
+      await db.exec(await readFile(new URL("042_public_availability_search.sql", migrations), "utf8"));
+      const search = (ids: string[], first: string, last: string, passengers: number, calendar = false) => db.query<{
+        product_id: string | null; service_date: string; needs_confirmation: boolean;
+      }>(
+        "SELECT product_id, service_date::text, needs_confirmation FROM fleet_search_calendar($1,$2,$3,$4,false,$5) ORDER BY service_date,product_id",
+        [ids, first, last, passengers, calendar],
+      );
+      const openDate = "2027-01-12";
+      const closedDate = "2027-01-13";
+      await asFleetActor(owner, () => db.query("SELECT set_fleet_calendar_days($1,$2,$2,'maintenance','Servis')", [id, closedDate]));
+      const productIds = [direct.id, packageProduct.product_id];
+      assert.deepEqual((await search(productIds, openDate, closedDate, 2)).rows.map((row) => row.service_date), [openDate, openDate]);
+      assert.deepEqual((await search(productIds, openDate, closedDate, 2, true)).rows,
+        [{ product_id: null, service_date: openDate, needs_confirmation: false }]);
+      assert.deepEqual((await search(productIds, openDate, closedDate, 7)).rows, []);
+      await asFleetActor(owner, () => db.query("SELECT set_fleet_calendar_days($1,$2,$2,'available','')", [id, closedDate]));
+      assert.deepEqual((await search([direct.id], closedDate, closedDate, 2)).rows,
+        [{ product_id: direct.id, service_date: closedDate, needs_confirmation: false }]);
+      await db.query("INSERT INTO blackout_dates(product_id,date,reason) VALUES ($1,$2,'Ditutup admin')", [direct.id, closedDate]);
+      assert.deepEqual((await search([direct.id], closedDate, closedDate, 2)).rows, []);
       await db.exec("SET LOCAL ROLE service_role");
       const packageKey = randomUUID();
       const { rows:[packageBooking] } = await directlyBook(packageKey, packageProduct.product_id, "2027-01-10");

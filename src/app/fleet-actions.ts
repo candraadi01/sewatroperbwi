@@ -78,10 +78,12 @@ export async function saveVehicleCalendar(form: FormData) {
   const { error } = await db.rpc("set_fleet_calendar_days", { p_id: vehicle.id, p_start: v.start, p_end: v.end, p_kind: v.kind, p_note: v.note });
   if (!error) {
     revalidatePath("/armada");
-    revalidatePath("/sewa");
-    revalidatePath("/" + v.portal + "/jadwal");
+    revalidatePath("/sewa", "layout");
+    revalidatePath("/admin/jadwal");
+    revalidatePath("/owner/jadwal");
   }
-  redirect(path + "&result=" + (error ? "invalid" : "saved"));
+  const result = error?.message === "Vehicle already reserved" ? "booked" : error ? "invalid" : "saved";
+  redirect(path + "&result=" + result);
 }
 
 export async function updateAssignedFleet(form: FormData) {
