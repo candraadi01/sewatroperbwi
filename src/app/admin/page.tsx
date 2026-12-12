@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Car, Clock, CreditCard, ShoppingBag, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, Car, Clock, CreditCard, Package, ShoppingBag, Wallet } from "lucide-react";
 import { cn } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/helpers";
 import { getAllBookings } from "@/lib/services/booking";
@@ -26,6 +26,11 @@ const statusTones: Record<string, string> = {
   confirmed: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
   refund_pending: "bg-purple-100 text-purple-900 dark:bg-purple-950 dark:text-purple-300",
 };
+
+const catalogLinks = [
+  { href: "/admin/armada", title: "Publikasi Armada", description: "Tinjau pengajuan armada dari Owner.", icon: Car, tone: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300" },
+  { href: "/admin/produk", title: "Tour & Armada", description: "Kelola paket, tarif, dan jadwal katalog.", icon: Package, tone: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300" },
+];
 
 export default async function AdminDashboardPage() {
   await requireAdmin();
@@ -80,7 +85,7 @@ export default async function AdminDashboardPage() {
 
         {bookings.length ? (
           <ul className="divide-y divide-[#e4ebef] border-t border-[#e4ebef] dark:divide-neutral-800 dark:border-neutral-800">
-            {bookings.slice(0, 7).map((booking) => {
+            {bookings.slice(0, 4).map((booking) => {
               const { id, booking_status: status } = booking;
               const query = new URLSearchParams({ q: id });
               if (status === "pending_review") query.set("status", status);
@@ -89,7 +94,7 @@ export default async function AdminDashboardPage() {
                 <li key={id}>
                   <Link href={"/admin/pesanan?" + query}
                     className={cn(
-                      "grid gap-2 border-s-4 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5",
+                      "grid gap-2 border-s-4 px-3.5 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#327691] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5",
                       status === "pending_review"
                         ? "border-s-amber-400 bg-amber-50 hover:bg-amber-100/70 dark:bg-amber-950/40 dark:hover:bg-amber-950/70"
                         : "border-s-transparent hover:bg-[#f8fafc] dark:hover:bg-neutral-800/60",
@@ -97,9 +102,12 @@ export default async function AdminDashboardPage() {
                     aria-label={(status === "pending_review" ? "Tinjau pesanan " : "Lihat pesanan ") + id}>
                     <div className="min-w-0 space-y-1">
                       <h3 className="text-sm font-bold wrap-break-word">{booking.product_name}</h3>
-                      <p className="text-xs wrap-break-word text-[#53636d] dark:text-neutral-400">{booking.contact_name} · {id}</p>
-                      <p className="flex items-center gap-1 text-xs text-[#53636d] dark:text-neutral-400">
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#53636d] dark:text-neutral-400">
+                        <span className="wrap-break-word">{booking.contact_name}</span>
+                        {booking.account_email && <span className="wrap-break-word">{booking.account_email}</span>}
+                        <span className="inline-flex items-center gap-1">
                         <CalendarDays size={13} aria-hidden="true" /> {formatDateShort(booking.service_date)}
+                        </span>
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
@@ -123,6 +131,24 @@ export default async function AdminDashboardPage() {
             Belum ada pesanan.
           </p>
         )}
+      </section>
+
+      <section aria-labelledby="admin-catalog-links">
+        <h2 id="admin-catalog-links" className="mb-3 font-extrabold sm:text-lg">Kelola katalog</h2>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
+          {catalogLinks.map(({ href, title, description, icon: Icon, tone }) => (
+            <Link key={href} href={href} className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#e4ebef] bg-white p-3.5 shadow-xs transition-colors hover:border-[#327691] focus-visible:outline-2 focus-visible:outline-[#327691] sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">
+              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", tone)}>
+                <Icon size={20} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold sm:text-base">{title}</span>
+                <span className="mt-0.5 block text-xs text-[#53636d] dark:text-neutral-400">{description}</span>
+              </span>
+              <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-[#327691] dark:text-[#8abbd0]" />
+            </Link>
+          ))}
+        </div>
       </section>
     </div>
   );

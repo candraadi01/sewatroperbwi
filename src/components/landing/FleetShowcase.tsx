@@ -3,19 +3,15 @@
 import { type CSSProperties, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { defaultHeroFleet, heroFleetSlide, type FleetSlide } from "@/lib/hero-fleet";
 import styles from "./cinematic.module.css";
 
-export type FleetSlide = { name: string; photo: string; wheels?: readonly (readonly [number, number])[] };
-
-const illustrations = [
-  { name: "Trooper Olive", photo: "/images/landing/fleet-olive.webp", wheels: [[51, 76], [87, 74]] },
-  { name: "Trooper Ivory", photo: "/images/landing/fleet-ivory.webp", wheels: [[47, 77], [83, 75]] },
-  { name: "Trooper Ember", photo: "/images/landing/fleet-ember.webp", wheels: [[54, 77], [88, 75]] },
-  { name: "Trooper Navy", photo: "/images/landing/fleet-navy.webp", wheels: [[47, 78], [82, 76]] },
-] as const;
+const illustrations = defaultHeroFleet.map(heroFleetSlide);
 
 export function FleetShowcase({ slides }: { slides?: FleetSlide[] }) {
-  const fleet: readonly FleetSlide[] = slides?.length ? slides : illustrations;
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const fleet = slides?.length ? slides.map((slide, index) => unavailable.includes(slide.photo)
+    ? illustrations[index] ?? illustrations[0] : slide) : illustrations;
   const count = fleet.length;
   const [{ active, previous, direction }, setSlide] = useState({
     active: 0,
@@ -85,7 +81,12 @@ export function FleetShowcase({ slides }: { slides?: FleetSlide[] }) {
                   loading="eager"
                   fetchPriority={index === 0 ? "high" : "auto"}
                   onLoad={index === 0 ? () => setFirstJeepReady(true) : undefined}
-                  onError={index === 0 ? () => setFirstJeepReady(true) : undefined}
+                  style={jeep.flip ? { transform: "scaleX(-1)" } : undefined}
+                  onError={() => {
+                    if (jeep.photo !== (illustrations[index] ?? illustrations[0]).photo)
+                      setUnavailable((photos) => photos.includes(jeep.photo) ? photos : [...photos, jeep.photo]);
+                    else if (index === 0) setFirstJeepReady(true);
+                  }}
                   draggable={false}
                 />
                 {jeep.wheels?.map(([x, y]) => (
@@ -109,7 +110,8 @@ export function FleetShowcase({ slides }: { slides?: FleetSlide[] }) {
             <button type="button" key={`${jeep.name}-${index}`} className={styles.thumbnail}
               aria-label={`Tampilkan ${jeep.name}`} aria-pressed={index === active}
               onClick={() => select(index, index > active ? 1 : -1)}>
-              <Image src={jeep.photo} width={96} height={64} sizes="84px" alt="" draggable={false} />
+              <Image src={jeep.photo} width={96} height={64} sizes="84px" alt="" draggable={false}
+                style={jeep.flip ? { transform: "scaleX(-1)" } : undefined} />
             </button>
           ))}
         </div>

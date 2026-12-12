@@ -1,6 +1,8 @@
 "use client";
 
 import { useLanguage } from "@/lib/i18n/context";
+import { CalendarDays, CreditCard, ClipboardCheck } from "lucide-react";
+import { useCardReveal } from "./useCardReveal";
 import styles from "./cinematic.module.css";
 
 export function BookingSteps({ title, subtitle, steps, isCustom = false }: {
@@ -10,9 +12,12 @@ export function BookingSteps({ title, subtitle, steps, isCustom = false }: {
   isCustom?: boolean;
 }) {
   const { language, t } = useLanguage();
+  const list = useCardReveal<HTMLOListElement>();
 
   const displayTitle = !isCustom || language !== "id" ? t("booking_steps_title", "Alur booking") : (title || t("booking_steps_title", "Alur booking"));
-  const displaySubtitle = !isCustom || language !== "id" ? t("booking_steps_subtitle", "Empat langkah mudah untuk memesan Jeep Trooper Anda.") : (subtitle || t("booking_steps_subtitle", "Empat langkah mudah untuk memesan Jeep Trooper Anda."));
+  const defaultSubtitle = t("booking_steps_subtitle", "Langkah mudah untuk memesan Jeep Trooper Anda.");
+  const displaySubtitle = isCustom && language === "id" && subtitle?.trim() !== "Empat langkah mudah untuk memesan Jeep Trooper Anda."
+    ? subtitle || defaultSubtitle : defaultSubtitle;
 
   const localizedDefaultSteps = [
     [t("step_1_title", "Pilih paket"), t("step_1_desc", "Tentukan tanggal, jumlah peserta, dan kebutuhan penjemputan.")],
@@ -21,6 +26,7 @@ export function BookingSteps({ title, subtitle, steps, isCustom = false }: {
   ] as const;
 
   const currentSteps = !isCustom || language !== "id" ? localizedDefaultSteps : (steps && steps.length > 0 ? steps : localizedDefaultSteps);
+  const icons = [CalendarDays, ClipboardCheck, CreditCard];
 
   return (
     <section className={`${styles.container} ${styles.section}`} aria-labelledby="steps-heading">
@@ -29,16 +35,18 @@ export function BookingSteps({ title, subtitle, steps, isCustom = false }: {
           <h2 id="steps-heading">{displayTitle}</h2>
           {displaySubtitle && <p>{displaySubtitle}</p>}
         </div>
-        <ol aria-labelledby="steps-heading">
-          {currentSteps.map(([heading, copy], index) => (
-            <li key={`${index}-${heading}`}>
+        <ol ref={list} aria-labelledby="steps-heading">
+          {currentSteps.map(([heading, copy], index) => {
+            const Icon = currentSteps === localizedDefaultSteps ? icons[index] : undefined;
+            return <li key={index}>
               <span aria-hidden="true">{index + 1}</span>
               <div>
                 <strong>{heading}</strong>
                 <p>{copy}</p>
               </div>
-            </li>
-          ))}
+              {Icon && <Icon className={styles.guideIcon} size={22} aria-hidden="true" />}
+            </li>;
+          })}
         </ol>
       </div>
     </section>

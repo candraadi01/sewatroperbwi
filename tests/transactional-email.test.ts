@@ -288,9 +288,9 @@ test("email labels follow the stored payment rather than the current Midtrans mo
   }));
   assert.equal(result.status, 200);
   assert.equal((await result.json()).sent, 3);
-  const simulation = messages.find(email => email.subject === "[SIMULASI] DP diterima");
-  assert.match(String(simulation?.text), /simulasi pembayaran Midtrans Sandbox/);
-  assert.match(String(simulation?.text), /Sisa tagihan setelah DP: Rp 350\.000\. Tenggat pelunasan: 9 Des 2026, 08\.00 WIB/);
+  const trial = messages.find(email => email.subject === "[Uji coba] DP diterima");
+  assert.match(String(trial?.text), /Transaksi uji coba\. Tidak ada dana yang diterima\./);
+  assert.match(String(trial?.text), /Sisa tagihan setelah DP: Rp 350\.000\. Tenggat pelunasan: 9 Des 2026, 08\.00 WIB/);
   assert.ok(messages.some(email => email.subject === "Pembayaran lunas"));
   assert.ok(messages.some(email => email.subject === "Status pencairan dana"));
   assert.equal(new Set(messages.map(email => email.messageId)).size, 3);

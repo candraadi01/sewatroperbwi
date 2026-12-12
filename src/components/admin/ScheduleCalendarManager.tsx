@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useEffectEvent } from "react";
+import { useState, useEffect, useEffectEvent, type FormEvent } from "react";
+import { TimeListEditor } from "./TimeListEditor";
 import {
   ChevronLeft,
   ChevronRight,
@@ -26,8 +27,9 @@ function calendarDate(d: Date) {
   return String(d.getFullYear()) + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageName, defaultStartTime, initialMonth }: {
+export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageName, defaultStartTime, initialMonth, onDepartureSaved }: {
   packageId: string; packageName: string; defaultStartTime: string | null; initialMonth?: string;
+  onDepartureSaved?: (times: string) => void;
 }) {
   const today = wibDate.format(new Date());
   const initialDay = initialMonth && initialMonth !== today.slice(0, 7) ? initialMonth + "-01" : today;
@@ -43,7 +45,6 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const [departureTime, setDepartureTime] = useState(defaultStartTime?.slice(0, 5) || "08:00");
   const [savingDepartureTime, setSavingDepartureTime] = useState(false);
 
   // Batch & Multi-Select state
@@ -262,7 +263,9 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
   }
 
   // Simpan jam keberangkatan
-  async function handleSaveDepartureTime() {
+  async function handleSaveDepartureTime(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const departureTime = String(new FormData(event.currentTarget).get("departureTimes") ?? "");
     if (!selectedCatalogId || !departureTime.trim()) return;
     setSavingDepartureTime(true);
     try {
@@ -277,6 +280,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
       });
       const json = await res.json();
       if (json.success) {
+        onDepartureSaved?.(departureTime);
         setFeedback({ type: "success", message: json.message || "Jam keberangkatan katalog berhasil disimpan!" });
       } else {
         setFeedback({ type: "error", message: json.error || "Gagal memperbarui jam keberangkatan." });
@@ -819,28 +823,21 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
 
           {/* Bagian Pengaturan Jam Katalog (Jika Katalog Dipilih) */}
           {(
-            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+            <form onSubmit={handleSaveDepartureTime} className="space-y-2.5 border-t border-slate-100 pt-3">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex items-center gap-1">
                 <Clock size={13} className="text-[#327691]" />
                 Jam Keberangkatan Katalog:
               </span>
-              <input
-                type="time"
-                aria-label="Jam keberangkatan paket dalam WIB"
-                value={departureTime}
-                onChange={(e) => setDepartureTime(e.target.value)}
-                className="w-full text-xs font-mono font-bold p-2 rounded-xl border border-slate-200 bg-slate-50"
-              />
+              <TimeListEditor name="departureTimes" initialValue={defaultStartTime || "08:00"} compact />
               <button
-                type="button"
-                onClick={handleSaveDepartureTime}
+                type="submit"
                 disabled={savingDepartureTime}
-                className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-800 px-3 text-sm font-bold text-white hover:bg-slate-900 disabled:opacity-50"
               >
                 <Check size={13} />
                 <span>Simpan Jam Katalog</span>
               </button>
-            </div>
+            </form>
           )}
         </div>
       </div>

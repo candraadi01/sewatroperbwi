@@ -62,7 +62,7 @@ export default async function Orders({
     (b) =>
       (!q.status || b.booking_status === q.status) &&
       (!q.q ||
-        `${b.id} ${b.contact_name} ${b.contact_phone} ${b.product_name}`
+        `${b.id} ${b.contact_name} ${b.account_email} ${b.contact_email} ${b.contact_phone} ${b.product_name}`
           .toLowerCase()
           .includes(q.q.toLowerCase())),
   );
@@ -79,7 +79,7 @@ export default async function Orders({
 
       <form action="/admin/pesanan" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] dark:border-neutral-800 dark:bg-neutral-900">
         <input type="search" name="q" defaultValue={q.q} maxLength={100}
-          aria-label="Cari pesanan" placeholder="Kode, nama, paket, atau nomor HP"
+          aria-label="Cari pesanan" placeholder="Nama, email, paket, atau kode"
           className="col-span-2 min-h-11 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm sm:col-span-1 dark:border-neutral-700 dark:bg-neutral-800" />
         <select name="status" defaultValue={q.status || ""} aria-label="Status pesanan"
           className="min-h-11 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2 text-sm dark:border-neutral-700 dark:bg-neutral-800">
@@ -111,7 +111,7 @@ export default async function Orders({
               <summary className={`grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-2xl px-3 py-3.5 sm:px-5 [&::-webkit-details-marker]:hidden ${newOrder ? "bg-amber-50 dark:bg-amber-950/40" : ""}`}>
                 <div className="min-w-0 space-y-1">
                   <h2 className="text-sm font-extrabold wrap-break-word sm:text-base">{b.product_name}</h2>
-                  <p className="text-xs wrap-break-word text-slate-600 dark:text-neutral-400">{b.contact_name} · {b.id}</p>
+                  <p className="text-xs wrap-break-word text-slate-600 dark:text-neutral-400">{b.contact_name}{b.account_email && <> · {b.account_email}</>}</p>
                   <p className="flex items-center gap-1 text-xs text-slate-600 dark:text-neutral-400">
                     <Calendar size={13} aria-hidden="true" /> {formatIndonesianDate(b.service_date)}
                     {b.start_time && " · " + b.start_time.slice(0, 5) + " WIB"}
@@ -168,13 +168,13 @@ export default async function Orders({
                     </form>)}
                   {!midtransIsLive() && ["refund_pending","cancelled_by_admin","cancelled_by_buyer"].includes(b.booking_status) && attempts.data?.filter(item=>item.booking_id===b.database_id && getMidtransCheckoutEnvironment(item.snap_redirect_url)==="sandbox").map(item =>
                     <details className="rounded-xl border p-3 text-sm" key={item.id}>
-                      <summary className="cursor-pointer font-semibold">Refund simulasi &middot; {item.purpose}</summary>
+                      <summary className="cursor-pointer font-semibold">Refund uji coba &middot; {item.purpose}</summary>
                       <form action={handleSandboxRefund} className="mt-2 grid gap-2">
                         <input type="hidden" name="attempt" value={item.id} /><input type="hidden" name="key" value={randomUUID()} />
                         <label>Nominal refund (Rp)<input className="block w-full rounded border p-2" type="number" name="amount" min={1} max={item.paid_amount} required /></label>
                         <label>Alasan<textarea className="block w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
                         <label><input type="checkbox" name="close" value="yes" /> Tutup peninjauan refund booking</label>
-                        <button className="min-h-11 rounded border px-3 font-semibold">Catat refund Sandbox</button>
+                        <button className="min-h-11 rounded border px-3 font-semibold">Catat refund uji coba</button>
                       </form>
                     </details>)}
                   {b.amount_paid > 0 && b.remaining_amount > 0 &&

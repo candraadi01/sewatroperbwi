@@ -41,16 +41,17 @@ export async function saveOwnerVehicle(form: FormData) {
 export async function reviewFleetVehicle(form: FormData) {
   const input = Object.fromEntries(form);
   const parsed = z.object({ id: uuid, operation: z.enum(["approve", "edit", "reject", "deactivate"]),
-    sale_price: z.coerce.number().int().min(0).max(100_000_000), reason: z.string().trim().max(500),
+    reason: z.string().trim().max(500),
   }).safeParse(input);
   if (!parsed.success) disposition("/admin/armada", false);
-  const { id, operation, sale_price, reason } = parsed.data;
+  const { id, operation, reason } = parsed.data;
   const approval = operation === "approve" || operation === "edit";
+  const salePrice = z.coerce.number().int().positive().max(100_000_000).safeParse(input.sale_price);
   const vehicle = details.safeParse(input);
-  if ((approval && !vehicle.success) || (operation === "reject" && !reason)) disposition("/admin/armada", false);
+  if ((approval && (!vehicle.success || !salePrice.success)) || (operation === "reject" && !reason)) disposition("/admin/armada", false);
   const db = await createClient();
   const result = await db.rpc("admin_review_fleet_vehicle", {
-    p_id: id, p_details: vehicle.success ? vehicle.data : {}, p_action: operation, p_sale: sale_price, p_reason: reason,
+    p_id: id, p_details: vehicle.success ? vehicle.data : {}, p_action: operation, p_sale: salePrice.data ?? 0, p_reason: reason,
   });
   disposition("/admin/armada", !result.error);
 }

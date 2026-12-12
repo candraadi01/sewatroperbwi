@@ -156,7 +156,7 @@ export const getProducts = cache(
         if (!options?.includeFleet) query = query.is("fleet_vehicle_id", null);
         if (options?.serviceType)
           query = query.eq("service_type", options.serviceType);
-        const { data, error } = await query.order("sort_order").limit(200);
+        const { data, error } = await query.order("sort_order").order("name").order("id").limit(200);
         if (error || !data) {
           console.warn("[getProducts] Gagal memuat dari database, beralih ke data sampel:", error?.message);
           items = SAMPLE_PRODUCTS.filter((p) => p.status === "published");

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 interface BuyerProfileClientProps {
+  admin?: boolean;
   user: {
     id?: string;
     fullName: string;
@@ -33,7 +34,7 @@ const PRESET_AVATARS = [
   { id: "avatar-camera", label: "Traveler", emoji: "📸", bg: "#6366f1" },
 ];
 
-export function BuyerProfileClient({ user }: BuyerProfileClientProps) {
+export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -125,10 +126,10 @@ export function BuyerProfileClient({ user }: BuyerProfileClientProps) {
       {/* Header */}
       <div className="pb-4 border-b border-[#e4ebef] dark:border-neutral-800">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[#263b46] dark:text-neutral-100 tracking-tight">
-          Profil Akun Pelanggan
+          {admin ? "Profil Admin" : "Profil Akun Pelanggan"}
         </h1>
         <p className="text-xs sm:text-sm text-[#73848e] dark:text-neutral-400 mt-1">
-          Kelola data diri, nomor kontak penjemputan, dan foto profil Anda.
+          {admin ? "Kelola nama, nomor kontak, dan foto profil Anda." : "Kelola data diri, nomor kontak penjemputan, dan foto profil Anda."}
         </p>
       </div>
 

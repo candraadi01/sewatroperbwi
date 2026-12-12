@@ -743,9 +743,66 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         "035_publication_pickup_areas.sql", "036_article_views_and_scheduled_visibility.sql",
         "037_buyer_cancel_unpaid_booking.sql", "038_seed_empty_publication_pickups.sql",
         "039_owner_fleet_color_selection.sql",
+        "040_admin_catalog_publication.sql",
       ]) {
         await db.exec(await readFile(new URL(file, migrations), "utf8"));
       }
+
+      await fleetTest.test("Admin saves public card location, order and Best Seller together", async () => {
+        const { rows: [{ payload }] } = await db.query<{ payload: Record<string, unknown> }>(`
+          SELECT to_jsonb(p) || jsonb_build_object('base_price', 650000) AS payload
+          FROM products p WHERE id=$1
+        `, [product]);
+        const values = { ...payload, route_name: "Taman Nasional Baluran", sort_order: 0 };
+        const save = (bestSeller: boolean) => db.query(
+          "SELECT save_admin_catalog_product($1::jsonb,$2,$3)", [JSON.stringify(values), product, bestSeller],
+        );
+        const publication = () => db.query(
+          "SELECT route_name, sort_order, is_best_seller FROM products WHERE id=$1", [product],
+        );
+        const before = (await publication()).rows;
+        await rejectsAs(buyer, () => save(true), /Admin required/);
+        await rejectsAs(owner, () => save(true), /Admin required/);
+        assert.deepEqual((await publication()).rows, before);
+        await asFleetActor(admin, () => save(true));
+        assert.deepEqual((await publication()).rows, [
+          { route_name: "Taman Nasional Baluran", sort_order: 0, is_best_seller: true },
+        ]);
+        await asFleetActor(admin, () => save(false));
+        assert.deepEqual((await publication()).rows, [
+          { route_name: "Taman Nasional Baluran", sort_order: 0, is_best_seller: false },
+        ]);
+      });
+
+      await db.exec(await readFile(new URL("041_unique_catalog_positions.sql", migrations), "utf8"));
+      await fleetTest.test("catalog positions normalize, move without duplicates, and survive ordinary edits", async () => {
+        const positions = async () => (await db.query<{ id: string; sort_order: number }>(
+          "SELECT id,sort_order FROM products WHERE catalog_position IS NOT NULL ORDER BY sort_order",
+        )).rows;
+        const original = await positions();
+        assert.ok(original.length > 1);
+        assert.deepEqual(original.map((entry) => entry.sort_order), original.map((_, i) => i + 1));
+        const moved = original.at(-1)!;
+        const move = () => db.query("SELECT move_admin_catalog_product($1,1)", [moved.id]);
+        await rejectsAs(owner, move, /Admin required/);
+        await asFleetActor(admin, move);
+        assert.deepEqual((await positions()).map(({ id }) => id), [moved.id, ...original.slice(0, -1).map(({ id }) => id)]);
+        await db.exec("SET CONSTRAINTS products_catalog_position_unique IMMEDIATE");
+        await db.query("UPDATE products SET default_start_time='06:00, 08:30' WHERE id=$1", [moved.id]);
+        await asFleetActor(admin, () => db.query(`
+          SELECT save_admin_catalog_product(to_jsonb(p) || '{"sort_order":99,"default_start_time":"08:00","base_price":650000}'::jsonb, p.id, true)
+          FROM products p WHERE p.id=$1
+        `, [moved.id]));
+        assert.deepEqual((await db.query("SELECT sort_order,default_start_time FROM products WHERE id=$1", [moved.id])).rows, [
+          { sort_order: 1, default_start_time: "06:00, 08:30" },
+        ]);
+        await db.exec("SAVEPOINT duplicate_catalog_position");
+        try {
+          await assert.rejects(db.query("UPDATE products SET sort_order=1 WHERE id=$1", [original[0].id]), /products_catalog_position_unique/);
+        } finally {
+          await db.exec("ROLLBACK TO duplicate_catalog_position; RELEASE SAVEPOINT duplicate_catalog_position; SET CONSTRAINTS products_catalog_position_unique DEFERRED");
+        }
+      });
 
       await fleetTest.test("new publication gets independent free and paid pickup options", async () => {
         const { rows: [publication] } = await db.query<{ id: string }>(`

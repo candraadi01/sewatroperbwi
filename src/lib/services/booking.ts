@@ -159,19 +159,23 @@ export async function getBookingById(
   if (error) throw new Error("Pesanan belum dapat dimuat.");
   return data ? mapBooking(data as unknown as StoredBooking) : null;
 }
-export async function getAllBookings(): Promise<BookingRecord[]> {
+export async function getAllBookings(): Promise<(BookingRecord & { account_email: string })[]> {
   const user = await getAuthUser();
   if (!user) return [];
   const db = await createClient();
   let query = db
     .from("bookings")
-    .select(columns)
+    .select(`${columns},account:profiles!bookings_user_id_fkey(email)`)
     .order("created_at", { ascending: false })
     .limit(100);
   if (!user.roles.includes("admin")) query = query.eq("user_id", user.id);
   const { data, error } = await query;
   if (error) throw new Error("Pesanan belum dapat dimuat.");
-  return (data as unknown as StoredBooking[]).map(mapBooking);
+  const bookings = data as unknown as (StoredBooking & { account: { email: string } | null })[];
+  return bookings.map((booking) => ({
+    ...mapBooking(booking),
+    account_email: booking.account?.email || booking.contact_email,
+  }));
 }
 export async function preparePayment(
   booking: StoredBooking,

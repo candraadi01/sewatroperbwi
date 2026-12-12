@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { CalendarDays, CarFront, ChevronLeft, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ScheduleCalendarManager } from "@/components/admin/ScheduleCalendarManager";
 import { FleetCalendar } from "./FleetCalendar";
 
 export type CatalogScheduleSearch = { catalogId?: string; vehicle?: string; month?: string; result?: string };
+const monthFormat = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
+const monthButton = "grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 hover:bg-slate-50 dark:border-neutral-700 dark:hover:bg-neutral-800";
 
 export async function FleetSchedulePage({ ownerId, search }: {
   ownerId?: string; search: CatalogScheduleSearch;
@@ -28,31 +31,53 @@ export async function FleetSchedulePage({ ownerId, search }: {
 
   const { data: catalogs, error } = await query;
   if (error) return <p role="alert" className="notice-error">Katalog terbit belum dapat dimuat.</p>;
-  const catalog = catalogs?.find((item) => search.catalogId ? item.id === search.catalogId : item.fleet_vehicle_id === search.vehicle) ?? catalogs?.[0];
+  const hasSelection = Boolean(search.catalogId || search.vehicle);
+  const catalog = hasSelection
+    ? catalogs?.find((item) => search.catalogId ? item.id === search.catalogId : item.fleet_vehicle_id === search.vehicle)
+    : catalogs?.[0];
+  if (!catalog && hasSelection) return <p className="rounded-xl border p-4 text-sm">
+    Publikasi ini tidak aktif atau belum dapat dikelola.{" "}
+    <Link href={base} className="font-semibold underline">Buka daftar jadwal</Link>
+  </p>;
   if (!catalog) return <EmptyCatalog portal={portal} />;
 
+  const [year, monthNumber] = month.split("-").map(Number);
+  const monthLabel = monthFormat.format(new Date(Date.UTC(year, monthNumber - 1, 1)));
+  const monthLink = (offset: number) => `${base}?${new URLSearchParams({
+    catalogId: catalog.id,
+    month: new Date(Date.UTC(year, monthNumber - 1 + offset, 1)).toISOString().slice(0, 7),
+  })}`;
   const { data: days, error: calendarError } = catalog.fleet_vehicle_id
     ? await db.from("fleet_calendar_days").select("service_date,kind,note").eq("vehicle_id", catalog.fleet_vehicle_id)
         .gte("service_date", month + "-01")
-        .lte("service_date", month + "-" + new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate())
+        .lte("service_date", month + "-" + new Date(Date.UTC(year, monthNumber, 0)).getUTCDate())
     : { data: null, error: null };
 
   return (
     <div className="space-y-4">
-      <form action={base} className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-        <label className="grid min-w-0 flex-[1_1_16rem] gap-1 text-sm font-semibold">
-          {ownerId ? "Katalog terbit saya" : "Katalog terbit"}
-          <select key={catalog.id} defaultValue={catalog.id} name="catalogId" className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-transparent px-3">
+      <form action={base} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-[minmax(0,1fr)_minmax(9rem,13rem)_auto] sm:gap-3 sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <label className="col-span-2 grid min-w-0 gap-1 text-xs font-semibold sm:col-span-1 sm:text-sm">
+          {ownerId ? "Armada terbit" : "Katalog terbit"}
+          <select key={catalog.id} defaultValue={catalog.id} name="catalogId" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-neutral-700 dark:bg-neutral-800">
             {catalogs?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-semibold">Bulan<input type="month" name="month" className="min-h-11 rounded-lg border border-slate-300 bg-transparent px-3" defaultValue={month} /></label>
-        <button className="min-h-11 rounded-lg bg-[#327691] px-4 text-sm font-bold text-white">Tampilkan jadwal</button>
+        <label className="grid min-w-0 gap-1 text-xs font-semibold sm:text-sm">Bulan<input key={month} type="month" lang="id" name="month" min="2000-01" max="2099-12" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-sm dark:border-neutral-700 dark:bg-neutral-800" defaultValue={month} /></label>
+        <button className="min-h-11 rounded-xl bg-[#256278] px-3.5 text-sm font-bold text-white hover:bg-[#1b4d60]">Tampilkan</button>
       </form>
-      {search.result && <p role="status" className="rounded-xl border p-3 text-sm">{search.result === "saved" ? "Jadwal katalog diperbarui." : "Jadwal belum dapat disimpan. Periksa tanggal atau pesanan yang sudah tercatat."}</p>}
+      {search.result && <p role="status" className={`rounded-xl border px-3 py-2.5 text-sm ${search.result === "saved" ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200"}`}>{search.result === "saved" ? "Jadwal katalog diperbarui." : "Jadwal belum dapat disimpan. Periksa tanggal atau pesanan yang sudah tercatat."}</p>}
       {catalog.fleet_vehicle_id ? (
         <section className="space-y-3" aria-label="Jadwal publikasi">
-          <h2 className="text-lg font-bold">{catalog.name}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><CarFront size={20} aria-hidden="true" /></span>
+              <div className="min-w-0"><h2 className="wrap-break-word text-base font-bold sm:text-lg">{catalog.name}</h2><p className="text-xs font-medium text-slate-600 dark:text-neutral-300">{monthLabel}</p></div>
+            </div>
+            <nav aria-label="Pilih bulan" className="flex gap-1.5">
+              {month !== "2000-01" && <Link className={monthButton} href={monthLink(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={18} aria-hidden="true" /></Link>}
+              {month !== "2099-12" && <Link className={monthButton} href={monthLink(1)} aria-label="Bulan berikutnya"><ChevronRight size={18} aria-hidden="true" /></Link>}
+            </nav>
+          </div>
           {calendarError ? <p role="alert" className="notice-error">Jadwal katalog belum dapat dimuat.</p> :
             <FleetCalendar key={catalog.id + month} catalogId={catalog.id} portal={portal} month={month} days={days ?? []} today={today} />}
         </section>
@@ -64,7 +89,9 @@ export async function FleetSchedulePage({ ownerId, search }: {
 }
 
 function EmptyCatalog({ portal }: { portal: "admin" | "owner" }) {
-  return <p className="rounded-xl border border-dashed p-4 text-sm">Belum ada katalog yang dipublikasikan.{" "}
-    <Link href={portal === "owner" ? "/owner/armada" : "/admin/produk"} className="font-semibold underline">Buka daftar publikasi</Link>
-  </p>;
+  return <div className="grid justify-items-start gap-2 rounded-2xl border border-dashed border-slate-300 bg-white p-5 dark:border-neutral-700 dark:bg-neutral-900">
+    <CalendarDays size={24} className="text-[#327691] dark:text-sky-300" aria-hidden="true" />
+    <p className="text-sm font-semibold">Belum ada katalog yang dipublikasikan.</p>
+    <Link href={portal === "owner" ? "/owner/armada" : "/admin/produk"} className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3 text-sm font-bold dark:border-neutral-700">Buka daftar publikasi</Link>
+  </div>;
 }

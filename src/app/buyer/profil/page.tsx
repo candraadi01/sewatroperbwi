@@ -1,6 +1,7 @@
 import { requireBuyer } from "@/lib/auth/helpers";
 import { BuyerPortalLayout } from "@/components/layout/BuyerPortalLayout";
 import { BuyerProfileClient } from "./BuyerProfileClient";
+import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 
 export const metadata = {
   title: "Profil Akun | Portal Pelanggan Sewa Trooper BWI",
@@ -12,7 +13,7 @@ export default async function BuyerProfilPage() {
 
   return (
     <BuyerPortalLayout user={user} activeMenu="profil">
-      <BuyerProfileClient user={user} />
+      <div className="space-y-5"><BuyerProfileClient user={user} /><ChangePasswordForm /></div>
     </BuyerPortalLayout>
   );
 }

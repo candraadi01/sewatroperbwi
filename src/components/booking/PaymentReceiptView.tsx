@@ -15,7 +15,7 @@ export function PaymentReceiptView({ booking, payments, backUrl = "/buyer/pesana
 }) {
   const { received, remaining, sandbox } = summarizeVerifiedPayments(booking.total_amount, payments);
   const verified = payments.length > 0;
-  const status = !verified ? "Belum terverifikasi" : remaining > 0 ? "Dibayar sebagian" : "Lunas";
+  const status = sandbox ? "Uji coba" : !verified ? "Belum terverifikasi" : remaining > 0 ? "Dibayar sebagian" : "Lunas";
   return (
     <main className="min-h-screen bg-[#f4f7f9] px-4 py-6 text-slate-900 sm:py-10 print:min-h-0 print:bg-white print:p-0">
       <div className="mx-auto max-w-2xl space-y-3">
@@ -30,10 +30,10 @@ export function PaymentReceiptView({ booking, payments, backUrl = "/buyer/pesana
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{verified ? "Nota pembayaran" : "Ringkasan tagihan"}</h1>
               <p className="mt-1 break-all font-mono text-xs text-slate-600">{booking.id}</p>
             </div>
-            <span className={`rounded-full px-3 py-1 text-xs font-bold ${verified && remaining === 0 ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>{status}</span>
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${!sandbox && verified && remaining === 0 ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>{status}</span>
           </header>
           <div className="space-y-5 p-5 sm:p-8">
-            {sandbox && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">Simulasi Midtrans Sandbox</p>}
+            {sandbox && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">Transaksi bertanda uji coba tidak memindahkan dana.</p>}
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div className="sm:col-span-2"><dt className="text-xs text-slate-600">Paket</dt><dd className="font-bold">{booking.product_name}</dd></div>
               <div><dt className="text-xs text-slate-600">Pemesan</dt><dd className="break-words font-semibold">{booking.contact_name}</dd></div>
@@ -45,7 +45,7 @@ export function PaymentReceiptView({ booking, payments, backUrl = "/buyer/pesana
                 <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
                   {payments.map((payment) => <li key={payment.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-3 sm:px-4 print:break-inside-avoid">
                     <div className="min-w-0 flex-[1_1_12rem]">
-                      <p className="text-sm font-bold">{paymentNames[payment.purpose]}{payment.environment === "sandbox" ? " (Simulasi)" : ""}</p>
+                      <p className="text-sm font-bold">{paymentNames[payment.purpose]}{payment.environment === "sandbox" && " · Uji coba"}</p>
                       <p className="mt-1 text-xs text-slate-600">{transactionDate.format(new Date(payment.recordedAt))} WIB</p>
                       <p className="break-all text-xs text-slate-600">Ref. {payment.orderId}</p>
                     </div>

@@ -12,12 +12,13 @@ import {
   Clock, 
   MapPin, 
   Sparkles, 
-  Calendar,
   Layers,
-  Eye
+  Eye,
+  Palette
 } from "lucide-react";
 import { PickupAreasLink } from "./PickupAreasLink";
 import { TimeListEditor } from "./TimeListEditor";
+import { ScheduleCalendarManager } from "./ScheduleCalendarManager";
 import { CoordinateMapPicker } from "./CoordinateMapPicker";
 import { resolveProductCoordinates } from "@/lib/utils/destinations";
 import { formatIDR } from "@/lib/utils/currency";
@@ -56,11 +57,12 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
     selected.driver_included !== undefined ? Boolean(selected.driver_included) : true
   );
   const [coverUrl, setCoverUrl] = useState<string>(String(selected.cover_image_url || ""));
+  const [routeName, setRouteName] = useState(String(selected.route_name ?? ""));
+  const [bestSeller, setBestSeller] = useState(selected.is_best_seller === true);
+  const [departureTimes, setDepartureTimes] = useState(String(selected.default_start_time || "08:00"));
   const [mapOpen, setMapOpen] = useState(false);
   const fallbackCoord = resolveProductCoordinates(selected as unknown as Product);
-  const catalogDestinations = Array.isArray(selected.destinations)
-    ? selected.destinations.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
-    : [];
+  const settingsLinkClass = "inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-[#255b70] hover:bg-sky-50 dark:border-slate-600 dark:text-sky-100 dark:hover:bg-slate-800";
   const [latitude, setLatitude] = useState<string>(
     selected.latitude !== undefined && selected.latitude !== null && selected.latitude !== ""
       ? String(selected.latitude)
@@ -117,13 +119,6 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#e4ebef] bg-white px-3.5 py-3 sm:px-5 dark:border-neutral-800 dark:bg-neutral-900">
-        {Boolean(selected.id) && <Link href={`/admin/warna-armada?kind=${selected.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(selected.fleet_vehicle_id ?? selected.id))}`}
-          className="inline-flex min-h-11 items-center rounded-xl border border-[#b8d5e2] bg-[#edf6f9] px-3 text-sm font-semibold text-[#255b70] hover:bg-[#dceef4] dark:border-slate-600 dark:bg-slate-800 dark:text-sky-100">Atur warna</Link>}
-        {Boolean(selected.id) && <PickupAreasLink productId={String(selected.id)} />}
-        {Boolean(selected.id) && <Link href={`/admin/jadwal?catalogId=${selected.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#b8d5e2] bg-[#edf6f9] px-3 text-sm font-semibold text-[#255b70] hover:bg-[#dceef4] dark:border-slate-600 dark:bg-slate-800 dark:text-sky-100"><Calendar size={16} aria-hidden="true" /> Atur jadwal</Link>}
-      </div>
-
       <div className="flex items-center gap-3 border-b border-[#e4ebef] bg-slate-50/70 px-3.5 py-3 sm:px-5 dark:border-neutral-800 dark:bg-neutral-800/40">
         <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-slate-200 sm:size-20">
           <Image src={coverUrl || "/images/landing/tour-trooper-baluran-savana.jpg"} alt="" fill sizes="80px" className="object-cover" />
@@ -131,7 +126,9 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         <div className="min-w-0">
           <p className="text-xs font-semibold text-[#327691] dark:text-sky-300">Pratinjau katalog</p>
           <p className="line-clamp-2 font-bold text-slate-900 dark:text-neutral-100">{name || "Nama paket"}</p>
+          {routeName.trim() && <p className="flex items-start gap-1.5 break-words text-xs text-slate-600 dark:text-neutral-300"><MapPin size={14} className="shrink-0 text-amber-700" aria-hidden="true" />{routeName.trim()}</p>}
           <p className="text-sm font-semibold text-slate-700 dark:text-neutral-200">{price > 0 ? formatIDR(price) + " / Jeep" : "Tarif belum diisi"}</p>
+          {bestSeller && <span className="inline-block rounded bg-red-700 px-2 py-0.5 text-xs font-bold text-white">Best Seller</span>}
         </div>
       </div>
 
@@ -240,6 +237,16 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 </select>
 
               </div>
+
+              <label className="flex min-h-11 items-center gap-3 self-start rounded-xl border border-slate-200 px-3 text-sm font-semibold dark:border-neutral-700">
+                <input type="checkbox" name="is_best_seller" checked={bestSeller} onChange={(event) => setBestSeller(event.target.checked)} className="size-5" />
+                Tampilkan pita Best Seller
+              </label>
+              {Boolean(selected.id) && <div className="md:col-span-2">
+                <Link href={`/admin/warna-armada?kind=${selected.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(selected.fleet_vehicle_id ?? selected.id))}`} className={settingsLinkClass}>
+                  <Palette size={16} aria-hidden="true" /> Atur warna Jeep
+                </Link>
+              </div>}
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
@@ -378,43 +385,38 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         <div data-editor-tab="schedule" hidden={activeTab !== "schedule"} className="space-y-4">
 
             {/* Modul Tambah-Tambah Jam Keberangkatan */}
-            <div className="space-y-2">
+            <div className="space-y-2" hidden={Boolean(selected.id)}>
               <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
                 <Clock size={14} className="text-[#327691]" />
                 Jam berangkat (WIB)
               </label>
-              <TimeListEditor
+              {!selected.id ? <TimeListEditor
                 name="default_start_time"
                 initialValue={String(selected.default_start_time || "08:00")}
-              />
+              /> : <input type="hidden" name="default_start_time" value="08:00" />}
             </div>
 
         </div>
 
         {/* ================= TAB 4: RUTE & PENJEMPUTAN ================= */}
         <div data-editor-tab="route" hidden={activeTab !== "route"} className="space-y-4">
-            {!selected.id && <p className="text-sm text-slate-600 dark:text-neutral-400">Simpan paket untuk mengatur area jemput dan tarif.</p>}
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {catalogDestinations.length > 0 ? (
-                <div className="space-y-1.5 md:col-span-2">
-                  <p className="text-sm font-semibold">Destinasi di katalog</p>
-                  <p className="text-sm text-slate-600 dark:text-neutral-300">{catalogDestinations.join(" · ")}</p>
-                  <input type="hidden" name="route_name" value={String(selected.route_name ?? "")} />
-                </div>
-              ) : <div className="space-y-1.5 md:col-span-2">
+              <div className="space-y-1.5 md:col-span-2">
                 <label htmlFor="trip-route" className="block text-sm font-semibold">
-                  Destinasi atau rute
+                  <span className="flex items-center gap-2"><MapPin size={16} aria-hidden="true" /> Lokasi yang tampil di kartu paket</span>
                 </label>
                 <input
                   type="text"
                   id="trip-route"
                   name="route_name"
-                  defaultValue={String(selected.route_name || "")}
-                  placeholder="Contoh: TN Baluran, Savana Bekol & Pantai Bama"
+                  value={routeName}
+                  onChange={(event) => setRouteName(event.target.value)}
+                  maxLength={500}
+                  placeholder="Contoh: Taman Nasional Baluran"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-              </div>}
+                <p className="text-xs text-slate-600 dark:text-neutral-300">Teks ini tampil di samping ikon pin, misalnya di beranda.</p>
+              </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="trip-lead-time" className="block text-sm font-semibold">
@@ -432,6 +434,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               </div>
             </div>
 
+            {selected.id ? <PickupAreasLink productId={String(selected.id)} /> : <p className="text-sm text-slate-600 dark:text-neutral-400">Simpan paket untuk mengatur area jemput dan tarif.</p>}
             <details className="rounded-xl border border-slate-200 px-3 dark:border-neutral-700" onToggle={(event) => setMapOpen(event.currentTarget.open)}>
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
                 <MapPin size={15} aria-hidden="true" /> Lokasi di peta katalog
@@ -528,7 +531,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         )}
 
         {/* 4. Footer Form: Tombol Simpan & Batal */}
-        <div className="pt-4 border-t border-slate-200 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-end gap-3">
+        {(!selected.id || activeTab !== "schedule") && <div className="pt-4 border-t border-slate-200 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-end gap-3">
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button
               type="button"
@@ -547,8 +550,16 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               <span>{busy ? "Menyimpan Data..." : "Simpan paket"}</span>
             </button>
           </div>
-        </div>
+        </div>}
       </form>
+      {activeTab === "schedule" && Boolean(selected.id) && (
+        <div className="border-t border-slate-200 p-3.5 sm:p-5 dark:border-neutral-700">
+          {selected.status === "active" && selected.is_owner_approved === true && selected.is_sample_data === false ? (
+            <ScheduleCalendarManager packageId={String(selected.id)} packageName={String(selected.name)}
+              defaultStartTime={departureTimes} onDepartureSaved={setDepartureTimes} />
+          ) : <p className="text-sm text-slate-600 dark:text-neutral-300">Aktifkan paket dan setujui harga serta layanan untuk mengatur jadwal.</p>}
+        </div>
+      )}
     </section>
   );
 }

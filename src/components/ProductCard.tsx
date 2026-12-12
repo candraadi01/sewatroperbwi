@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MapPin, Clock, Check, Users } from "lucide-react";
+import { ArrowRight, MapPin, Clock, Check, Users, Pencil } from "lucide-react";
 import type { Product } from "@/types/database";
 import { formatIDR } from "@/lib/utils/currency";
 import { getProductDestinationPoints } from "@/lib/utils/destinations";
@@ -22,7 +22,7 @@ export function ProductCard({
   isClosed = false,
   compact = false,
   readOnly = false,
-  needsConfirmation = false,
+  onEdit,
 }: {
   product: Product;
   date?: string;
@@ -32,6 +32,7 @@ export function ProductCard({
   compact?: boolean;
   readOnly?: boolean;
   needsConfirmation?: boolean;
+  onEdit?: () => void;
 }) {
   const { language, t } = useLanguage();
   const query = new URLSearchParams();
@@ -52,6 +53,7 @@ export function ProductCard({
       : `1 ${t("duration_day", "Hari")}`);
   const capacityDisplay = t("guest_capacity", "Max {n} Orang").replace("{n}", String(p.passenger_capacity || 6));
   const destinationPoints = getProductDestinationPoints(p);
+  const cardLocation = p.route_name?.trim() || destinationPoints[0]?.name;
   const listedPrice = p.base_price ?? 0;
   const finalPrice = listedPrice > 0 ? listedPrice : 750000;
   const showRibbon = !isClosed && p.is_best_seller;
@@ -59,16 +61,17 @@ export function ProductCard({
   if (compact) return (
     <article className={`${styles.compactCard} ${styles.compactProduct}`}>
       {showRibbon && <span className={styles.bestSellerRibbon}><span><b>Best Seller</b></span></span>}
-      <Link href={productUrl} className={styles.compactPhoto} aria-label={p.name}>
+      <div className={styles.compactPhoto}>
+        {!onEdit && <Link href={productUrl} className="absolute inset-0 z-10" aria-label={p.name} />}
         <Image src={mainImage} alt="" fill sizes="(max-width: 600px) 34vw, (max-width: 1000px) 45vw, 28vw"
           className="object-cover" unoptimized={mainImage.startsWith("https://") && !mainImage.startsWith("https://res.cloudinary.com/")} />
         {!showRibbon && badgeText && badgeText !== p.name &&
           <span className={styles.photoBadge}>{badgeText}</span>}
-      </Link>
+      </div>
       <div className={styles.compactBody}>
-        <h3><Link href={productUrl}>{p.name}</Link></h3>
+        <h3>{onEdit ? p.name : <Link href={productUrl}>{p.name}</Link>}</h3>
         <div className={styles.compactMeta}>
-          {destinationPoints[0] && <span><MapPin size={14} aria-hidden="true" />{destinationPoints[0].name}</span>}
+          {cardLocation && <span><MapPin size={14} aria-hidden="true" />{cardLocation}</span>}
           <span><Clock size={14} aria-hidden="true" />{durationDisplay}</span>
         </div>
         <div className={styles.compactActions}>
@@ -76,9 +79,11 @@ export function ProductCard({
             {listedPrice > 0 && <small>*{t("price_starting_from", "Mulai")}</small>}
             <strong>{listedPrice > 0 ? <span className={styles.compactPrice}>{formatIDR(listedPrice)}<span className={styles.compactPriceUnit}>{t("per_jeep", " / Jeep")}</span></span> : t("price_check", "Cek tarif")}</strong>
           </div>
-          <Link className={styles.primary} href={productUrl} aria-label={`Lihat ${p.name}`}>
+          {onEdit ? <button type="button" className={styles.primary} onClick={onEdit} aria-label={`Edit paket ${p.name}`}>
+            <Pencil size={14} aria-hidden="true" /> Edit paket
+          </button> : <Link className={styles.primary} href={productUrl} aria-label={`Lihat ${p.name}`}>
             {isClosed || readOnly ? (language === "id" ? "Detail" : t("buyer_btn_detail", "Detail")) : (language === "id" ? "Booking" : t("tour_book_btn", "Booking"))} <ArrowRight size={14} />
-          </Link>
+          </Link>}
         </div>
       </div>
     </article>

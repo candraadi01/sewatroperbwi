@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, Plus, X, Sparkles, Check } from "lucide-react";
+import { Clock, Plus, X, Sparkles } from "lucide-react";
 
 interface TimeListEditorProps {
   name: string;
   initialValue?: string;
+  compact?: boolean;
 }
 
-export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorProps) {
+export function TimeListEditor({ name, initialValue = "08:00", compact = false }: TimeListEditorProps) {
   // Parse initial string into clean array of HH:MM
   const parseTimes = (raw: string): string[] => {
     if (!raw) return ["08:00"];
@@ -60,7 +61,7 @@ export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorP
   const serialized = times.join(", ");
 
   return (
-    <div className="space-y-3 p-4 rounded-2xl bg-[#f8fafc] dark:bg-neutral-800/80 border border-[#e2e8f0] dark:border-neutral-700">
+    <div className="space-y-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 dark:border-neutral-700 dark:bg-neutral-800/80">
       {/* Hidden input to ensure FormData gets the comma-separated times */}
       <input type="hidden" name={name} value={serialized} />
 
@@ -89,8 +90,8 @@ export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorP
               <button
                 type="button"
                 onClick={() => removeTime(t)}
-                title={`Hapus ${t} WIB`}
-                className="w-4 h-4 rounded-full hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950 flex items-center justify-center transition cursor-pointer ml-0.5 text-slate-400 group-hover:text-slate-600"
+                aria-label={`Hapus ${t} WIB`}
+                className="grid size-11 place-items-center rounded-lg text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:text-slate-300"
               >
                 <X size={11} strokeWidth={2.5} />
               </button>
@@ -100,19 +101,20 @@ export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorP
       </div>
 
       {/* Input Tambah Jam Manual */}
-      <div className="flex items-center gap-2 pt-1">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
           <input
             type="time"
+            aria-label="Jam baru dalam WIB"
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
-            className="w-full bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
+            className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold dark:border-neutral-700 dark:bg-neutral-900"
           />
         </div>
         <button
           type="button"
           onClick={() => addTime(inputVal)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#327691] hover:bg-[#263b46] active:bg-[#1b2a32] text-white text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#327691] px-3 text-xs font-bold text-white hover:bg-[#263b46]"
         >
           <Plus size={14} strokeWidth={2.5} />
           <span>Tambah Jam</span>
@@ -126,7 +128,7 @@ export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorP
       )}
 
       {/* Preset Cepat Populer */}
-      <div className="pt-2 border-t border-slate-200/80 dark:border-neutral-700/80">
+      {!compact && <div className="pt-2 border-t border-slate-200/80 dark:border-neutral-700/80">
         <span className="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
           <Sparkles size={11} className="text-[#327691]" />
           Tambah Cepat Dari Preset Wisata:
@@ -151,10 +153,10 @@ export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorP
             );
           })}
         </div>
-      </div>
+      </div>}
 
       {/* Live Preview Dropdown untuk Buyer */}
-      <div className="pt-2.5 border-t border-slate-200/80 dark:border-neutral-700/80">
+      {!compact && <div className="pt-2.5 border-t border-slate-200/80 dark:border-neutral-700/80">
         <span className="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
           Tampilan Dropdown di Halaman Buyer:
         </span>
@@ -173,7 +175,7 @@ export function TimeListEditor({ name, initialValue = "08:00" }: TimeListEditorP
         <p className="text-[10px] text-slate-400 mt-1 italic">
           *Calon penyewa (buyer) akan memilih jam dari daftar dropdown di atas saat memesan.
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

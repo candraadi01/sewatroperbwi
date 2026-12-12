@@ -1,11 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, Check, X } from "lucide-react";
 import { saveVehicleCalendar } from "@/app/fleet-actions";
 
 type Day = { service_date: string; kind: string; note: string };
 const status: Record<string,string> = { available: "Tersedia", booking: "Dipesan", offline: "Sewa offline", personal: "Penggunaan pribadi", maintenance: "Perawatan" };
-const field = "min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3";
+const field = "mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2.5 dark:border-neutral-700 dark:bg-neutral-800";
+const dayDate = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const wideCalendar = "(min-width: 80rem)";
+const tones = {
+  available: { label: "Tersedia", dot: "bg-emerald-500", text: "text-emerald-800 dark:text-emerald-300", fill: "bg-emerald-50/70 dark:bg-emerald-950/30" },
+  booking: { label: "Dipesan", dot: "bg-sky-500", text: "text-sky-800 dark:text-sky-300", fill: "bg-sky-50 dark:bg-sky-950/50" },
+  closed: { label: "Tidak tersedia", dot: "bg-amber-500", text: "text-amber-900 dark:text-amber-300", fill: "bg-amber-50 dark:bg-amber-950/40" },
+};
 
 export function FleetCalendar({ catalogId, portal, month, days, today }: {
   catalogId: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string;
@@ -17,39 +25,62 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
   const count = new Date(Date.UTC(monthDate.getUTCFullYear(),monthDate.getUTCMonth()+1,0)).getUTCDate();
   const lookup = new Map(days.map(day => [day.service_date, day]));
   const day = lookup.get(selected);
-  const options = (suffix: string) => <form action={saveVehicleCalendar} key={selected + suffix} className="space-y-3">
+  useEffect(() => {
+    const media = window.matchMedia(wideCalendar);
+    const closeOnWide = (event: MediaQueryListEvent) => { if (event.matches) panel.current?.close(); };
+    media.addEventListener("change", closeOnWide);
+    return () => media.removeEventListener("change", closeOnWide);
+  }, []);
+
+  const options = (suffix: string) => <form action={saveVehicleCalendar} key={selected + suffix} onSubmit={suffix === "mobile" ? () => panel.current?.close() : undefined} className="space-y-3">
     <input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
-    <h3 className="font-bold">{selected || "Pilih tanggal"}</h3>
-    <p className="text-sm">{selected ? status[day?.kind ?? "available"] : "Pilih hari untuk melihat atau mengubah jadwal."}</p>
-    {day?.note && <p className="text-sm">{day.note}</p>}
+    <h3 className="font-bold">{selected ? dayDate.format(new Date(`${selected}T00:00:00Z`)) : "Pilih tanggal"}</h3>
+    <p className="text-sm text-slate-600 dark:text-neutral-300">{selected ? status[day?.kind ?? "available"] : "Pilih tanggal pada kalender untuk mengatur ketersediaan."}</p>
+    {day?.note && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-sm dark:bg-neutral-800">{day.note}</p>}
     {selected && selected >= today && day?.kind !== "booking" && <>
-      <label className="block text-sm">Tanggal mulai<input className={field} type="date" name="start" min={today} defaultValue={selected} required /></label>
-      <label className="block text-sm">Tanggal akhir<input className={field} type="date" name="end" min={selected} defaultValue={selected} required /></label>
-      <label className="block text-sm">Ketersediaan<select className={field} name="kind" defaultValue={day?.kind ?? "available"}>
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-1 2xl:grid-cols-2">
+        <label className="min-w-0 text-xs font-semibold">Mulai<input className={field + " text-sm"} type="date" name="start" min={today} max="2099-12-31" defaultValue={selected} required onChange={(event) => {
+          const end = event.currentTarget.form?.elements.namedItem("end");
+          if (!(end instanceof HTMLInputElement)) return;
+          end.min = event.currentTarget.value || today;
+          if (end.value < end.min) end.value = end.min;
+        }} /></label>
+        <label className="min-w-0 text-xs font-semibold">Sampai<input className={field + " text-sm"} type="date" name="end" min={selected} max="2099-12-31" defaultValue={selected} required /></label>
+      </div>
+      <label className="block text-xs font-semibold">Ketersediaan<select className={field + " text-sm"} name="kind" defaultValue={day?.kind ?? "available"}>
         {Object.entries(status).filter(([key])=>key!=="booking").map(([key,label])=><option key={key} value={key}>{label}</option>)}
       </select></label>
-      <details><summary className="cursor-pointer text-sm">Catatan</summary><textarea className={field} name="note" rows={3} maxLength={500} defaultValue={day?.note ?? ""} /></details>
-      <button className="min-h-11 w-full rounded-xl bg-amber-400 px-4 font-semibold text-slate-950">Simpan jadwal</button>
+      <details><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[#255f74] dark:text-sky-200">Catatan</summary><textarea aria-label="Catatan jadwal" className={field + " py-2 text-sm"} name="note" rows={3} maxLength={500} defaultValue={day?.note ?? ""} /></details>
+      <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#256278] px-4 text-sm font-bold text-white hover:bg-[#1b4d60]"><Check size={16} aria-hidden="true" /> Simpan jadwal</button>
     </>}
   </form>;
-  return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
-    <section className="rounded-2xl border border-slate-300 p-3 sm:p-5" aria-label="Kalender katalog">
-      <div className="mb-3 flex flex-wrap gap-3 text-xs"><span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-950">Tersedia</span><span className="rounded-md bg-sky-100 px-2 py-1 text-sky-900">Dipesan</span><span className="rounded-md bg-amber-100 px-2 py-1 text-amber-950">Tidak tersedia</span></div>
-      <div className="grid grid-cols-7 gap-1 sm:gap-2">
-        {["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(name => <div key={name} className="text-center text-xs font-semibold">{name}</div>)}
+  return <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-4 dark:border-neutral-800 dark:bg-neutral-900" aria-label="Kalender katalog">
+      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 border-b border-slate-100 pb-3 text-xs font-semibold dark:border-neutral-800">
+        {Object.values(tones).map(({ label, dot, text }) => <span key={label} className={`inline-flex items-center gap-1.5 ${text}`}><span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />{label}</span>)}
+      </div>
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+        {["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(name => <div key={name} className="py-1 text-center text-xs font-semibold text-slate-600 dark:text-neutral-300">{name}</div>)}
         {Array.from({ length:firstDay },(_,index)=><div key={"empty"+index} />)}
         {Array.from({ length:count },(_,index)=>{
           const number=index+1, iso=month+"-"+String(number).padStart(2,"0");
-          const kind=lookup.get(iso)?.kind ?? "available";
-          return <button key={iso} type="button" onClick={()=>{ select(iso); if (window.matchMedia("(max-width: 1023px)").matches) panel.current?.showModal(); }}
-            aria-label={iso+" "+status[kind]} aria-pressed={iso===selected}
-            className={"min-h-11 rounded-lg border text-sm font-semibold "+(kind==="booking"?"bg-sky-100 text-sky-900":kind==="available"?"bg-emerald-50 text-emerald-950":"bg-amber-100 text-amber-950")}>{number}</button>;
+          const kind = lookup.get(iso)?.kind ?? "available";
+          const tone = kind === "available" || kind === "booking" ? tones[kind] : tones.closed;
+          return <button key={iso} type="button" onClick={() => { select(iso); if (!window.matchMedia(wideCalendar).matches) panel.current?.showModal(); }}
+            aria-label={`${dayDate.format(new Date(`${iso}T00:00:00Z`))}, ${status[kind] ?? tone.label}`} aria-pressed={iso === selected} aria-current={iso === today ? "date" : undefined}
+            className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border text-xs font-bold tabular-nums hover:border-[#327691] sm:min-h-14 sm:text-sm ${tone.fill} ${tone.text} ${iso === selected || iso === today ? "border-[#327691] dark:border-sky-400" : "border-transparent"} ${iso === selected ? "ring-1 ring-inset ring-[#327691] dark:ring-sky-400" : ""}`}>
+            {number}<span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+          </button>;
         })}
       </div>
     </section>
-    <aside className="hidden rounded-2xl border border-slate-300 p-5 lg:block">{options("desktop")}</aside>
-    <dialog ref={panel} aria-label="Pengaturan tanggal katalog" className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none rounded-t-2xl bg-white p-5 text-slate-950 backdrop:bg-black/60 lg:hidden">
-      <button type="button" onClick={()=>panel.current?.close()} className="mb-3 min-h-11 rounded-xl border px-4 text-sm">Tutup</button>{options("mobile")}
+    <aside className="hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs xl:block dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="mb-3 grid size-10 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><CalendarDays size={20} aria-hidden="true" /></div>
+      {options("desktop")}
+    </aside>
+    <dialog ref={panel} aria-label="Pengaturan tanggal katalog" className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[85dvh] w-full max-w-xl rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-slate-950 backdrop:bg-black/60 dark:bg-neutral-900 dark:text-white">
+      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-neutral-800"><p className="text-xs font-bold text-slate-600 dark:text-neutral-300">Ketersediaan armada</p><button type="button" onClick={() => panel.current?.close()} className="grid size-11 place-items-center rounded-xl border border-slate-200 dark:border-neutral-700" aria-label="Tutup pengaturan tanggal"><X size={19} aria-hidden="true" /></button></div>
+      {options("mobile")}
     </dialog>
   </div>;
 }

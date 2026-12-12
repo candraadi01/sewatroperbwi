@@ -24,10 +24,18 @@ export default async function LoginPage() {
 
   return (
     <main className="grid min-h-svh bg-[#f6f6f3] text-[#192127] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <aside className="relative isolate flex min-h-24 flex-col justify-between overflow-hidden bg-[#172026] px-5 py-5 text-white sm:px-9 lg:min-h-svh lg:p-12">
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#12191e,transparent_60%),url('/images/landing/cinematic-banyuwangi.webp')] bg-cover bg-center opacity-75" />
-        <Link href="/" aria-label="Sewa Trooper Banyuwangi"><TrooperBrand /></Link>
-        <p className="hidden max-w-md text-4xl font-bold tracking-tight lg:block">Jelajahi Banyuwangi dengan Jeep Trooper.</p>
+      <aside className="relative isolate min-h-24 overflow-hidden bg-[#172026] px-5 py-5 text-white sm:px-9 lg:sticky lg:top-0 lg:grid lg:h-svh lg:grid-rows-[auto_1fr] lg:self-start lg:px-[clamp(2rem,4vw,4rem)] lg:py-[clamp(1.5rem,5vh,3.75rem)]">
+        <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[url('/images/landing/cinematic-banyuwangi.webp')] bg-cover bg-center" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-r from-[#10171e]/95 via-[#10171e]/70 to-[#10171e]/30" />
+        <Link href="/" aria-label="Sewa Trooper Banyuwangi" className="w-fit"><TrooperBrand /></Link>
+        <div className="hidden max-w-lg self-center pb-[6vh] lg:block">
+          <p className="text-[clamp(2rem,4vw,4.5rem)] leading-[1.05] font-extrabold tracking-tight text-balance">
+            Jelajahi Banyuwangi dengan <span className="text-[#f6ca63]">Jeep Trooper.</span>
+          </p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/85 xl:text-base">
+            Dari Kawah Ijen hingga Savana Baluran, pilih rute dan rencanakan perjalanan bersama driver lokal.
+          </p>
+        </div>
       </aside>
       <div className="flex justify-center px-5 py-7 sm:px-9 sm:py-12 lg:items-center">
         <div className="w-full max-w-md">

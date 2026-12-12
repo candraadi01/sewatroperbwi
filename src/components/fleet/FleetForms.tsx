@@ -1,102 +1,164 @@
 import Image from "next/image";
 import Link from "next/link";
-import { CarFront, ChevronDown, ClipboardCheck } from "lucide-react";
+import { CalendarDays, CarFront, ChevronDown, ClipboardCheck, Clock3, MapPin, Palette, Pencil, Plus, Users } from "lucide-react";
 import { reviewFleetVehicle, saveOwnerVehicle } from "@/app/fleet-actions";
 import { formatIDR } from "@/lib/utils/currency";
+import { OwnerFleetDialog } from "./OwnerFleetDialog";
 
 type VehicleDetails = { name: string; model: string; seats: number; photo: string; description: string; facilities: string; owner_base_price: number; rental_hours: number; driver_included: boolean; sale_price?: number };
 export type FleetVehicle = { id: string; draft: VehicleDetails; published: VehicleDetails | null; publication_status: string; rejection_reason: string | null; is_fixture: boolean; ownerName?: string | null; updated_at?: string };
-const status: Record<string,string> = { draft: "Draf", pending: "Menunggu peninjauan", published: "Disetujui", rejected: "Ditolak", inactive: "Nonaktif" };
-const button = "min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold";
-const primary = "min-h-11 rounded-xl bg-amber-400 px-4 text-sm font-semibold text-slate-950";
-const input = "min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2";
-const panel = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900 sm:p-5";
+const status: Record<string,string> = { draft: "Draf", pending: "Menunggu peninjauan", published: "Terbit", rejected: "Ditolak", inactive: "Nonaktif" };
+const tones: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  published: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  rejected: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+};
+const neutral = "bg-slate-100 text-slate-700 dark:bg-neutral-800 dark:text-neutral-200";
+const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-100 dark:border-neutral-700 dark:hover:bg-neutral-800";
+const compactButton = "inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-slate-300 px-1 text-xs font-semibold hover:bg-slate-100 dark:border-neutral-700 dark:hover:bg-neutral-800";
+const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 text-sm font-bold text-white hover:bg-[#23566c]";
+const danger = button + " text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40";
+const input = "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900";
+const card = "min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-neutral-700 dark:bg-neutral-900";
+const panel = card + " p-4 sm:p-5";
+const cardGrid = "grid items-start gap-3 md:grid-cols-2 sm:gap-4";
 const wibDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 
 export function FleetForms({ vehicles, admin, result }: { vehicles: FleetVehicle[]; admin?: boolean; result?: string }) {
+  if (!admin) return <OwnerFleet vehicles={vehicles} result={result} />;
   const pending = vehicles.filter((vehicle) => vehicle.publication_status === "pending");
   const others = vehicles.filter((vehicle) => vehicle.publication_status !== "pending" && (vehicle.publication_status !== "draft" || !!vehicle.published));
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <header>
-        <h1 className="heading-1">{admin ? "Publikasi Armada" : "Armada saya"}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-neutral-300">{admin ? "Tinjau pengajuan Owner, sesuaikan isi katalog, dan tetapkan harga jual sebelum terbit." : "Simpan draf atau ajukan kendaraan untuk ditinjau Admin."}</p>
+        <h1 className="heading-1">Publikasi Armada</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-neutral-300">Tinjau pengajuan Owner, sesuaikan isi katalog, dan tetapkan harga jual sebelum terbit.</p>
       </header>
       {result && <p role="status" className="rounded-xl border border-slate-300 px-4 py-3 text-sm">{result === "saved" ? "Perubahan tersimpan." : "Perubahan ditolak. Periksa data dan status publikasi."}</p>}
-      {!admin && <details className={panel}><summary className="cursor-pointer font-semibold">Tambah kendaraan</summary><VehicleForm /></details>}
-      {admin && (
-        <section aria-labelledby="pending-fleet" className="space-y-3">
-          <h2 id="pending-fleet" className="flex items-center gap-2 text-lg font-bold"><ClipboardCheck size={19} aria-hidden="true" /> Pengajuan Owner <span className="rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-900">{pending.length}</span></h2>
-          {pending.length ? pending.map((vehicle) => <VehicleReviewCard key={vehicle.id} vehicle={vehicle} admin />) : <p className={panel + " text-sm"}>Belum ada pengajuan yang menunggu peninjauan.</p>}
-        </section>
-      )}
-      <section className="space-y-3" aria-label={admin ? "Riwayat publikasi" : "Daftar kendaraan"}>
-        {admin && <h2 className="text-lg font-bold">Armada dan riwayat publikasi</h2>}
-        {(admin ? others : vehicles).map((vehicle) => <VehicleReviewCard key={vehicle.id} vehicle={vehicle} admin={admin} />)}
-        {(admin ? others : vehicles).length === 0 && <p className={panel + " text-sm"}>Belum ada kendaraan di daftar ini.</p>}
+      <section aria-labelledby="pending-fleet" className="space-y-3">
+        <h2 id="pending-fleet" className="flex items-center gap-2 text-lg font-bold"><ClipboardCheck size={19} aria-hidden="true" /> Pengajuan Owner <span className="rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-900">{pending.length}</span></h2>
+        {pending.length ? <div className={cardGrid}>{pending.map((vehicle) => <VehicleReviewCard key={vehicle.id} vehicle={vehicle} />)}</div>
+          : <p className={panel + " text-sm"}>Belum ada pengajuan yang menunggu peninjauan.</p>}
+      </section>
+      <section className="space-y-3" aria-label="Riwayat publikasi">
+        <h2 className="text-lg font-bold">Armada dan riwayat publikasi</h2>
+        {others.length ? <div className={cardGrid}>{others.map((vehicle) => <VehicleReviewCard key={vehicle.id} vehicle={vehicle} />)}</div>
+          : <p className={panel + " text-sm"}>Belum ada kendaraan di daftar ini.</p>}
       </section>
     </div>
   );
 }
 
-function VehicleReviewCard({ vehicle, admin }: { vehicle: FleetVehicle; admin?: boolean }) {
+function VehiclePhoto({ photo, sizes, className }: { photo: string; sizes: string; className: string }) {
+  return (
+    <div className={`relative grid shrink-0 place-items-center overflow-hidden bg-[#e9f3f7] text-[#327691] dark:bg-slate-800 dark:text-sky-300 ${className}`}>
+      {/^(?:\/images\/[\w/.-]+|https:\/\/[^\s]+)$/.test(photo)
+        ? <Image src={photo} alt="" fill sizes={sizes} className="object-cover" referrerPolicy="no-referrer" unoptimized />
+        : <CarFront size={24} aria-hidden="true" />}
+    </div>
+  );
+}
+
+function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: string }) {
+  return (
+    <section className="mx-auto max-w-6xl space-y-3 sm:space-y-4" aria-labelledby="owner-fleet-title">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 id="owner-fleet-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Armada saya</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-neutral-300">{vehicles.length} kendaraan · {vehicles.filter((vehicle) => vehicle.published).length} terbit</p>
+        </div>
+        <OwnerFleetDialog key={vehicles.length} title="Tambah kendaraan" invalid={result === "invalid"} trigger={<><Plus size={17} aria-hidden="true" /> Tambah kendaraan</>} className={primary}><VehicleForm /></OwnerFleetDialog>
+      </header>
+      {result && <p role="status" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-neutral-800 dark:bg-neutral-900">{result === "saved" ? "Perubahan tersimpan." : "Perubahan belum tersimpan. Periksa data armada."}</p>}
+      {vehicles.length ? <div className="grid gap-2.5 min-[370px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+        {vehicles.map((vehicle) => {
+          const { draft, published } = vehicle;
+          const id = encodeURIComponent(vehicle.id);
+          return <article key={vehicle.id} className={`${card} flex flex-col`}>
+            <VehiclePhoto photo={draft.photo} sizes="(min-width: 1280px) 340px, (min-width: 370px) 50vw, 100vw" className="aspect-[16/9] w-full" />
+            <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-3 sm:p-4">
+              <div className="min-w-0">
+                <span className={`inline-block rounded-full px-2 py-1 text-[10px] leading-tight font-bold sm:text-xs ${tones[vehicle.publication_status] ?? neutral}`}>{status[vehicle.publication_status] ?? vehicle.publication_status}</span>
+                <h2 className="mt-1.5 wrap-break-word text-sm leading-tight font-extrabold sm:text-lg">{draft.name}</h2>
+                <p className="mt-0.5 wrap-break-word text-xs text-slate-600 dark:text-neutral-300">{draft.model}</p>
+              </div>
+              <p className="flex items-center gap-1 text-xs text-slate-600 dark:text-neutral-300"><Users size={13} className="shrink-0" aria-hidden="true" /> {draft.seats} peserta <span aria-hidden="true">·</span> {draft.rental_hours} jam</p>
+              <div className="mt-auto"><p className="text-xs text-slate-600 dark:text-neutral-300">Harga dasar</p><p className="wrap-break-word text-sm font-extrabold tabular-nums sm:text-base">{formatIDR(draft.owner_base_price)}</p></div>
+              {vehicle.rejection_reason && <p className="wrap-break-word rounded-lg bg-rose-50 p-2 text-xs text-rose-900 dark:bg-rose-950 dark:text-rose-200">{vehicle.rejection_reason}</p>}
+              <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2 dark:border-neutral-800">
+                {published && <Link href={`/owner/jadwal?vehicle=${id}`} className={compactButton}><CalendarDays size={14} className="shrink-0" aria-hidden="true" /> Jadwal</Link>}
+                <Link href={`/owner/warna-armada?id=${id}`} className={compactButton}><Palette size={14} className="shrink-0" aria-hidden="true" /> Warna</Link>
+                <OwnerFleetDialog key={vehicle.updated_at} title={`Edit ${draft.name}`} invalid={result === "invalid"} trigger={<><Pencil size={14} className="shrink-0" aria-hidden="true" /> Edit</>} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[#2c6881] px-1 text-xs font-bold text-white hover:bg-[#23566c] ${published ? "col-span-2" : ""}`}>
+                  {published && vehicle.publication_status !== "published" && <p className="mt-3 text-sm text-slate-600 dark:text-neutral-300">Versi sebelumnya masih tayang. Ajukan perubahan untuk peninjauan.</p>}
+                  <VehicleForm vehicle={vehicle} />
+                </OwnerFleetDialog>
+              </div>
+            </div>
+          </article>;
+        })}
+      </div> : <p className={panel + " text-sm"}>Belum ada kendaraan. Tambahkan armada pertama Anda.</p>}
+    </section>
+  );
+}
+
+function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
   const draft = vehicle.draft;
   const pending = vehicle.publication_status === "pending";
+  const vehicleId = encodeURIComponent(vehicle.id);
+  const salePrice = vehicle.published?.sale_price;
   return (
-    <details className={"group " + panel}>
-      <summary className="flex cursor-pointer list-none items-start gap-3 [&::-webkit-details-marker]:hidden">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#e9f3f7] text-[#327691]"><CarFront size={20} aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <strong className="block break-words">{draft.name}</strong>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-neutral-300">{draft.model}{admin && <> · Owner: {vehicle.ownerName || "Nama belum tersedia"}</>}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className={"rounded-full px-2 py-1 text-xs font-semibold " + (pending ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700")}>{status[vehicle.publication_status] ?? vehicle.publication_status}</span>
-            {vehicle.is_fixture && <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">Demo</span>}
-          </div>
-        </div>
-        <ChevronDown size={18} className="mt-1 shrink-0 text-slate-500 transition group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      {admin && (
-        <div className="mt-4 space-y-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-neutral-800">
-          <h3 className="font-bold">{pending ? "Data yang diajukan Owner" : "Ringkasan armada"}</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-          <p>Harga dasar Owner <strong className="block">{formatIDR(draft.owner_base_price)}</strong></p>
-          <p>Kapasitas dan durasi <strong className="block">{draft.seats} peserta · {draft.rental_hours} jam</strong></p>
-          {vehicle.updated_at && <p className="text-xs text-slate-600 dark:text-neutral-300">Diperbarui {wibDate.format(new Date(vehicle.updated_at))} WIB</p>}
-          {vehicle.published?.sale_price !== undefined && (
-            <p>Harga jual aktif <strong className="whitespace-nowrap">{formatIDR(vehicle.published.sale_price)} <span className="text-xs font-medium">/ Jeep</span></strong></p>
-          )}
-          </div>
-          {pending && <div className="grid gap-3 border-t border-slate-200 pt-3 dark:border-neutral-700 sm:grid-cols-[7rem_1fr]">
-            {/^(?:\/images\/[\w/.-]+|https:\/\/[^\s]+)$/.test(draft.photo) && (
-              <Image src={draft.photo} alt={`Foto pengajuan ${draft.name}`} width={112} height={76} className="h-19 w-28 rounded-lg object-cover" referrerPolicy="no-referrer" unoptimized />
-            )}
-            <div className="min-w-0 space-y-1">
-              <p className="whitespace-pre-line break-words">{draft.description}</p>
-              {draft.facilities && <p className="break-words text-xs text-slate-600 dark:text-neutral-300">Fasilitas: {draft.facilities}</p>}
+    <article className={card + (pending ? " border-amber-300 dark:border-amber-800" : "")}>
+      <div className="space-y-3 p-3.5 sm:p-4">
+        <div className="flex items-start gap-3">
+          <VehiclePhoto photo={draft.photo} sizes="(max-width: 640px) 80px, 112px" className="aspect-[4/3] w-20 rounded-xl sm:w-28" />
+          <div className="min-w-0 flex-1">
+            <h3 className="wrap-break-word text-base font-bold sm:text-lg">{draft.name}</h3>
+            <p className="text-sm wrap-break-word text-slate-600 dark:text-neutral-300">{draft.model}</p>
+            <p className="mt-0.5 text-xs wrap-break-word text-slate-600 dark:text-neutral-300">Owner {vehicle.ownerName || "belum diketahui"}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <span className={"rounded-full px-2 py-1 text-xs font-semibold " + (tones[vehicle.publication_status] ?? neutral)}>{status[vehicle.publication_status] ?? vehicle.publication_status}</span>
+              {vehicle.is_fixture && <span className={"rounded-full px-2 py-1 text-xs font-semibold " + neutral}>Demo</span>}
             </div>
-          </div>}
+          </div>
         </div>
-      )}
-      {vehicle.rejection_reason && <p className="mt-3 text-sm text-red-700 dark:text-red-300">Alasan penolakan: {vehicle.rejection_reason}</p>}
-      {vehicle.published && vehicle.publication_status !== "published" && <p className="mt-3 text-sm">Versi yang disetujui sebelumnya masih tampil.</p>}
-      {admin && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-neutral-700">
-        <h3 className="text-sm font-bold">{pending ? "Edit sebelum publikasi" : "Detail publikasi"}</h3>
-        <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={"/admin/warna-armada?kind=armada&id=" + vehicle.id}>Atur warna</Link>
-        {vehicle.published && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={"/admin/penjemputan?vehicleId=" + vehicle.id}>Area jemput</Link>}
-      </div>}
-      {!admin && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={"/owner/warna-armada?id=" + vehicle.id}>Atur warna</Link>}
-      <VehicleForm vehicle={vehicle} admin={admin} />
-    </details>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-neutral-300">
+          <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden="true" /> {draft.seats} peserta</span>
+          <span className="inline-flex items-center gap-1"><Clock3 size={14} aria-hidden="true" /> {draft.rental_hours} jam</span>
+          <span>{draft.driver_included ? "Dengan sopir" : "Lepas kunci"}</span>
+        </div>
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-neutral-800">
+          <div><dt className="text-xs text-slate-600 dark:text-neutral-300">Harga dasar</dt><dd className="text-sm font-bold">{formatIDR(draft.owner_base_price)}</dd></div>
+          {salePrice !== undefined && <div><dt className="text-xs text-slate-600 dark:text-neutral-300">Harga jual aktif</dt><dd className="text-sm font-bold">{formatIDR(salePrice)}</dd></div>}
+        </dl>
+        {vehicle.published && vehicle.publication_status !== "published" && <p className="text-xs text-slate-600 dark:text-neutral-300">Versi yang disetujui sebelumnya masih tampil.</p>}
+        {vehicle.rejection_reason && <p className="rounded-xl bg-red-50 p-2.5 text-xs text-red-800 dark:bg-red-950/40 dark:text-red-200">Alasan penolakan: {vehicle.rejection_reason}</p>}
+        <div className="flex flex-wrap gap-2">
+          {vehicle.published && <Link className={button} href={`/admin/jadwal?vehicle=${vehicleId}`}><CalendarDays size={16} aria-hidden="true" /> Jadwal</Link>}
+          <Link className={button} href={`/admin/warna-armada?kind=armada&id=${vehicleId}`}><Palette size={16} aria-hidden="true" /> Atur warna</Link>
+          {vehicle.published && <Link className={button} href={`/admin/penjemputan?vehicleId=${vehicleId}`}><MapPin size={16} aria-hidden="true" /> Area jemput</Link>}
+        </div>
+      </div>
+      <details className="group border-t border-slate-100 dark:border-neutral-800">
+        <summary className={`${pending ? "bg-amber-50 text-amber-950 hover:bg-amber-100 dark:bg-amber-950/45 dark:text-amber-100" : "bg-slate-50 text-[#255b70] hover:bg-sky-50 dark:bg-neutral-800 dark:text-sky-200"} flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-bold sm:px-4 [&::-webkit-details-marker]:hidden`}>
+          {pending ? "Tinjau pengajuan" : vehicle.publication_status === "published" ? "Edit publikasi" : "Detail pengajuan"}
+          <ChevronDown size={17} className="shrink-0 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        </summary>
+        <div className="px-3.5 pb-4 sm:px-4">
+          {vehicle.updated_at && <p className="mt-3 text-xs text-slate-600 dark:text-neutral-300">Diperbarui {wibDate.format(new Date(vehicle.updated_at))} WIB</p>}
+          <VehicleForm vehicle={vehicle} admin />
+        </div>
+      </details>
+    </article>
   );
 }
 
 function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?: boolean }) {
   const info = vehicle?.draft;
+  const readOnly = admin && vehicle?.publication_status !== "pending" && vehicle?.publication_status !== "published";
   return <form action={admin ? reviewFleetVehicle : saveOwnerVehicle} className="mt-4 space-y-4">
     <input type="hidden" name="id" value={vehicle?.id ?? ""} />
     {admin && vehicle?.publication_status !== "pending" && <input type="hidden" name="reason" value="" />}
-    <div className="grid gap-3 sm:grid-cols-2">
+    <fieldset disabled={readOnly} className="grid gap-3 lg:grid-cols-2">
       <label className="space-y-1 text-sm"><span>Nama kendaraan</span><input className={input} name="name" required maxLength={100} defaultValue={info?.name} /></label>
       <label className="space-y-1 text-sm"><span>Tipe</span><input className={input} name="model" required maxLength={100} defaultValue={info?.model} /></label>
       <label className="space-y-1 text-sm"><span>Kapasitas peserta</span><input className={input} type="number" name="seats" min={1} max={20} required defaultValue={info?.seats} /></label>
@@ -106,15 +168,15 @@ function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?: boole
       {admin ? <p className="self-end text-sm">Harga dasar disepakati <strong>{formatIDR(info?.owner_base_price ?? 0)}</strong></p>
         : <label className="space-y-1 text-sm"><span>Harga dasar Owner (Rp)</span><input className={input} type="number" name="owner_base_price" min={1} max={100000000} required defaultValue={info?.owner_base_price} /></label>}
       {admin && <label className="space-y-1 text-sm"><span>Harga jual (Rp)</span><input className={input} type="number" name="sale_price" min={info?.owner_base_price ?? 1} max={100000000} required defaultValue={vehicle?.published?.sale_price ?? ""} /></label>}
-    </div>
-    <label className="block space-y-1 text-sm"><span>Fasilitas</span><textarea className={input} name="facilities" maxLength={800} defaultValue={info?.facilities} rows={2} /></label>
-    <label className="block space-y-1 text-sm"><span>Deskripsi</span><textarea className={input} name="description" required minLength={10} maxLength={2000} defaultValue={info?.description} rows={3} /></label>
+      <label className="block space-y-1 text-sm lg:col-span-2"><span>Fasilitas</span><textarea className={input} name="facilities" maxLength={800} defaultValue={info?.facilities} rows={2} /></label>
+      <label className="block space-y-1 text-sm lg:col-span-2"><span>Deskripsi</span><textarea className={input} name="description" required minLength={10} maxLength={2000} defaultValue={info?.description} rows={3} /></label>
+    </fieldset>
     {admin && vehicle?.publication_status === "pending" && <label className="block space-y-1 text-sm"><span>Alasan jika pengajuan ditolak</span><textarea className={input} name="reason" maxLength={500} rows={2} /></label>}
     <div className="flex flex-wrap gap-2">
       {!admin && <><button className={button} name="operation" value="draft">Simpan draf</button><button className={primary} name="operation" value="submit">Ajukan publikasi</button></>}
-      {admin && vehicle?.publication_status === "pending" && <><button className={primary} name="operation" value="approve">Setujui &amp; publikasikan</button><button className={button} name="operation" value="reject" formNoValidate>Tolak</button></>}
+      {admin && vehicle?.publication_status === "pending" && <><button className={primary} name="operation" value="approve">Setujui &amp; publikasikan</button><button className={danger} name="operation" value="reject" formNoValidate>Tolak</button></>}
       {admin && vehicle?.publication_status === "published" && <button className={primary} name="operation" value="edit">Simpan perubahan</button>}
-      {admin && vehicle?.published && <button className={button} name="operation" value="deactivate" formNoValidate>Nonaktifkan</button>}
+      {admin && vehicle?.published && <button className={danger} name="operation" value="deactivate" formNoValidate>Nonaktifkan</button>}
     </div>
   </form>;
 }

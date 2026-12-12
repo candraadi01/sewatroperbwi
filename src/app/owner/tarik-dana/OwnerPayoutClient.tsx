@@ -12,6 +12,7 @@ import {
   AlertCircle,
   Loader2,
   FileCheck,
+  ReceiptText,
   XCircle,
 } from "lucide-react";
 
@@ -25,7 +26,7 @@ export interface PayoutItem {
   admin_notes?: string | null;
   transfer_proof_url?: string | null;
   requested_at: string;
-  processed_at?: string | null;
+  payment_environment: string | null;
 }
 
 export interface BankPrefill {
@@ -34,21 +35,32 @@ export interface BankPrefill {
   accountHolder: string;
 }
 
+const MINIMUM = 100_000;
+const bankNames = ["BCA (Bank Central Asia)", "Bank Mandiri", "Bank BRI (Bank Rakyat Indonesia)", "Bank BNI", "Bank Syariah Indonesia (BSI)", "Bank Jatim", "Bank CIMB Niaga"];
+const field = "mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium outline-offset-2 dark:border-neutral-700 dark:bg-neutral-800";
+const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
+const statuses = {
+  pending: { label: "Menunggu peninjauan", icon: Clock, tone: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200" },
+  approved: { label: "Disetujui", icon: FileCheck, tone: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200" },
+  transferred: { label: "Selesai", icon: CheckCircle2, tone: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" },
+  rejected: { label: "Ditolak", icon: XCircle, tone: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200" },
+};
+
 export function OwnerPayoutClient({
   availableBalance,
   initialRequests,
+  historyUnavailable,
   prefill,
 }: {
   availableBalance: number;
   initialRequests: PayoutItem[];
+  historyUnavailable: boolean;
   prefill: BankPrefill;
 }) {
   const router = useRouter();
   const pending = useRef<{ input: string; key: string } | null>(null);
-  const [requests, setRequests] = useState<PayoutItem[]>(initialRequests);
-  const [amount, setAmount] = useState<number>(
-    availableBalance >= 100000 ? Math.min(availableBalance, 1000000) : 100000,
-  );
+  const [submitted, setSubmitted] = useState<PayoutItem[]>([]);
+  const [amount, setAmount] = useState<number>(availableBalance >= MINIMUM ? MINIMUM : 0);
   const [bankName, setBankName] = useState(prefill.bankName || "BCA (Bank Central Asia)");
   const [accountNumber, setAccountNumber] = useState(prefill.accountNumber || "");
   const [accountHolder, setAccountHolder] = useState(prefill.accountHolder || "");
@@ -56,14 +68,17 @@ export function OwnerPayoutClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const canWithdraw = availableBalance >= MINIMUM;
+  const requests = [...submitted.filter((item) => !initialRequests.some((request) => request.id === item.id)), ...initialRequests];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmitting || !canWithdraw) return;
     setIsSubmitting(true);
     setSuccessMessage("");
     setErrorMessage("");
 
-    if (amount < 100000) {
+    if (!Number.isInteger(amount) || amount < MINIMUM) {
       setErrorMessage("Nominal penarikan minimal Rp 100.000.");
       setIsSubmitting(false);
       return;
@@ -92,9 +107,10 @@ export function OwnerPayoutClient({
         throw new Error(data.error || "Gagal mengajukan penarikan dana.");
       }
 
-      setSuccessMessage("Permohonan penarikan dana berhasil diajukan! Admin akan memverifikasi transfer.");
+      setSuccessMessage("Pengajuan terkirim dan menunggu peninjauan.");
       if (data.data) {
-        setRequests((previous) => [data.data, ...previous.filter((item) => item.id !== data.data.id)]);
+        setSubmitted((previous) => [data.data, ...previous.filter((item) => item.id !== data.data.id)]);
+        setAmount(0);
         pending.current = null;
         router.refresh();
       }
@@ -107,240 +123,134 @@ export function OwnerPayoutClient({
     }
   }
 
-  function setQuickAmount(ratio: number) {
-    const val = Math.floor((availableBalance * ratio) / 10000) * 10000;
-    setAmount(Math.max(100000, val));
-  }
-
   return (
-    <div className="grid md:grid-cols-[1.2fr_1fr] gap-6 items-start">
-      {/* Formulir Tarik Tunai */}
-      <div className="p-6 rounded-2xl bg-white border border-[#e4ebef] shadow-xs">
-        <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-          <div>
-            <span className="text-xs text-neutral-500 font-semibold">
-              Saldo Pendapatan Tersedia
-            </span>
-            <p className="text-2xl font-black text-emerald-800 mt-1">
-              {formatIDR(availableBalance)}
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <Wallet size={24} />
-          </div>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      <section aria-labelledby="payout-form" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-3 dark:border-neutral-800">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><Wallet size={20} aria-hidden="true" /></span>
+          <div><h2 id="payout-form" className="text-base font-extrabold">Ajukan pencairan</h2><p className="text-xs text-slate-600 dark:text-neutral-300">Minimal {formatIDR(MINIMUM)}</p></div>
         </div>
 
-        {/* Notifikasi Status */}
         {successMessage && (
-          <div className="mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
-            <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+          <div role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            <CheckCircle2 size={17} className="shrink-0" aria-hidden="true" />
             <span>{successMessage}</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
-            <AlertCircle size={18} className="text-rose-600 shrink-0" />
+          <div role="alert" className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950 dark:text-rose-200">
+            <AlertCircle size={17} className="shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs">
-          <div>
-            <label className="block font-bold text-[#263b46] mb-1">
-              Nominal Penarikan (Rp)
-            </label>
+        {!canWithdraw && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">Saldo belum mencapai nominal minimum.</p>}
+        <form method="post" onSubmit={handleSubmit} className="mt-4 space-y-3">
+          <fieldset disabled={!canWithdraw || isSubmitting} className="grid min-w-0 gap-3 disabled:opacity-65 sm:grid-cols-2">
+          <div className="min-w-0 sm:col-span-2">
+            <label htmlFor="payout-amount" className="block text-xs font-bold">Nominal penarikan (Rp)</label>
             <input
+              id="payout-amount"
               type="number"
-              min={100000}
+              inputMode="numeric"
+              min={MINIMUM}
+              max={availableBalance}
               required
               value={amount || ""}
               onChange={(e) => setAmount(Number(e.target.value))}
               placeholder="Minimal Rp 100.000"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] focus:outline-none focus:border-[#327691] font-bold"
+              className={field + " tabular-nums"}
             />
-            {availableBalance > 0 && (
-              <div className="flex gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setQuickAmount(0.25)}
-                  className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-bold"
-                >
-                  25%
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQuickAmount(0.5)}
-                  className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-bold"
-                >
-                  50%
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAmount(availableBalance)}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold"
-                >
-                  Tarik Semua (100%)
-                </button>
-              </div>
-            )}
+            {canWithdraw && <div role="group" aria-label="Pilih nominal cepat" className="mt-2 flex flex-wrap gap-1.5">
+              {[25, 50, 100].map((percentage) => {
+                const value = Math.floor(availableBalance * percentage / 100);
+                return <button key={percentage} type="button" disabled={value < MINIMUM} onClick={() => setAmount(value)} aria-pressed={amount === value} className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-bold hover:bg-sky-50 aria-pressed:border-[#327691] aria-pressed:bg-sky-50 disabled:opacity-45 dark:border-neutral-700 dark:hover:bg-neutral-800 dark:aria-pressed:bg-sky-950">{percentage === 100 ? "Semua saldo" : `${percentage}%`}</button>;
+              })}
+            </div>}
           </div>
 
-          <div>
-            <label className="block font-bold text-[#263b46] mb-1">
-              Bank Tujuan Transfer
-            </label>
+          <label className="min-w-0 text-xs font-bold sm:col-span-2">Bank tujuan
             <select
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] focus:outline-none focus:border-[#327691] bg-white"
+              className={field}
             >
-              <option value="BCA (Bank Central Asia)">Bank BCA (Bank Central Asia)</option>
-              <option value="Bank Mandiri">Bank Mandiri</option>
-              <option value="Bank BRI (Bank Rakyat Indonesia)">Bank BRI (Bank Rakyat Indonesia)</option>
-              <option value="Bank BNI">Bank BNI</option>
-              <option value="Bank Syariah Indonesia (BSI)">Bank Syariah Indonesia (BSI)</option>
-              <option value="Bank Jatim">Bank Jatim</option>
-              <option value="Bank CIMB Niaga">Bank CIMB Niaga</option>
+              {!bankNames.includes(prefill.bankName) && prefill.bankName && <option>{prefill.bankName}</option>}
+              {bankNames.map((bank) => <option key={bank}>{bank}</option>)}
             </select>
-          </div>
+          </label>
 
-          <div>
-            <label className="block font-bold text-[#263b46] mb-1">
-              Nomor Rekening
-            </label>
+          <label className="min-w-0 text-xs font-bold">Nomor rekening
             <input
               type="text"
+              inputMode="numeric"
+              minLength={4}
+              maxLength={35}
               required
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
               placeholder="Contoh: 1800123456"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] focus:outline-none focus:border-[#327691] font-medium"
+              className={field}
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="block font-bold text-[#263b46] mb-1">
-              Nama Pemilik Rekening (Sesuai Buku Tabungan)
-            </label>
+          <label className="min-w-0 text-xs font-bold">Nama pemilik rekening
             <input
               type="text"
+              minLength={2}
+              maxLength={100}
               required
               value={accountHolder}
               onChange={(e) => setAccountHolder(e.target.value)}
-              placeholder="Contoh: CANDRA ADI PRASETYO"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] focus:outline-none focus:border-[#327691] font-medium"
+              placeholder="Sesuai rekening"
+              className={field}
             />
-          </div>
+          </label>
+          </fieldset>
 
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer flex items-center justify-center gap-2"
+            disabled={isSubmitting || !canWithdraw}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#256278] px-4 text-sm font-bold text-white hover:bg-[#1b4d60] disabled:opacity-50"
           >
             {isSubmitting ? (
               <>
-                <Loader2 size={16} className="animate-spin" />
-                <span>Memproses Pengajuan...</span>
+                <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />
+                <span>Mengirim pengajuan</span>
               </>
             ) : (
-              <span>Ajukan Pencairan Sekarang</span>
+              <><ArrowUpRight size={16} aria-hidden="true" /> Ajukan pencairan</>
             )}
           </button>
         </form>
-      </div>
+      </section>
 
-      {/* Riwayat Penarikan Dana */}
-      <div className="space-y-4">
-        <h2 className="text-base font-extrabold text-[#263b46]">
-          Riwayat Pencairan Terakhir
-        </h2>
-
-        <div className="space-y-3">
-          {requests.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 rounded-2xl bg-white border border-[#e4ebef] shadow-xs"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-neutral-400 font-mono">
-                    {new Date(item.requested_at).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
-                  <p className="text-base font-black text-[#263b46] mt-0.5">
-                    {formatIDR(item.amount)}
-                  </p>
-                </div>
-
-                <div>
-                  {item.status === "transferred" && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                      <CheckCircle2 size={12} />
-                      <span>Berhasil Ditransfer</span>
-                    </span>
-                  )}
-                  {item.status === "approved" && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800">
-                      <FileCheck size={12} />
-                      <span>Disetujui Admin</span>
-                    </span>
-                  )}
-                  {item.status === "pending" && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
-                      <Clock size={12} />
-                      <span>Menunggu Konfirmasi</span>
-                    </span>
-                  )}
-                  {item.status === "rejected" && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
-                      <XCircle size={12} />
-                      <span>Ditolak</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-3 pt-3 border-t border-neutral-100 text-xs text-neutral-500 space-y-1">
-                <p>
-                  Rekening: <strong>{item.bank_name}</strong> · {item.account_number} ({item.account_holder})
-                </p>
-                {item.admin_notes && (
-                  <p className="text-neutral-600 bg-neutral-50 p-2 rounded-lg text-[11px]">
-                    Catatan Admin: {item.admin_notes}
-                  </p>
-                )}
-                {item.transfer_proof_url && (
-                  <a
-                    href={item.transfer_proof_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[#327691] hover:underline font-bold text-[11px] inline-flex items-center gap-1 pt-0.5"
-                  >
-                    <span>Lihat Bukti Transfer Bank</span>
-                    <ArrowUpRight size={12} />
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {requests.length === 0 && (
-            <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-neutral-300">
-              <Clock size={28} className="mx-auto text-neutral-400 mb-2" />
-              <p className="text-xs font-bold text-neutral-600">
-                Belum ada riwayat penarikan dana
-              </p>
-              <p className="text-[11px] text-neutral-400 mt-1">
-                Gunakan form di samping untuk mencairkan saldo komisi sewa Trooper Anda.
-              </p>
-            </div>
-          )}
+      <section aria-labelledby="payout-history" className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-3.5 py-3 sm:px-5 dark:border-neutral-800">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><ReceiptText size={20} aria-hidden="true" /></span>
+          <h2 id="payout-history" className="text-base font-extrabold">Riwayat pencairan</h2>
         </div>
-      </div>
+        {historyUnavailable && <p role="alert" className="p-4 text-sm text-rose-800 dark:text-rose-300">Riwayat pencairan belum dapat dimuat.</p>}
+        {!historyUnavailable && !requests.length && <p className="p-5 text-sm text-slate-600 dark:text-neutral-300">Belum ada pengajuan pencairan.</p>}
+        {!!requests.length && <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
+          {requests.map((item) => {
+            const legacy = item.payment_environment === null;
+            const trial = item.payment_environment === "sandbox";
+            const { label, icon: Icon, tone } = legacy ? { ...statuses.pending, label: "Perlu verifikasi" } : statuses[item.status as keyof typeof statuses] ?? statuses.pending;
+            return <li key={item.id} className="space-y-2 px-3.5 py-3.5 sm:px-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div><p className="text-base font-extrabold tabular-nums">{formatIDR(item.amount)}</p><time dateTime={item.requested_at} className="text-xs text-slate-600 dark:text-neutral-300">{dateFormat.format(new Date(item.requested_at))}</time></div>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${tone}`}><Icon size={13} aria-hidden="true" /> {label}{trial && " · Uji coba"}</span>
+              </div>
+              <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-neutral-300"><Building2 size={14} className="shrink-0" aria-hidden="true" /><p className="min-w-0 wrap-break-word"><strong>{item.bank_name}</strong> · •••• {item.account_number.slice(-4)}<br />{item.account_holder}</p></div>
+              {!legacy && !trial && item.admin_notes && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-xs text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">{item.admin_notes}</p>}
+              {!legacy && !trial && item.transfer_proof_url && <a href={item.transfer_proof_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-[#255f74] hover:bg-slate-50 dark:border-neutral-700 dark:text-sky-200 dark:hover:bg-neutral-800">Bukti transfer <ArrowUpRight size={13} aria-hidden="true" /></a>}
+              {trial && item.status === "rejected" && item.admin_notes && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-xs text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">{item.admin_notes}</p>}
+            </li>;
+          })}
+        </ul>}
+      </section>
     </div>
   );
 }

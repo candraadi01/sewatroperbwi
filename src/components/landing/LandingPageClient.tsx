@@ -16,7 +16,7 @@ import type { DestinationItem } from "@/lib/services/destinations";
 import type { TestimonialItem } from "@/lib/services/testimonials";
 import type { ContentRow } from "@/lib/services/content";
 import type { GalleryPhoto } from "@/lib/gallery";
-import type { FleetSlide } from "@/components/landing/FleetShowcase";
+import type { FleetSlide } from "@/lib/hero-fleet";
 
 export interface LandingSection {
   id: string;

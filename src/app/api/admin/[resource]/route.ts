@@ -110,38 +110,40 @@ export async function POST(
       )
         throw new RequestError("Isi tarif sebelum menyetujui produk.");
 
-      const rawTime = String(values.default_start_time || "08:00").trim();
-      const firstTime = rawTime.split(",")[0].trim().slice(0, 5) || "08:00";
-
       const {
         latitude: rawLat,
         longitude: rawLng,
         location_label: rawLocLabel,
+        is_best_seller: bestSeller,
         ...productValues
       } = values as Record<string, unknown>;
 
+      const { data: existing, error: readError } = id
+        ? await db.from("products").select("sort_order, default_start_time, is_best_seller")
+          .eq("id", id).is("fleet_vehicle_id", null).maybeSingle()
+        : { data: null, error: null };
+      if (readError || (id && !existing)) throw new RequestError("Paket tidak dapat dimuat.", 404);
       const rpcPayload = {
         ...productValues,
-        default_start_time: firstTime,
+        sort_order: existing?.sort_order ?? 0,
+        default_start_time: existing?.default_start_time ?? values.default_start_time ?? "08:00",
       };
-
-      const { data: savedId, error } = await db.rpc("save_admin_product", {
+      let { data: savedId, error } = await db.rpc("save_admin_catalog_product", {
         p: rpcPayload,
         p_id: id ?? null,
+        p_best_seller: bestSeller,
       });
-      if (error) throw new Error("Product save failed: " + error.code);
+      if (error?.code === "PGRST202") {
+        if (bestSeller !== (existing?.is_best_seller ?? false))
+          throw new RequestError("Perubahan Best Seller memerlukan pembaruan database katalog.", 409);
+        const legacy = await db.rpc("save_admin_product", { p: rpcPayload, p_id: id ?? null });
+        savedId = legacy.data;
+        error = legacy.error;
+      }
+      if (error) throw new RequestError("Paket belum tersimpan. Periksa data paket dan coba lagi.", 409);
 
       const targetId = id || savedId;
       if (targetId) {
-        try {
-          await db
-            .from("products")
-            .update({ default_start_time: rawTime })
-            .eq("id", targetId);
-        } catch {
-          // ignore jika kolom DB masih strict time
-        }
-
         // Simpan koordinat peta produk ke site_settings
         const latNum = Number(rawLat);
         const lngNum = Number(rawLng);

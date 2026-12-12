@@ -15,10 +15,18 @@ import {
   Newspaper,
   Camera,
   Mail,
+  CarFront,
 } from "lucide-react";
 
 export default function SettingsPage() {
   const settingsCategories = [
+    {
+      label: "Animasi Jeep Beranda",
+      href: "/admin/pengaturan/animasi-jeep",
+      icon: CarFront,
+      active: false,
+      description: "Warna dan foto empat Jeep di beranda",
+    },
     {
       label: "Notifikasi Email",
       href: "/admin/notifikasi",

@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { ArrowDown } from "lucide-react";
 import { AvailabilitySearch } from "./AvailabilitySearch";
-import { FleetShowcase, type FleetSlide } from "./FleetShowcase";
+import { FleetShowcase } from "./FleetShowcase";
+import type { FleetSlide } from "@/lib/hero-fleet";
 import styles from "./cinematic.module.css";
 import { useLanguage } from "@/lib/i18n/context";
 
@@ -42,7 +43,7 @@ export function CinematicHero({ destinations, heading, accent, description, back
             </a>
           </div>
         </div>
-        <FleetShowcase key={fleet.map(({ name, photo }) => name + photo).join("|")} slides={fleet} />
+        <FleetShowcase key={JSON.stringify(fleet)} slides={fleet} />
       </div>
       <div className={`${styles.container} ${styles.searchWrap}`} id="cari-trip">
         <AvailabilitySearch destinations={destinations} />

@@ -103,8 +103,8 @@ async function processEmailQueue({ fromAddress, password, fromName, origin }: {
         }
         if (mode === "sandbox") email = {
           ...email,
-          subject: "[SIMULASI] " + email.subject,
-          body: email.body + "\n\nIni simulasi pembayaran Midtrans Sandbox. Tidak ada dana nyata yang diterima.",
+          subject: "[Uji coba] " + email.subject,
+          body: email.body + "\n\nTransaksi uji coba. Tidak ada dana yang diterima.",
         };
         else if (mode === "unknown") email = {
           ...email,

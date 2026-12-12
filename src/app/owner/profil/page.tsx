@@ -3,6 +3,7 @@ import { requireOwner } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteSettings } from "@/lib/services/settings";
 import { OwnerProfileClient } from "./OwnerProfileClient";
+import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 
 export const metadata = {
   title: "Profil Pemilik & Rekening | Sewa Trooper Banyuwangi",
@@ -51,6 +52,7 @@ export default async function OwnerProfilPage() {
       </div>
 
       <OwnerProfileClient initialData={initialData} canEditSiteSettings={canEditSiteSettings} />
+      <ChangePasswordForm />
     </div>
   );
 }

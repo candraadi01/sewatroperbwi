@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/auth/helpers";
+import { midtransIsLive } from "@/lib/midtrans/mode";
 import { createClient } from "@/lib/supabase/server";
 import { PayoutAdminClient, type PayoutItem } from "./PayoutAdminClient";
 
@@ -43,6 +44,7 @@ export default async function AdminPenarikanPage() {
       account_number: r.account_number,
       account_holder: r.account_holder,
       status: r.status,
+      payment_environment: r.payment_environment,
       admin_notes: r.admin_notes,
       transfer_proof_url: r.transfer_proof_url,
       requested_at: r.requested_at,
@@ -67,7 +69,7 @@ export default async function AdminPenarikanPage() {
         </p>
       </div>
 
-      <PayoutAdminClient initialRequests={items} />
+      <PayoutAdminClient initialRequests={items} live={midtransIsLive()} />
     </div>
   );
 }

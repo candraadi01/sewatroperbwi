@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { 
+import {
   Bell, 
   Check, 
   Trash2, 
@@ -59,6 +59,7 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
   const [loading, setLoading] = useState(false);
   const [activeUserId, setActiveUserId] = useState<string | undefined>(userId);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLButtonElement>(null);
 
   const readKey = activeUserId ? `portal_notif_read_${activeUserId}` : "portal_notif_read";
   const dismissedKey = activeUserId ? `portal_notif_dismissed_${activeUserId}` : "portal_notif_dismissed";
@@ -267,21 +268,32 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
   }
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="sm:relative" ref={dropdownRef} onKeyDown={(event) => {
+      if (event.key === "Escape" && open) {
+        setOpen(false);
+        bellRef.current?.focus();
+      }
+    }}>
       {/* Bell Notification Button (Minimalis & Elegan Persis Foto 2) */}
       <button
         type="button"
+        ref={bellRef}
         onClick={() => {
           const nextOpen = !open;
           setOpen(nextOpen);
-          if (nextOpen) fetchNotifications();
+          if (nextOpen) {
+            setLoading(true);
+            void fetchNotifications();
+          }
         }}
-        className="relative p-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer flex items-center justify-center"
-        aria-label="Buka Notifikasi"
+        className="relative grid size-11 place-items-center rounded-full text-neutral-600 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-[#327691] dark:text-neutral-300 dark:hover:bg-neutral-800"
+        aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : "Notifikasi"}
+        aria-expanded={open}
+        aria-controls={open ? "portal-notifications" : undefined}
       >
         <Bell size={19} strokeWidth={2} />
         {unreadCount > 0 && (
-          <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center animate-pulse">
+          <span aria-hidden="true" className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-red-600 text-[9px] font-bold text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -289,9 +301,9 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
 
       {/* Dropdown Popover */}
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 shadow-2xl z-50 text-xs overflow-hidden animate-in fade-in zoom-in-95">
+        <div id="portal-notifications" className="absolute inset-x-3 top-full z-50 mt-1.5 overflow-hidden rounded-2xl border border-slate-200 bg-white text-sm shadow-xl sm:left-auto sm:right-0 sm:w-96 dark:border-neutral-700 dark:bg-neutral-900">
           {/* Header */}
-          <div className="p-3.5 border-b border-[#e4ebef] dark:border-neutral-800 flex items-center justify-between bg-[#f8fafc] dark:bg-neutral-800/60">
+          <div className="flex min-h-14 items-center justify-between gap-2 border-b border-slate-200 px-3 dark:border-neutral-800">
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-[#263b46] dark:text-neutral-100">
                 Notifikasi
@@ -309,82 +321,66 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#327691] hover:bg-[#e9f3f7] dark:hover:bg-neutral-800 transition cursor-pointer flex items-center gap-1"
+                  className="grid size-11 place-items-center rounded-lg text-[#296780] hover:bg-[#e9f3f7] dark:text-sky-300 dark:hover:bg-neutral-800"
+                  aria-label="Tandai semua sudah dibaca"
                   title="Tandai semua sudah dibaca"
                 >
-                  <Check size={13} />
-                  <span>Dibaca Semua</span>
+                  <Check size={18} aria-hidden="true" />
                 </button>
               )}
               {notifications.length > 0 && (
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer flex items-center gap-1"
+                  className="grid size-11 place-items-center rounded-lg text-neutral-600 hover:bg-red-50 hover:text-red-700 dark:text-neutral-300 dark:hover:bg-red-950/30"
+                  aria-label="Hapus semua notifikasi"
                   title="Bersihkan semua notifikasi"
                 >
-                  <Trash2 size={13} />
-                  <span>Hapus Semua</span>
+                  <Trash2 size={17} aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
 
           {/* List Notifications */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-[#f0f4f6] dark:divide-neutral-800">
+          <div className="max-h-[min(25rem,65dvh)] divide-y divide-slate-100 overflow-y-auto overscroll-contain dark:divide-neutral-800">
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-neutral-400">
                 <CheckCircle2 size={32} className="mx-auto text-emerald-500/70 mb-2" />
-                <p className="font-semibold text-xs text-neutral-700 dark:text-neutral-200">Semua Beres!</p>
-                <p className="text-[11px] text-neutral-400 mt-0.5">
-                  Tidak ada notifikasi tertunda. Pesan baru akan muncul secara otomatis di sini.
-                </p>
+                <p role="status" className="text-sm text-neutral-700 dark:text-neutral-200">{loading ? "Memuat notifikasi…" : "Belum ada notifikasi."}</p>
               </div>
             ) : (
               notifications.map((item) => (
                 <div
                   key={item.id}
-                  onClick={() => markAsRead(item.id)}
-                  className={`group relative p-3.5 hover:bg-[#fbfcfd] dark:hover:bg-neutral-800/40 transition flex items-start gap-3 cursor-pointer ${
+                  className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 px-3 py-2.5 ${
                     !item.read ? "bg-[#f4f9fb] dark:bg-neutral-800/20" : ""
                   }`}
                 >
                   <div className="w-8 h-8 rounded-xl bg-white dark:bg-neutral-800 border border-[#e4ebef] dark:border-neutral-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
                     {getIcon(item.type)}
                   </div>
-                  <div className="flex-1 min-w-0 pr-6">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className={`font-bold text-xs truncate ${!item.read ? "text-[#263b46] dark:text-neutral-100" : "text-neutral-600 dark:text-neutral-400"}`}>
-                        {item.title}
-                      </p>
-                      <span className="text-[10px] text-neutral-400 shrink-0">
-                        {item.time}
-                      </span>
+                  <div className="min-w-0">
+                    <div className="flex items-start gap-1.5">
+                      {!item.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#327691]" role="img" aria-label="Belum dibaca" />}
+                      {item.href ? <Link href={item.href} onClick={() => {
+                        void markAsRead(item.id);
+                        setOpen(false);
+                      }} className="block break-words text-sm font-semibold text-[#263b46] hover:underline dark:text-neutral-100">{item.title}</Link>
+                        : <p className="break-words text-sm font-semibold text-[#263b46] dark:text-neutral-100">{item.title}</p>}
                     </div>
-                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 leading-relaxed">
-                      {item.message}
-                    </p>
-                    {item.href && (
-                      <Link
-                        href={item.href}
-                        onClick={() => {
-                          markAsRead(item.id);
-                          setOpen(false);
-                        }}
-                        className="inline-block mt-1.5 text-[11px] font-bold text-[#327691] hover:underline"
-                      >
-                        Lihat Rincian →
-                      </Link>
-                    )}
+                    <p className={`mt-0.5 break-words text-xs leading-relaxed text-neutral-600 dark:text-neutral-300 ${item.href ? "line-clamp-2" : ""}`}>{item.message}</p>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-neutral-400">{item.time}</p>
                   </div>
 
                   {/* Action buttons (Tandai Dibaca & Hapus Notifikasi) */}
-                  <div className="absolute right-3 top-3 flex items-center gap-1">
+                  <div className="flex flex-col">
                     {!item.read && (
                       <button
                         type="button"
                         onClick={(e) => markAsRead(item.id, e)}
-                        className="p-1 rounded-md text-neutral-400 hover:text-[#327691] hover:bg-[#e9f3f7] dark:hover:bg-neutral-700 transition"
+                        className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-[#e9f3f7] dark:text-neutral-300 dark:hover:bg-neutral-700"
+                        aria-label="Tandai sudah dibaca"
                         title="Tandai sudah dibaca"
                       >
                         <Check size={13} />
@@ -393,7 +389,8 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
                     <button
                       type="button"
                       onClick={(e) => deleteNotification(item.id, e)}
-                      className="p-1 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition"
+                      className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-neutral-300 dark:hover:bg-red-950/30"
+                      aria-label="Hapus notifikasi ini"
                       title="Hapus notifikasi ini"
                     >
                       <X size={13} />

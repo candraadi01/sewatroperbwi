@@ -4,6 +4,8 @@ import { getTestimonials } from "@/lib/services/testimonials";
 import { getContent, getLandingSections } from "@/lib/services/content";
 import { gallerySectionType, isGalleryImage, sampleGallery } from "@/lib/gallery";
 import { LandingPageClient } from "@/components/landing/LandingPageClient";
+import { heroFleetSlide, readHeroFleet } from "@/lib/hero-fleet";
+import { getHeroFleetSetting } from "@/lib/services/hero-fleet";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -17,9 +19,9 @@ function items(value: unknown) {
 }
 
 export default async function Home() {
-  const [products, destinations, reviews, articles, sections] = await Promise.all([
+  const [products, destinations, reviews, articles, sections, fleetSetting] = await Promise.all([
     getProducts({ sort: "popular" }), getDestinations(), getTestimonials(),
-    getContent("articles"), getLandingSections(),
+    getContent("articles"), getLandingSections(), getHeroFleetSetting().catch(() => null),
   ]);
   const packages = products.slice(0, 4);
   const hero = sections.find((section) => section.section_type === "hero");
@@ -30,11 +32,7 @@ export default async function Home() {
   const booking = sections.find((section) => section.section_type === "howto");
   const features = sections.find((section) => section.section_type === "features");
   const backdrop = text(hero?.content?.image);
-  const fleet = items(hero?.content?.fleet).flatMap((item) => {
-    const name = text(item.name);
-    const photo = text(item.photo);
-    return name && publicImage.test(photo) ? [{ name, photo }] : [];
-  }).slice(0, 4);
+  const fleet = readHeroFleet(fleetSetting, hero?.content?.fleet).map(heroFleetSlide);
   const configuredSteps = items(booking?.content?.items).flatMap((item) =>
     text(item.title) && text(item.text) ? [[text(item.title), text(item.text)] as const] : [],
   ).slice(0, 6);

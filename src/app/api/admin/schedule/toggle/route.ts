@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,9 @@ export const dynamic = "force-dynamic";
 const departure = z.object({
   action: z.literal("update_departure_time"),
   productId: idSchema,
-  defaultStartTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  defaultStartTime: z.string().max(500).transform((value) => value.split(",").map((time) => time.trim()))
+    .pipe(z.array(z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)).min(1))
+    .transform((times) => [...new Set(times)].sort().join(", ")),
 }).strict();
 const schedule = z.object({
   productId: idSchema,
@@ -39,8 +42,13 @@ export async function POST(request: Request) {
     if (error) throw error;
     if (!product)
       return NextResponse.json({ success: false, error: "Paket terbit tidak ditemukan." }, { status: 404 });
-    if ("action" in payload)
-      return NextResponse.json(await updateProductDepartureSettings(payload.productId, payload.defaultStartTime));
+    if ("action" in payload) {
+      const result = await updateProductDepartureSettings(payload.productId, payload.defaultStartTime);
+      revalidatePath("/sewa/[slug]", "page");
+      revalidatePath("/admin/produk");
+      revalidatePath("/admin/jadwal");
+      return NextResponse.json(result);
+    }
 
     const dates = [...new Set(payload.dates ?? (payload.date ? [payload.date] : []))];
     const res = await bulkSetDateAvailability({ ...payload, dates });

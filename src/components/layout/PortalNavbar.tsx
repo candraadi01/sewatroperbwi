@@ -4,7 +4,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Globe } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 import { PortalNotification } from "./PortalNotification";
 import { useLanguage } from "@/lib/i18n/context";
 import { createClient } from "@/lib/supabase/client";
@@ -27,6 +27,7 @@ export function PortalNavbar({ user, portalType }: PortalNavbarProps) {
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const avatarButton = useRef<HTMLButtonElement>(null);
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -96,12 +97,20 @@ export function PortalNavbar({ user, portalType }: PortalNavbarProps) {
           <PortalNotification role={portalType} userId={user.id} />
 
           {/* User Profile Avatar Circle (Foto 2: Bulat Biru [P] / [A] 30px) */}
-          <div className="relative" ref={userMenuRef}>
+          <div className="relative" ref={userMenuRef} onKeyDown={(event) => {
+            if (event.key === "Escape" && dropdownOpen) {
+              setDropdownOpen(false);
+              avatarButton.current?.focus();
+            }
+          }}>
             <button
+              ref={avatarButton}
               type="button"
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center justify-center rounded-full hover:opacity-90 transition cursor-pointer shadow-2xs focus:outline-none"
-              aria-label="Menu Pengguna"
+              onClick={() => setDropdownOpen((open) => !open)}
+              className="grid size-11 place-items-center rounded-full hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#327691] dark:hover:bg-neutral-800"
+              aria-label="Menu akun"
+              aria-expanded={dropdownOpen}
+              aria-controls={dropdownOpen ? "portal-account-menu" : undefined}
             >
               {user.avatarUrl ? (
                 <img
@@ -122,37 +131,23 @@ export function PortalNavbar({ user, portalType }: PortalNavbarProps) {
 
             {/* User Dropdown Menu */}
             {dropdownOpen && (
-              <div className="absolute right-0 top-full mt-2 w-64 sm:w-72 max-w-[90vw] rounded-2xl bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 shadow-xl py-2 z-50 text-xs animate-in fade-in zoom-in-95">
-                <div className="px-4 py-2.5 border-b border-[#e4ebef] dark:border-neutral-800">
-                  <p className="font-bold text-neutral-900 dark:text-neutral-100 truncate">
-                    {user.fullName || "Pengguna"}
-                  </p>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                    {user.email}
-                  </p>
-                </div>
-
-                <div className="py-1">
+              <div id="portal-account-menu" className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-slate-200 bg-white p-1.5 text-sm shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
                   <Link
-                    href="/"
+                    href={`${homeHref}/profil`}
                     onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-[#53636d] dark:text-neutral-300 hover:bg-[#e9f3f7] dark:hover:bg-neutral-800 hover:text-[#327691] font-semibold transition"
+                    className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 font-semibold text-[#263b46] hover:bg-[#e9f3f7] dark:text-neutral-100 dark:hover:bg-neutral-800"
                   >
-                    <Globe size={14} />
-                    <span>{t("portal_view_web", "Lihat Website Publik")}</span>
+                    <UserRound size={17} aria-hidden="true" />
+                    <span>{t("bottom_nav_profil", "Profil")}</span>
                   </Link>
-                </div>
-
-                <div className="pt-1 border-t border-[#e4ebef] dark:border-neutral-800">
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex items-center gap-2.5 w-full px-4 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 font-semibold transition text-left cursor-pointer"
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left font-semibold text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
                   >
-                    <LogOut size={14} />
+                    <LogOut size={17} aria-hidden="true" />
                     <span>{t("buyer_menu_keluar", "Keluar Akun")}</span>
                   </button>
-                </div>
               </div>
             )}
           </div>

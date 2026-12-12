@@ -7,6 +7,7 @@ import { loginDestination } from "../src/lib/auth/login-destination";
 import { GET as getAvailability } from "../src/app/api/schedule/availability/route";
 import { GET as authCallback } from "../src/app/auth/callback/route";
 import { POST as switchDemo } from "../src/app/api/auth/switch-demo/route";
+import { POST as changePassword } from "../src/app/api/account/password/route";
 import { POST as simulatePayment } from "../src/app/api/payments/[code]/simulate/route";
 import { preparePayment, type PaymentAttempt, type StoredBooking } from "../src/lib/services/booking";
 import {
@@ -21,6 +22,20 @@ import {
   createBookingSchema,
   dateSchema,
 } from "../src/lib/validations/requests";
+
+test("changing a password requires an active session and a same-origin request", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", () => assert.fail("No Supabase call expected"));
+  for (const [origin, status] of [["https://example.test", 401], ["https://other.test", 403]] as const) {
+    const response = await changePassword(new Request("https://example.test/api/account/password", {
+      method: "POST",
+      headers: { origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: "test-old-password", newPassword: "test-new-password" }),
+    }));
+    assert.equal(response.status, status);
+    assert.equal(response.headers.has("set-cookie"), false);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
 test("legacy demo switch cannot create a session in development or production", (t) => {
   const env = process.env as Record<string, string | undefined>;
   const previous = { NODE_ENV: env.NODE_ENV, NEXT_PUBLIC_LOCAL_DEMO: env.NEXT_PUBLIC_LOCAL_DEMO };

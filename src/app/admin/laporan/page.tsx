@@ -14,7 +14,7 @@ type ReportEntry = {
 };
 const modeLabels: Record<PaymentEnvironment, string> = {
   production: "Pembayaran nyata",
-  sandbox: "Simulasi Sandbox",
+  sandbox: "Pembayaran uji coba",
   unknown: "Mode belum terverifikasi",
 };
 export default async function Page() {
@@ -46,7 +46,7 @@ export default async function Page() {
         <p className="eyebrow">Catatan keuangan</p>
         <h1 className="heading-1 mt-3">Laporan pembayaran</h1>
         <p className="mt-3 text-neutral-500">
-          Ringkasan maksimal 500 entri terbaru. Nominal simulasi dan transaksi lama yang belum terverifikasi dihitung terpisah dari pembayaran nyata.
+          Ringkasan hingga 500 entri terbaru berdasarkan jenis pembayaran.
         </p>
       </header>
       <div className="grid sm:grid-cols-3 gap-4">

@@ -6,6 +6,7 @@ import { resources } from "@/lib/admin/resources";
 import { ResourceEditor } from "./ResourceEditor";
 import { getSiteSettings } from "@/lib/services/settings";
 import { gallerySectionType, isGalleryImage } from "@/lib/gallery";
+import { mapProduct, type ProductRow } from "@/lib/services/catalog";
 export async function ResourcePage({
   name,
   page = 1,
@@ -32,11 +33,11 @@ export async function ResourcePage({
       .select(
         config.columns ?? (name === "produk" ? "*,pricing_rules(*)" : "*"),
       )
-      .order(name === "galeri" ? "sort_order" : config.order ?? "created_at", { ascending: name === "galeri" })
+      .order(name === "galeri" || name === "produk" ? "sort_order" : config.order ?? "created_at", { ascending: name === "galeri" || name === "produk" })
       .range(offset, offset + 30);
     if (name === "bisnis") query = query.eq("is_current", true);
     if (name === "produk") {
-      query = query.is("fleet_vehicle_id", null);
+      query = query.is("fleet_vehicle_id", null).order("name").order("id");
       query = showUnpublished ? query.neq("status", "active") : query.eq("status", "active");
     }
     if (name === "galeri") query = query.eq("section_type", gallerySectionType).order("id");
@@ -68,14 +69,16 @@ export async function ResourcePage({
             priority: number;
             date_start: string | null;
             date_end: string | null;
+            applicable_days: number[] | null;
             is_active: boolean;
           }[];
           const price = prices
-            .filter((p) => p.is_active && !p.date_start && !p.date_end)
+            .filter((p) => p.is_active && !p.date_start && !p.date_end && !p.applicable_days)
             .sort((a, b) => b.priority - a.priority)[0];
           const savedCoord = coordMap[String(r.id)] || coordMap[String(r.slug)];
           return {
             ...r,
+            catalog_card: mapProduct(r as unknown as ProductRow),
             base_price: price?.base_price ?? 0,
             latitude: savedCoord?.lat !== undefined ? String(savedCoord.lat) : "",
             longitude: savedCoord?.lng !== undefined ? String(savedCoord.lng) : "",
@@ -121,6 +124,7 @@ export async function ResourcePage({
           config={config}
           rows={rows}
           options={options}
+          canOrderCatalog={name === "produk" && !showUnpublished && rows.length > 0}
         />
       )}
       <nav className="flex justify-between text-sm">

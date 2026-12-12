@@ -7,13 +7,8 @@ import {
   CheckCircle2, 
   XCircle, 
   ArrowUpRight, 
-  Search, 
-  Filter, 
-  Building2, 
-  User, 
-  AlertCircle,
-  ExternalLink,
-  MessageSquare
+  Search,
+  Building2,
 } from "lucide-react";
 import { formatIDR } from "@/lib/utils/currency";
 
@@ -25,6 +20,7 @@ export interface PayoutItem {
   account_number: string;
   account_holder: string;
   status: string;
+  payment_environment: string | null;
   admin_notes: string | null;
   transfer_proof_url: string | null;
   requested_at: string;
@@ -34,7 +30,7 @@ export interface PayoutItem {
   owner_phone: string;
 }
 
-export function PayoutAdminClient({ initialRequests }: { initialRequests: PayoutItem[] }) {
+export function PayoutAdminClient({ initialRequests, live }: { initialRequests: PayoutItem[]; live: boolean }) {
   const [requests, setRequests] = useState<PayoutItem[]>(initialRequests);
   const [filter, setFilter] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
@@ -44,10 +40,11 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
   const [noteInput, setNoteInput] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
 
-  // Stats calculation
-  const totalPending = requests.filter((r) => r.status === "pending").length;
-  const totalApproved = requests.filter((r) => r.status === "approved").length;
-  const totalTransferredAmount = requests
+  const mode = live ? "production" : "sandbox";
+  const activeRequests = requests.filter((request) => request.payment_environment === mode);
+  const totalPending = activeRequests.filter((r) => r.status === "pending").length;
+  const totalApproved = activeRequests.filter((r) => r.status === "approved").length;
+  const totalTransferredAmount = activeRequests
     .filter((r) => r.status === "transferred")
     .reduce((acc, curr) => acc + curr.amount, 0);
 
@@ -66,7 +63,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
     setSelectedItem(item);
     setModalAction(action);
     setNoteInput(
-      action === "transfer"
+      item.payment_environment === "sandbox" ? "" : action === "transfer"
         ? "Dana telah ditransfer ke rekening pemilik."
         : action === "approve"
         ? "Permohonan penarikan dana telah disetujui, siap ditransfer."
@@ -148,7 +145,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
             <ArrowUpRight size={24} />
           </div>
           <div>
-            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Total Dana Dicairkan</p>
+            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">{live ? "Total dana dicairkan" : "Total pencairan uji coba"}</p>
             <p className="text-2xl font-bold text-emerald-700 mt-0.5">{formatIDR(totalTransferredAmount)}</p>
           </div>
         </div>
@@ -263,7 +260,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
                       )}
                       {req.status === "transferred" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
-                          <CheckCircle2 size={12} /> Ditransfer
+                          <CheckCircle2 size={12} /> {req.payment_environment === "production" ? "Ditransfer" : "Selesai"}
                         </span>
                       )}
                       {req.status === "rejected" && (
@@ -271,6 +268,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
                           <XCircle size={12} /> Ditolak
                         </span>
                       )}
+                      {req.payment_environment !== "production" && <p className="mt-1 text-xs text-neutral-500">{req.payment_environment === "sandbox" ? "Uji coba" : "Perlu verifikasi"}</p>}
 
                       {req.admin_notes && (
                         <p className="text-[10px] text-neutral-500 mt-1 max-w-[200px] truncate" title={req.admin_notes}>
@@ -282,7 +280,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
                     {/* Actions */}
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {req.status === "pending" && (
+                        {req.payment_environment === mode && req.status === "pending" && (
                           <>
                             <button
                               onClick={() => handleOpenAction(req, "approve")}
@@ -301,13 +299,13 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
                           </>
                         )}
 
-                        {req.status === "approved" && (
+                        {req.payment_environment === mode && req.status === "approved" && (
                           <button
                             onClick={() => handleOpenAction(req, "transfer")}
                             disabled={actionLoading === req.id}
                             className="px-3 py-1 text-xs font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
                           >
-                            Transfer Selesai
+                            {live ? "Transfer Selesai" : "Selesaikan uji coba"}
                           </button>
                         )}
 
@@ -335,7 +333,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
               <h3 className="font-bold text-neutral-900 text-base">
                 {modalAction === "approve" && "Setujui Permohonan Penarikan"}
-                {modalAction === "transfer" && "Konfirmasi Transfer Berhasil"}
+                {modalAction === "transfer" && (live ? "Konfirmasi Transfer Berhasil" : "Selesaikan Pencairan Uji Coba")}
                 {modalAction === "reject" && "Tolak Permohonan Penarikan"}
               </h3>
               <button
@@ -347,6 +345,7 @@ export function PayoutAdminClient({ initialRequests }: { initialRequests: Payout
             </div>
 
             <div className="space-y-4 text-xs sm:text-sm text-neutral-700">
+              {!live && <p>Pengajuan uji coba ini tidak memindahkan dana.</p>}
               <div className="bg-neutral-50 p-3 rounded-xl border border-neutral-200 space-y-1">
                 <p><span className="text-neutral-500">Pemilik:</span> <span className="font-bold">{selectedItem.owner_name}</span></p>
                 <p><span className="text-neutral-500">Nominal:</span> <span className="font-bold text-emerald-600">{formatIDR(selectedItem.amount)}</span></p>

@@ -19,6 +19,10 @@ import type { AdminResource, AdminField } from "@/lib/admin/resources";
 import { formatIDR } from "@/lib/utils/currency";
 import { TimeListEditor } from "./TimeListEditor";
 import { ProductEditorForm } from "./ProductEditorForm";
+import { ProductCard } from "@/components/ProductCard";
+import { CatalogOrderControl } from "./CatalogOrderControl";
+import type { Product } from "@/types/database";
+import catalogStyles from "@/components/landing/cinematic.module.css";
 import { PickupAreasLink } from "./PickupAreasLink";
 import Link from "next/link";
 import Image from "next/image";
@@ -42,11 +46,13 @@ export function ResourceEditor({
   config,
   rows,
   options,
+  canOrderCatalog = false,
 }: {
   resourceKey: string;
   config: AdminResource;
   rows: Row[];
   options: Record<string, { id: string; name: string }[]>;
+  canOrderCatalog?: boolean;
 }) {
   const [selected, setSelected] = useState<Row | null>(null);
   const [error, setError] = useState("");
@@ -325,10 +331,16 @@ export function ResourceEditor({
       {compactCatalog && !selected && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold">{rows.length} {resourceKey === "produk" ? "publikasi" : "area jemput"}</h2>
+          <div className="flex flex-wrap gap-2">
+          {canOrderCatalog && <CatalogOrderControl onSaved={() => {
+            setMessage("Urutan publikasi tersimpan.");
+            router.refresh();
+          }} />}
           <button type="button" onClick={() => start({})}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#2c6881] px-3 text-sm font-bold text-white hover:bg-[#23566c]">
             <Plus size={16} aria-hidden="true" /> {resourceKey === "produk" ? "Tambah paket" : "Tambah area"}
           </button>
+          </div>
         </div>
       )}
 
@@ -603,34 +615,8 @@ export function ResourceEditor({
       ) : null}
 
       {resourceKey === "produk" && !selected && (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
-          {rows.map((row) => {
-            const location = [row.location_label, row.route_name, ...(Array.isArray(row.destinations) ? row.destinations : [])]
-              .find((value): value is string => typeof value === "string" && value.trim().length > 0);
-            const image = typeof row.cover_image_url === "string" && row.cover_image_url
-              ? row.cover_image_url : "/images/landing/tour-trooper-baluran-savana.jpg";
-            return (
-              <article key={String(row.id)} className="min-w-0 overflow-hidden rounded-2xl border border-[#e4ebef] bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 sm:aspect-[16/10]">
-                  <Image src={image} alt={String(row.name ?? "Jeep Trooper")} fill sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 400px" className="object-cover" />
-                  <div className="absolute right-2 top-2">{renderBadgeOrValue("status", row.status)}</div>
-                </div>
-                <div className="flex flex-col gap-2 p-3 sm:p-4">
-                  <h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-[#1e293b] sm:text-base dark:text-neutral-100">{String(row.name || "Paket Jeep Trooper")}</h3>
-                  <p className="flex min-w-0 items-start gap-1 text-xs text-slate-600 dark:text-neutral-300">
-                    <MapPin size={14} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
-                    <span className="line-clamp-2">{location || "Lokasi belum ditentukan"}</span>
-                  </p>
-                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-slate-100 pt-2 dark:border-neutral-800">
-                    {renderBadgeOrValue("base_price", row.base_price)}
-                    <button type="button" onClick={() => start(row)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#2c6881] px-3 text-xs font-bold text-white hover:bg-[#23566c] sm:text-sm">
-                      <Edit3 size={15} aria-hidden="true" /> Edit paket
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div className={`${catalogStyles.landing} grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3`}>
+          {rows.map((row) => <ProductCard key={String(row.id)} product={row.catalog_card as Product} compact onEdit={() => start(row)} />)}
         </div>
       )}
 

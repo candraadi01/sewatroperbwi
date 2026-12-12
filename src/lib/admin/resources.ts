@@ -180,7 +180,8 @@ export const resources: Record<string, AdminResource> = {
         default: null,
       },
       num("overtime_rate_per_hour", "Overtime per jam (Rp)"),
-      num("sort_order", "Urutan"),
+      num("sort_order", "Urutan publikasi"),
+      { key: "is_best_seller", label: "Best Seller", type: "checkbox", default: false },
       {
         key: "is_owner_approved",
         label: "Harga dan layanan sudah disetujui owner",
@@ -466,7 +467,7 @@ export const resources: Record<string, AdminResource> = {
     table: "payment_attempts",
     title: "Pembayaran",
     description:
-      "Status berasal dari Midtrans yang terverifikasi; tidak ada tombol simulasi pembayaran.",
+      "Status pembayaran mengikuti hasil verifikasi Midtrans.",
     columns:
       "id,midtrans_order_id,purpose,expected_amount,paid_amount,status,created_at",
     fields: [],

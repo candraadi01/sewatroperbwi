@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Building2, Info, Wallet } from "lucide-react";
+import { OwnerBalanceStats, type OwnerBalance } from "@/components/fleet/OwnerBalanceStats";
 import { requireOwner } from "@/lib/auth/helpers";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { formatIDR } from "@/lib/utils/currency";
@@ -6,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { OwnerPayoutClient } from "./OwnerPayoutClient";
 
 export const metadata = {
-  title: "Tarik Tunai / Pencairan Saldo | Sewa Trooper Banyuwangi",
+  title: "Tarik Tunai | Sewa Trooper Banyuwangi",
   description: "Formulir pencairan saldo pendapatan pemilik armada Trooper.",
 };
 
@@ -15,19 +17,16 @@ export default async function OwnerTarikDanaPage() {
   const db = await createClient();
 
   const live = midtransIsLive();
-  const balance = await db.rpc("get_my_fleet_balance", { p_mode: live ? "production" : "sandbox" });
-  if (balance.error) return <p className="notice-error">Saldo belum dapat dimuat.</p>;
-  const wallet = balance.data as { pending: number; available: number; reserved: number; transferred: number; unreconciled: number };
-
-  // Ambil riwayat penarikan dana owner dari database
-  const { data: rawRequests } = await db
-    .from("payout_requests")
-    .select("*")
-    .eq("owner_id", user.id)
-    .order("requested_at", { ascending: false });
-
-  // Ambil data rekening default dari user metadata
-  const { data: authUser } = await db.auth.getUser();
+  const mode = live ? "production" : "sandbox";
+  const [balance, history, { data: authUser }] = await Promise.all([
+    db.rpc("get_my_fleet_balance", { p_mode: mode }),
+    db.from("payout_requests").select("id,amount,bank_name,account_number,account_holder,status,admin_notes,transfer_proof_url,requested_at,payment_environment")
+      .eq("owner_id", user.id)
+      .order("requested_at", { ascending: false }),
+    db.auth.getUser(),
+  ]);
+  if (balance.error || !balance.data) return <p role="alert" className="notice-error">Saldo belum dapat dimuat.</p>;
+  const wallet = balance.data as OwnerBalance;
   const metadata = authUser?.user?.user_metadata || {};
 
   const prefill = {
@@ -37,28 +36,26 @@ export default async function OwnerTarikDanaPage() {
   };
 
   return (
-    <div className="space-y-7 font-sans max-w-4xl">
-      {/* Header */}
-      <div className="pb-4 border-b border-[#e4ebef]">
-        <Link href="/owner" className="text-xs font-bold text-[#327691] hover:underline">
-          ← Kembali ke Dashboard Pemilik
-        </Link>
-        <h1 className="heading-1 mt-2">Tarik Tunai / Pencairan Saldo</h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Cairkan saldo pendapatan sewa armada Trooper Anda ke rekening bank yang terdaftar.
-        </p>
-      </div>
-
-      {!live && <p className="rounded-xl bg-amber-100 p-3 text-sm text-amber-950">SIMULASI. Saldo Sandbox tidak dapat dicairkan sebagai uang nyata.</p>}
-      {wallet.unreconciled > 0 && <p className="text-sm text-slate-600">Riwayat sebelumnya masih perlu direkonsiliasi.</p>}
-      <dl className="grid gap-2 rounded-xl border p-4 text-sm sm:grid-cols-3">
-        <div><dt>Pendapatan tertunda</dt><dd>{formatIDR(wallet.pending)}</dd></div>
-        <div><dt>Dalam pencairan</dt><dd>{formatIDR(wallet.reserved)}</dd></div>
-        <div><dt>Sudah diproses</dt><dd>{formatIDR(wallet.transferred)}</dd></div>
-      </dl>
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Tarik tunai</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-neutral-300">Ajukan pencairan dan lihat status pengajuan Anda.</p>
+        </div>
+        <Link href="/owner/profil" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-[#255f74] hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-sky-200"><Building2 size={16} aria-hidden="true" /> Kelola rekening</Link>
+      </header>
+      <section aria-label="Ringkasan saldo" className="grid gap-2.5 xl:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)] xl:gap-3">
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-linear-to-br from-[#183c4d] to-[#286980] p-4 text-white shadow-sm sm:p-5">
+          <div className="min-w-0"><p className="text-xs font-semibold text-sky-100 sm:text-sm">Saldo tersedia</p><p className="mt-1 wrap-break-word text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">{formatIDR(wallet.available)}</p></div>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/15"><Wallet size={21} aria-hidden="true" /></span>
+        </div>
+        <OwnerBalanceStats wallet={wallet} />
+      </section>
+      {!live && <p className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200"><Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Pencairan uji coba tidak memindahkan dana ke rekening.</p>}
       <OwnerPayoutClient
         availableBalance={wallet.available}
-        initialRequests={rawRequests || []}
+        initialRequests={history.data ?? []}
+        historyUnavailable={Boolean(history.error)}
         prefill={prefill}
       />
     </div>
