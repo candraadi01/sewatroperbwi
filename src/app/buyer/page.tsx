@@ -20,6 +20,7 @@ export default async function BuyerDashboardPage() {
       user={user}
       orders={orders}
       recommendedProducts={products.slice(0, 4)}
+      requestedAt={new Date().getTime()}
     />
   );
 }

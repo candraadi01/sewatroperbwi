@@ -14,7 +14,8 @@ export async function GET(request: Request) {
     if (!user) throw new RequestError("Masuk kembali untuk melihat notifikasi.", 401);
     const rawPortal = new URL(request.url).searchParams.get("portal");
     const portal = portalSchema.safeParse(rawPortal ?? (user.roles.includes("admin") ? "admin" : user.roles.includes("owner") ? "owner" : "buyer"));
-    if (!portal.success || (portal.data !== "buyer" && !user.roles.includes(portal.data)))
+    if (!portal.success || (portal.data !== "buyer" && !user.roles.includes(portal.data) &&
+      !(portal.data === "owner" && user.roles.includes("admin"))))
       throw new RequestError("Akses portal diperlukan.", 403);
     const data = await getNotificationsForUser(user, portal.data);
     return NextResponse.json({ ...data, userId: user.id }, {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { 
   CreditCard, 
   Clock, 
@@ -30,6 +30,18 @@ export interface PayoutItem {
   owner_phone: string;
 }
 
+const requestedDate = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const requestedTime = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export function PayoutAdminClient({ initialRequests, live }: { initialRequests: PayoutItem[]; live: boolean }) {
   const [requests, setRequests] = useState<PayoutItem[]>(initialRequests);
   const [filter, setFilter] = useState<string>("all");
@@ -38,6 +50,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
   const [selectedItem, setSelectedItem] = useState<PayoutItem | null>(null);
   const [modalAction, setModalAction] = useState<"approve" | "reject" | "transfer" | null>(null);
   const [noteInput, setNoteInput] = useState<string>("");
+  const [transferProofUrl, setTransferProofUrl] = useState("");
   const [errorMessage, setErrorMessage] = useState<string>("");
 
   const mode = live ? "production" : "sandbox";
@@ -62,6 +75,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
   const handleOpenAction = (item: PayoutItem, action: "approve" | "reject" | "transfer") => {
     setSelectedItem(item);
     setModalAction(action);
+    setTransferProofUrl("");
     setNoteInput(
       item.payment_environment === "sandbox" ? "" : action === "transfer"
         ? "Dana telah ditransfer ke rekening pemilik."
@@ -72,8 +86,9 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
     setErrorMessage("");
   };
 
-  const handleConfirmAction = async () => {
-    if (!selectedItem || !modalAction) return;
+  const handleConfirmAction = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedItem || !modalAction || actionLoading) return;
 
     setActionLoading(selectedItem.id);
     setErrorMessage("");
@@ -86,6 +101,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
           id: selectedItem.id,
           action: modalAction,
           adminNotes: noteInput,
+          ...(live && modalAction === "transfer" && { transferProofUrl: transferProofUrl.trim() }),
         }),
       });
 
@@ -240,10 +256,12 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
 
                     {/* Tanggal */}
                     <td className="py-3 px-4 text-xs text-neutral-600">
-                      <div>{new Date(req.requested_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}</div>
-                      <div className="text-[11px] text-neutral-400">
-                        {new Date(req.requested_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB
-                      </div>
+                      <time dateTime={req.requested_at}>
+                        <span className="block">{requestedDate.format(new Date(req.requested_at))}</span>
+                        <span className="block text-[11px] text-neutral-500">
+                          {requestedTime.format(new Date(req.requested_at))} WIB
+                        </span>
+                      </time>
                     </td>
 
                     {/* Status */}
@@ -329,7 +347,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
       {/* Confirmation Modal */}
       {modalAction && selectedItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-neutral-200 animate-in fade-in zoom-in-95">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-4 shadow-xl animate-in fade-in zoom-in-95 sm:p-6">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
               <h3 className="font-bold text-neutral-900 text-base">
                 {modalAction === "approve" && "Setujui Permohonan Penarikan"}
@@ -344,7 +362,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
               </button>
             </div>
 
-            <div className="space-y-4 text-xs sm:text-sm text-neutral-700">
+            <form onSubmit={handleConfirmAction} className="space-y-4 text-xs sm:text-sm text-neutral-700">
               {!live && <p>Pengajuan uji coba ini tidak memindahkan dana.</p>}
               <div className="bg-neutral-50 p-3 rounded-xl border border-neutral-200 space-y-1">
                 <p><span className="text-neutral-500">Pemilik:</span> <span className="font-bold">{selectedItem.owner_name}</span></p>
@@ -359,10 +377,12 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Catatan untuk Pemilik Armada (Opsional):
+                <label htmlFor="payout-admin-note" className="block text-xs font-semibold text-neutral-700 mb-1">
+                  {modalAction === "reject" ? "Alasan penolakan" : "Catatan untuk pemilik armada (opsional)"}
                 </label>
                 <textarea
+                  id="payout-admin-note"
+                  required={modalAction === "reject"}
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
                   placeholder="Tambahkan nomor referensi transfer atau alasan penolakan..."
@@ -370,6 +390,23 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                   rows={3}
                 />
               </div>
+
+              {live && modalAction === "transfer" && (
+                <label className="block text-xs font-semibold text-neutral-700">
+                  Tautan bukti transfer
+                  <input
+                    type="url"
+                    required
+                    pattern="https://.+"
+                    maxLength={2000}
+                    autoComplete="off"
+                    placeholder="https://"
+                    value={transferProofUrl}
+                    onChange={(event) => setTransferProofUrl(event.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-neutral-300 p-2.5 text-sm focus:ring-2 focus:ring-[#327691]"
+                  />
+                </label>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
                 <button
@@ -381,8 +418,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                   Batal
                 </button>
                 <button
-                  type="button"
-                  onClick={handleConfirmAction}
+                  type="submit"
                   disabled={actionLoading !== null}
                   className={`px-5 py-2 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
                     modalAction === "reject"
@@ -395,7 +431,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                   {actionLoading ? "Memproses..." : "Konfirmasi"}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

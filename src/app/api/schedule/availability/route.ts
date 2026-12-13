@@ -3,7 +3,8 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { idSchema } from "@/lib/validations/requests";
 import { getScheduleRange } from "@/lib/services/schedule";
-import { getAvailabilityProducts, getSearchCalendar, jakartaDate, parseSearchPassengers } from "@/lib/services/availability-search";
+import { getAvailabilityProducts, getSearchCalendar, parseSearchPassengers } from "@/lib/services/availability-search";
+import { jakartaDate } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";
 

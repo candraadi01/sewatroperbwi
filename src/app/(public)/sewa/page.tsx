@@ -2,7 +2,8 @@ import styles from "@/components/landing/cinematic.module.css";
 import Link from "next/link";
 import { getProducts } from "@/lib/services/catalog";
 import { getDestinations } from "@/lib/services/destinations";
-import { getSearchCalendar, jakartaDate, parseSearchPassengers } from "@/lib/services/availability-search";
+import { getSearchCalendar, parseSearchPassengers } from "@/lib/services/availability-search";
+import { getBookingDates } from "@/lib/utils/date";
 import { getPassengerOptions } from "@/lib/services/search-options";
 import { ProductCard, serviceLabels } from "@/components/ProductCard";
 import { AvailabilitySearch } from "@/components/landing/AvailabilitySearch";
@@ -15,9 +16,10 @@ export default async function Catalog({
 }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
-  const today = jakartaDate();
+  const { today, maxDate } = getBookingDates(0);
   const requestedDate = z.iso.date().safeParse(params.date);
-  const date = requestedDate.success && requestedDate.data >= today ? requestedDate.data : "";
+  const date = requestedDate.success && requestedDate.data >= today && requestedDate.data <= maxDate
+    ? requestedDate.data : "";
   const kategori =
     typeof params.kategori === "string"
       ? params.kategori
@@ -69,9 +71,9 @@ export default async function Catalog({
   if (date && candidates.length) {
     const nextDays = Array.from({ length: 4 }, (_, offset) =>
       new Date(Date.parse(date) + offset * 86400000).toISOString().slice(0, 10)
-    );
+    ).filter((day) => day <= maxDate);
     try {
-      const calendar = await getSearchCalendar(candidates.map(({ id }) => id), date, nextDays[3], peserta);
+      const calendar = await getSearchCalendar(candidates.map(({ id }) => id), date, nextDays.at(-1) ?? date, peserta);
       const open = new Set(calendar.filter((entry) => entry.service_date === date).map((entry) => {
         if (entry.product_id && entry.needs_confirmation) manualProducts.add(entry.product_id);
         return entry.product_id;

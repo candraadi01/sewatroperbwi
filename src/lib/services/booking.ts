@@ -23,6 +23,9 @@ export interface BookingRecord {
   payment_choice: string;
   total_amount: number;
   amount_to_pay: number;
+  dp_amount: number;
+  initial_payment_deadline?: string;
+  locked_initial_payment?: { choice: "dp" | "full"; amount: number };
   remaining_amount: number;
   amount_paid: number;
   payment_status: string;
@@ -89,10 +92,15 @@ export interface PaymentAttempt {
   status: string;
   paid_amount: number;
   expires_at?: string | null;
+  choice_locked_at?: string | null;
 }
 const columns =
-  "id,booking_code,user_id,product_id,product_snapshot,service_date,start_time,num_units,num_passengers,contact_name,contact_phone,contact_email,pickup_address,payment_choice,total_amount,dp_amount,outstanding,amount_paid,status,created_at,notes,confirmation_deadline,balance_payment_expires_at,terms_snapshot,approved_at,approved_by,approval_expires_at,rejected_at,rejection_reason,assigned_driver_name,assigned_driver_phone,assigned_vehicle_plate,assigned_vehicle_model,payment_attempts(id,booking_id,midtrans_order_id,purpose,expected_amount,snap_token,snap_redirect_url,status,paid_amount)";
+  "id,booking_code,user_id,product_id,product_snapshot,service_date,start_time,num_units,num_passengers,contact_name,contact_phone,contact_email,pickup_address,payment_choice,total_amount,dp_amount,outstanding,amount_paid,status,created_at,notes,confirmation_deadline,balance_payment_expires_at,terms_snapshot,approved_at,approved_by,approval_expires_at,rejected_at,rejection_reason,assigned_driver_name,assigned_driver_phone,assigned_vehicle_plate,assigned_vehicle_model,payment_attempts(id,booking_id,midtrans_order_id,purpose,expected_amount,snap_token,snap_redirect_url,status,paid_amount,expires_at,choice_locked_at)";
 export function mapBooking(b: StoredBooking): BookingRecord {
+  const invoice = b.payment_attempts?.find((attempt) => attempt.status === "pending" &&
+    (attempt.purpose === "dp" || attempt.purpose === "full"));
+  const locked = invoice && (invoice.choice_locked_at || invoice.snap_token || invoice.snap_redirect_url);
+  const paymentDeadline = invoice?.expires_at;
   return {
     id: b.booking_code,
     database_id: b.id,
@@ -112,7 +120,11 @@ export function mapBooking(b: StoredBooking): BookingRecord {
     pickup_address: b.pickup_address,
     payment_choice: b.payment_choice,
     total_amount: b.total_amount,
-    amount_to_pay: b.payment_choice === "dp" ? b.dp_amount : b.total_amount,
+    amount_to_pay: locked ? invoice.expected_amount : b.payment_choice === "dp" ? b.dp_amount : b.total_amount,
+    dp_amount: b.dp_amount,
+    initial_payment_deadline: paymentDeadline && (!b.approval_expires_at || Date.parse(paymentDeadline) < Date.parse(b.approval_expires_at))
+      ? paymentDeadline : b.approval_expires_at,
+    locked_initial_payment: locked ? { choice: invoice.purpose === "dp" ? "dp" : "full", amount: invoice.expected_amount } : undefined,
     remaining_amount: b.outstanding,
     amount_paid: b.amount_paid,
     payment_status:

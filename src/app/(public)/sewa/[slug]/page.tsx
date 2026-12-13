@@ -4,6 +4,7 @@ import styles from "@/components/landing/cinematic.module.css";
 import { getBookingDates } from "@/lib/utils/date";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import { getProductBySlug, getPickupZones } from "@/lib/services/catalog";
 import { BookingWidget } from "./BookingWidget";
 import { ProductGallery } from "@/components/ProductGallery";
@@ -28,7 +29,7 @@ export default async function Detail({
 }) {
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
-  const queryDate = typeof sp.date === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(sp.date) ? sp.date : "";
+  const queryDate = z.iso.date().safeParse(sp.date);
   const requestedPassengers = typeof sp.peserta === "string" && /^(?:[1-9][0-9]?|1[0-9]{2}|200)$/.test(sp.peserta) ? Number(sp.peserta) : undefined;
   const [p, settings] = await Promise.all([
     getProductBySlug(slug),
@@ -41,7 +42,8 @@ export default async function Detail({
   ]);
   const dates = getBookingDates(p.min_booking_hours);
   const initialDate =
-    queryDate && queryDate >= dates.today ? queryDate : dates.initialDate;
+    queryDate.success && queryDate.data >= dates.today && queryDate.data <= dates.maxDate
+      ? queryDate.data : dates.initialDate;
 
   const durationHours = Math.round(p.duration_minutes / 60);
   const facilities = [
@@ -144,11 +146,13 @@ export default async function Detail({
 
           {/* Sisi Kanan: Modern OTA Booking Card (Sticky) */}
           <BookingWidget
+            key={p.id}
             product={p}
             pickupZones={zones}
             colorOptions={colorSettings.options}
             availableColors={colorSettings.available}
             today={dates.today}
+            maxDate={dates.maxDate}
             initialPassengers={requestedPassengers}
             initialDate={initialDate}
             contact={contact}

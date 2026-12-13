@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { type FleetColor } from "@/lib/fleet-color-options";
+import { loadCheckoutQuote, saveCheckoutQuote } from "@/lib/booking/checkout-draft";
 import { formatIDR } from "@/lib/utils/currency";
+import { getBookingMonthRange } from "@/lib/utils/date";
+import type { DateScheduleItem } from "@/lib/services/schedule";
 import type { Product, PickupZone, PricingQuote } from "@/types/database";
 import { BuyerCalendarPicker } from "@/components/booking/BuyerCalendarPicker";
 import styles from "@/components/landing/cinematic.module.css";
@@ -141,9 +144,10 @@ export function BookingWidget(props: {
   initialDate: string;
   initialPassengers?: number;
   today: string;
+  maxDate: string;
   contact?: string | null;
 }) {
-  const { product, pickupZones, initialDate, today } = props;
+  const { product, pickupZones, initialDate, today, maxDate } = props;
   const router = useRouter();
   const isVehicle = product.slug.startsWith("armada-");
   const { slots: timeSlots, defaultTime } = getAvailableDepartureSlots(product);
@@ -162,67 +166,60 @@ export function BookingWidget(props: {
   const [address, setAddress] = useState("");
   const addressRef = useRef(address);
   const [promo, setPromo] = useState("");
+  const promoCode = promo.trim().toUpperCase();
   const [showPromo, setShowPromo] = useState(false);
 
   const [quote, setQuote] = useState<PricingQuote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Real-time schedule availability map per catalog
-  const [scheduleMap, setScheduleMap] = useState<
-    Record<string, { isAvailable: boolean; reason?: string; needsConfirmation?: boolean; bookedUnits: number; maxUnits: number }>
-  >({});
-  const [loadingSchedule, setLoadingSchedule] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(initialDate.slice(0, 7));
+  const [scheduleByMonth, setScheduleByMonth] = useState<Record<string, Record<string, DateScheduleItem> | null>>({});
+  const [scheduleAttempt, setScheduleAttempt] = useState(0);
+  const selectedMonth = date.slice(0, 7);
 
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      try {
-        const draft = JSON.parse(
-          sessionStorage.getItem("checkout_draft_fields") ||
-          localStorage.getItem("checkout_draft_fields") ||
-          "{}"
-        );
-        if (draft.pickupAddress && typeof draft.pickupAddress === "string") {
-          setAddress(draft.pickupAddress);
-        }
-      } catch {}
+      const draft = loadCheckoutQuote({ productId: product.id });
+      if (draft?.pickup_address && typeof draft.pickup_address === "string") setAddress(draft.pickup_address);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [product.id]);
 
   useEffect(() => {
-    async function loadSchedule() {
-      setLoadingSchedule(true);
+    const controller = new AbortController();
+
+    async function loadSchedule(month: string) {
+      const { start, end } = getBookingMonthRange(month, today, maxDate);
+      const query = new URLSearchParams({ start, end, productId: product.id });
       try {
-        const start = today;
-        const endD = new Date(today + "T00:00:00Z");
-        endD.setUTCDate(endD.getUTCDate() + 60);
-        const end = endD.toISOString().slice(0, 10);
-        const res = await fetch(
-          `/api/schedule/availability?start=${start}&end=${end}&productId=${encodeURIComponent(product.id)}`
-        );
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
-          const map: typeof scheduleMap = {};
-          json.data.forEach((item: (typeof scheduleMap)[string] & { date: string }) => {
-            map[item.date] = item;
-          });
-          setScheduleMap(map);
+        const response = await fetch(`/api/schedule/availability?${query}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const { data } = await response.json();
+        if (!response.ok || !Array.isArray(data)) throw new Error("Jadwal gagal dimuat.");
+        const schedule = Object.fromEntries(data.map((item: DateScheduleItem) => [item.date, item]));
+        if (!controller.signal.aborted) {
+          setScheduleByMonth((months) => ({ ...months, [month]: schedule }));
         }
-      } catch (err) {
-        console.error("Gagal memuat jadwal ketersediaan produk:", err);
-      } finally {
-        setLoadingSchedule(false);
+      } catch {
+        if (!controller.signal.aborted) {
+          setScheduleByMonth((months) => ({ ...months, [month]: null }));
+        }
       }
     }
-    loadSchedule();
-  }, [product.id, today]);
+    for (const month of new Set([selectedMonth, calendarMonth])) void loadSchedule(month);
+    return () => controller.abort();
+  }, [calendarMonth, selectedMonth, product.id, today, maxDate, scheduleAttempt]);
 
-  const currentSchedule = scheduleMap[date];
+  const selectedMonthSchedule = scheduleByMonth[selectedMonth];
+  const loadingSchedule = selectedMonthSchedule === undefined;
+  const currentSchedule = selectedMonthSchedule?.[date];
   const isDateClosed = currentSchedule ? !currentSchedule.isAvailable : false;
   const closedReason = currentSchedule?.reason || "Pemesanan ditutup pada tanggal ini.";
   const maxAvailableUnits = currentSchedule?.maxUnits ?? 0;
@@ -274,7 +271,7 @@ export function BookingWidget(props: {
             numPassengers: passengers,
             pickupZoneId: zone || undefined,
             pickupAddress: addressRef.current,
-            promoCode: promo.trim(),
+            promoCode,
           }),
         });
         const data = await r.json();
@@ -293,7 +290,7 @@ export function BookingWidget(props: {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [product.id, date, time, units, passengers, zone, promo]);
+  }, [product.id, date, time, units, passengers, zone, promoCode]);
 
   const pending =
     loading ||
@@ -303,39 +300,27 @@ export function BookingWidget(props: {
     quote.num_units !== units ||
     quote.num_passengers !== passengers ||
     (quote.pickup_zone?.id || "") !== zone ||
-    (quote.promo_code || "") !== promo.trim();
+    (quote.promo_code || "").trim().toUpperCase() !== promoCode;
 
   function next() {
     if (!selectedZone || !quote || quote.pickup_zone?.id !== selectedZone.id || pending || !currentSchedule || loadingSchedule || isDateClosed || isUnitsExceeded) return;
-    try {
-      const selectedZone = pickupZones.find((z) => z.id === zone);
-      const zoneCleanName = selectedZone ? formatZoneName(selectedZone.name) : "";
-      const trimmedAddress = address.trim();
-      const resolvedPickup = trimmedAddress || zoneCleanName || quote.pickup_address || quote.pickup_zone?.name || "";
-
-      const quoteWithMetadata = {
-        ...quote,
-        pickup_address: resolvedPickup,
-        product_slug: product.slug,
-        product_name: product.name,
-        preferredColor: preferredColor && props.availableColors.includes(preferredColor) ? preferredColor : undefined,
-      };
-      sessionStorage.setItem("pending_booking_quote", JSON.stringify(quoteWithMetadata));
-      localStorage.setItem("pending_booking_quote", JSON.stringify(quoteWithMetadata));
-
-      const existingDraft = JSON.parse(
-        sessionStorage.getItem("checkout_draft_fields") ||
-        localStorage.getItem("checkout_draft_fields") ||
-        "{}"
-      );
-      const updated = {
-        ...existingDraft,
-        pickupAddress: resolvedPickup,
-      };
-      sessionStorage.setItem("checkout_draft_fields", JSON.stringify(updated));
-      localStorage.setItem("checkout_draft_fields", JSON.stringify(updated));
-    } catch { }
+    const saved = saveCheckoutQuote({
+      ...quote,
+      pickup_address: address.trim() || formatZoneName(selectedZone.name),
+      product_slug: product.slug,
+      product_name: product.name,
+      preferredColor: preferredColor && props.availableColors.includes(preferredColor) ? preferredColor : undefined,
+    });
+    if (!saved) {
+      setError("Draf belum dapat disimpan. Aktifkan penyimpanan situs di browser lalu coba lagi.");
+      return;
+    }
     router.push("/buyer/checkout?quote_id=" + encodeURIComponent(quote.quote_id));
+  }
+
+  function retrySchedule() {
+    setScheduleByMonth((months) => Object.fromEntries(Object.entries(months).filter(([, data]) => data !== null)));
+    setScheduleAttempt((attempt) => attempt + 1);
   }
 
   const baseDisplayPrice =
@@ -374,10 +359,13 @@ export function BookingWidget(props: {
               </label>
               <BuyerCalendarPicker
                 value={date}
-                onChange={(newD) => setDate(newD)}
-                scheduleMap={scheduleMap}
+                onChange={setDate}
+                month={calendarMonth}
+                onMonthChange={setCalendarMonth}
+                scheduleMap={scheduleByMonth[calendarMonth]}
+                onRetry={retrySchedule}
                 minDate={today}
-                loading={loadingSchedule}
+                maxDate={maxDate}
               />
             </div>
 
@@ -406,7 +394,12 @@ export function BookingWidget(props: {
           </div>
 
           {/* Notifikasi Khusus Jika Tanggal Terpilih Ternyata Ditutup / Penuh */}
-          {!loadingSchedule && !currentSchedule && <p role="alert" className="text-sm text-amber-800">Jadwal belum dapat diperiksa. Coba muat ulang halaman.</p>}
+          {selectedMonthSchedule === null && (
+            <p role="alert" className="text-sm text-amber-800">
+              Jadwal belum dapat diperiksa. <button type="button" onClick={retrySchedule} className="font-semibold underline">Coba lagi</button>
+            </p>
+          )}
+          {selectedMonthSchedule && !currentSchedule && <p role="status" className="text-sm text-amber-800">Pilih tanggal lain yang tersedia.</p>}
           {currentSchedule?.needsConfirmation && <p className="text-sm">Admin akan memeriksa ketersediaan kendaraan setelah pengajuan.</p>}
           {isDateClosed ? (
             <div className="p-3 rounded-xl bg-[#3b2227] border border-rose-700/80 text-rose-300 text-xs space-y-1 animate-fadeIn">

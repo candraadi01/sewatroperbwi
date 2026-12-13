@@ -35,9 +35,16 @@ export async function POST(request: Request) {
     }
 
     const { id, action, adminNotes, transferProofUrl } = parsed.data;
+    const live = midtransIsLive();
+    if (action === "reject" && !adminNotes) {
+      throw new RequestError("Masukkan alasan penolakan.", 400);
+    }
+    if (live && action === "transfer" && (!transferProofUrl.startsWith("https://") || !z.url().safeParse(transferProofUrl).success)) {
+      throw new RequestError("Masukkan tautan bukti transfer HTTPS yang valid.", 400);
+    }
     const db = await createAdminClient();
     const { data: newStatus, error } = await db.rpc("admin_transition_fleet_payout", {
-      p_admin: user.id, p_id: id, p_mode: midtransIsLive() ? "production" : "sandbox",
+      p_admin: user.id, p_id: id, p_mode: live ? "production" : "sandbox",
       p_action: action, p_reason: adminNotes, p_proof: transferProofUrl,
     });
     if (error) throw new RequestError("Perubahan status ditolak. Periksa status, mode, atau riwayat rekonsiliasi.", 409);

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import styles from "./cinematic.module.css";
 import type { DateScheduleItem } from "@/lib/services/schedule";
+import { getBookingDates, getBookingMonthRange } from "@/lib/utils/date";
 
 interface HeroDatePickerProps {
   value: string; // YYYY-MM-DD
@@ -19,17 +20,21 @@ export function HeroDatePicker({
   lookup,
 }: HeroDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [placement, setPlacement] = useState<{ below: boolean; maxHeight: number }>();
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Parse tanggal saat ini atau tanggal terpilih untuk bulan kalender
-  const todayStr = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date());
-  const initialDate = new Date(value || todayStr);
+  const { today: todayStr, maxDate } = getBookingDates(0);
+  const initialDate = new Date(value >= todayStr && value <= maxDate ? value : todayStr);
   const [viewYear, setViewYear] = useState(() => initialDate.getUTCFullYear());
   const [viewMonth, setViewMonth] = useState(() => initialDate.getUTCMonth());
+  const month = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
+  const { start, end } = getBookingMonthRange(month, todayStr, maxDate);
   const lookupQuery = lookup && new URLSearchParams({
     catalog: "1",
-    start: new Date(Date.UTC(viewYear, viewMonth, 1)).toISOString().slice(0, 10),
-    end: new Date(Date.UTC(viewYear, viewMonth + 1, 0)).toISOString().slice(0, 10),
+    start,
+    end,
     destinasi: lookup.destination,
     peserta: lookup.passengers,
   }).toString();
@@ -41,6 +46,7 @@ export function HeroDatePicker({
       .then(async (response) => {
         if (!response.ok) throw new Error("Jadwal belum dapat dimuat");
         const { data } = await response.json();
+        if (!Array.isArray(data)) throw new Error("Jadwal belum dapat dimuat");
         if (!request.signal.aborted) setLoaded({ query: lookupQuery, days: data });
       })
       .catch(() => { if (!request.signal.aborted) setLoaded({ query: lookupQuery, days: null }); });
@@ -49,6 +55,20 @@ export function HeroDatePicker({
   const activeDays = lookupQuery && loaded?.query === lookupQuery ? loaded.days : undefined;
   const openDates = new Map(activeDays?.map((day) => [day.service_date, day]));
   const loadingSchedule = Boolean(lookupQuery && activeDays === undefined);
+
+  function toggleCalendar() {
+    const container = containerRef.current;
+    if (!isOpen && container) {
+      const anchor = getComputedStyle(container).position === "static" ? container.closest("form") ?? container : container;
+      const bounds = anchor.getBoundingClientRect();
+      const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const above = bounds.top - Math.max(0, headerBottom);
+      const below = window.innerHeight - bounds.bottom;
+      const opensBelow = above < 400 && below > above;
+      setPlacement({ below: opensBelow, maxHeight: Math.floor(Math.max(100, (opensBelow ? below : above) - 12)) });
+    }
+    setIsOpen(!isOpen);
+  }
 
   // Tutup dropdown saat klik di luar
   useEffect(() => {
@@ -149,11 +169,11 @@ export function HeroDatePicker({
   function handleSelectDate(dateStr: string) {
     onChange(dateStr);
     setIsOpen(false);
+    triggerRef.current?.focus();
   }
 
   function handleClear() {
-    onChange("");
-    setIsOpen(false);
+    handleSelectDate("");
   }
 
   function handleToday() {
@@ -164,8 +184,7 @@ export function HeroDatePicker({
     }
     const schedule = scheduleMap.get(todayStr);
     if (!loadingSchedule && (!activeDays || openDates.has(todayStr)) && (!schedule || schedule.isAvailable)) {
-      onChange(todayStr);
-      setIsOpen(false);
+      handleSelectDate(todayStr);
     }
   }
 
@@ -179,17 +198,25 @@ export function HeroDatePicker({
       day: "numeric",
       month: "short",
       year: "numeric",
+      timeZone: "Asia/Jakarta",
     });
     const sched = scheduleMap.get(value);
     isSelectedAvailable = sched ? sched.isAvailable : true;
   }
 
   return (
-    <div className="relative w-full" ref={containerRef}>
+    <div className="relative w-full" ref={containerRef} onKeyDown={(event) => {
+      if (isOpen && event.key === "Escape") {
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }}>
       {/* Trigger Button di Form Pencarian */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        ref={triggerRef}
+        onClick={toggleCalendar}
         aria-label={value ? `Tanggal sewa: ${displayLabel}` : "Pilih tanggal sewa"}
         className="w-full flex items-center justify-between text-left cursor-pointer focus:outline-none"
         aria-haspopup="dialog"
@@ -215,21 +242,26 @@ export function HeroDatePicker({
         />
       </button>
 
-      {/* Popover Kalender Visual Kompak & Rapi (Membuka ke Atas agar Tidak Menabrak Section Bawah) */}
       {isOpen && (
-        <div role="dialog" aria-label="Kalender sewa" className={`${styles.calendarPopover} absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 sm:left-auto sm:right-0 sm:translate-x-0 z-50 rounded-2xl shadow-[0_20px_60px_-10px_rgba(0,0,0,0.45)] border p-3 sm:p-3.5 w-[275px] sm:w-[285px] max-w-[calc(100vw-36px)] max-h-[85vh] overflow-y-auto font-sans animate-in fade-in zoom-in-95 duration-150`}>
+        <div
+          role="dialog"
+          aria-label="Kalender sewa"
+          data-below={placement?.below || undefined}
+          style={{ maxHeight: placement?.maxHeight }}
+          className={`${styles.calendarPopover} absolute left-1/2 -translate-x-1/2 sm:left-auto sm:right-0 sm:translate-x-0 z-50 rounded-2xl shadow-[0_20px_60px_-10px_rgba(0,0,0,0.45)] border p-3 sm:p-3.5 w-[275px] sm:w-[285px] max-w-[calc(100vw-36px)] max-h-[85vh] overflow-y-auto font-sans motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-150`}
+        >
           {/* Header Kalender: Bulan, Tahun & Panah Navigasi */}
           <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
             <div className="flex items-center gap-1.5 font-bold text-xs sm:text-[13px] text-[color:var(--ink)]">
               <span>{monthNames[viewMonth]} {viewYear}</span>
-              <span className="text-[10px] text-[#8e9da5]">▾</span>
             </div>
 
             <div className="flex items-center gap-0.5 text-[color:var(--mist)]">
               <button
                 type="button"
                 onClick={prevMonth}
-                className="grid size-10 place-items-center rounded-md hover:bg-[var(--raised)] text-[color:var(--mist)] hover:text-[color:var(--ink)] transition cursor-pointer"
+                disabled={month <= todayStr.slice(0, 7)}
+                className="grid size-10 place-items-center rounded-md hover:bg-[var(--raised)] text-[color:var(--mist)] hover:text-[color:var(--ink)] transition cursor-pointer disabled:opacity-35"
                 title="Bulan Sebelumnya"
               >
                 <ChevronLeft size={15} />
@@ -237,7 +269,8 @@ export function HeroDatePicker({
               <button
                 type="button"
                 onClick={nextMonth}
-                className="grid size-10 place-items-center rounded-md hover:bg-[var(--raised)] text-[color:var(--mist)] hover:text-[color:var(--ink)] transition cursor-pointer"
+                disabled={month >= maxDate.slice(0, 7)}
+                className="grid size-10 place-items-center rounded-md hover:bg-[var(--raised)] text-[color:var(--mist)] hover:text-[color:var(--ink)] transition cursor-pointer disabled:opacity-35"
                 title="Bulan Berikutnya"
               >
                 <ChevronRight size={15} />
@@ -258,7 +291,7 @@ export function HeroDatePicker({
           {/* Grid Tanggal Kalender Kompak */}
           <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
             {cells.map((cell) => {
-              const isPast = cell.dateStr < todayStr;
+              const isOutsideRange = cell.dateStr < todayStr || cell.dateStr > maxDate;
               const isToday = cell.dateStr === todayStr;
               const isSelected = cell.dateStr === value;
               const schedule = scheduleMap.get(cell.dateStr);
@@ -266,11 +299,11 @@ export function HeroDatePicker({
               // Logika Tanggal Tersedia vs Tidak Tersedia (Di-set oleh Admin/Pemilik)
               const isBlockedByAdmin =
                 cell.isCurrentMonth &&
-                !isPast &&
+                !isOutsideRange &&
                 (activeDays ? !openDates.has(cell.dateStr) : Boolean(schedule && !schedule.isAvailable));
 
               // Tanggal Gelap (Mati / Tidak Bisa Diklik)
-              if (!cell.isCurrentMonth || isPast || isBlockedByAdmin || loadingSchedule) {
+              if (!cell.isCurrentMonth || isOutsideRange || isBlockedByAdmin || loadingSchedule) {
                 return (
                   <div
                     key={cell.dateStr}

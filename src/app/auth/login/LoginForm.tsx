@@ -26,6 +26,7 @@ export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }
 }) {
   const params = useSearchParams();
   const destination = safeRedirectPath(params.get("redirectTo"));
+  const registerHref = destination === "/" ? "/auth/register" : "/auth/register?redirectTo=" + encodeURIComponent(destination);
   const [method, setMethod] = useState<"password" | "link">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -169,7 +170,7 @@ export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }
         <button disabled={!!pending} className="min-h-11 w-full rounded-lg bg-[#f4bd42] px-3 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] disabled:opacity-60">{pending === "email" ? "Memproses…" : method === "password" ? "Masuk" : "Kirim link masuk"}</button>
         <button type="button" disabled={!!pending} onClick={() => { setMethod(method === "password" ? "link" : "password"); setError(""); setNotice(""); }} className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#805211] hover:underline"><Mail size={15} />{method === "password" ? "Masuk lewat link email" : "Gunakan kata sandi"}</button>
       </form>
-      <p className="mt-4 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">Belum punya akun? <Link href="/auth/register" className="font-bold text-[#805211] hover:underline">Daftar</Link></p>
+      <p className="mt-4 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">Belum punya akun? <Link href={registerHref} className="font-bold text-[#805211] hover:underline">Daftar</Link></p>
     </>
   );
 }

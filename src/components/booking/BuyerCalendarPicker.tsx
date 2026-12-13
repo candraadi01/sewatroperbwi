@@ -3,41 +3,38 @@
 import { useState, useRef, useEffect } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
-interface ScheduleItem {
-  isAvailable: boolean;
-  reason?: string;
-  bookedUnits: number;
-  maxUnits: number;
-}
+import type { DateScheduleItem } from "@/lib/services/schedule";
 
 interface BuyerCalendarPickerProps {
   value: string; // YYYY-MM-DD
   onChange: (date: string) => void;
-  scheduleMap: Record<string, ScheduleItem>;
+  month: string;
+  onMonthChange: (month: string) => void;
+  scheduleMap: Record<string, DateScheduleItem> | null | undefined;
+  onRetry: () => void;
   minDate: string; // YYYY-MM-DD
-  loading?: boolean;
+  maxDate: string;
 }
 
 export function BuyerCalendarPicker({
   value,
   onChange,
+  month,
+  onMonthChange,
   scheduleMap,
+  onRetry,
   minDate,
-  loading = false,
+  maxDate,
 }: BuyerCalendarPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  // Parse initial selected date for month view
-  const initialDateObj = value ? new Date(value + "T00:00:00") : new Date();
-  const [viewYear, setViewYear] = useState(() => initialDateObj.getFullYear());
-  const [viewMonth, setViewMonth] = useState(() => initialDateObj.getMonth()); // 0-indexed
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const firstDay = new Date(`${month}-01T00:00:00Z`);
+  const viewYear = firstDay.getUTCFullYear();
+  const viewMonth = firstDay.getUTCMonth();
 
   function toggleCalendar() {
-    if (!isOpen && !Number.isNaN(initialDateObj.getTime())) {
-      setViewYear(initialDateObj.getFullYear());
-      setViewMonth(initialDateObj.getMonth());
-    }
+    if (!isOpen) onMonthChange((value || minDate).slice(0, 7));
     setIsOpen(!isOpen);
   }
 
@@ -62,29 +59,14 @@ export function BuyerCalendarPicker({
   ];
   const dayLabels = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
-  function prevMonth() {
-    if (viewMonth === 0) {
-      setViewMonth(11);
-      setViewYear(viewYear - 1);
-    } else {
-      setViewMonth(viewMonth - 1);
-    }
-  }
-
-  function nextMonth() {
-    if (viewMonth === 11) {
-      setViewMonth(0);
-      setViewYear(viewYear + 1);
-    } else {
-      setViewMonth(viewMonth + 1);
-    }
+  function moveMonth(offset: number) {
+    onMonthChange(new Date(Date.UTC(viewYear, viewMonth + offset, 1)).toISOString().slice(0, 7));
   }
 
   // Generate Calendar Days
-  const firstDay = new Date(viewYear, viewMonth, 1);
-  const lastDay = new Date(viewYear, viewMonth + 1, 0);
-  const startDayIdx = firstDay.getDay(); // 0 is Sunday
-  const daysInMonth = lastDay.getDate();
+  const lastDay = new Date(Date.UTC(viewYear, viewMonth + 1, 0));
+  const startDayIdx = firstDay.getUTCDay();
+  const daysInMonth = lastDay.getUTCDate();
 
   const cells = [];
   // Buffer hari bulan lalu
@@ -93,34 +75,42 @@ export function BuyerCalendarPicker({
   }
   // Hari-hari bulan ini
   for (let d = 1; d <= daysInMonth; d++) {
-    const mm = String(viewMonth + 1).padStart(2, "0");
     const dd = String(d).padStart(2, "0");
-    const dateStr = `${viewYear}-${mm}-${dd}`;
+    const dateStr = `${month}-${dd}`;
     cells.push({ day: d, dateStr });
   }
 
   // Format label tampilan di button input
   const displayFormatted = (() => {
     if (!value) return "Pilih Tanggal Trip";
-    const d = new Date(value + "T00:00:00");
+    const d = new Date(value + "T00:00:00Z");
     if (isNaN(d.getTime())) return value;
     return d.toLocaleDateString("id-ID", {
       weekday: "short",
       day: "numeric",
       month: "short",
       year: "numeric",
+      timeZone: "Asia/Jakarta",
     });
   })();
 
-  const currentSelectedSchedule = scheduleMap[value];
+  const currentSelectedSchedule = scheduleMap?.[value];
   const isCurrentClosed = currentSelectedSchedule ? !currentSelectedSchedule.isAvailable : false;
 
   return (
-    <div className="relative w-full" ref={containerRef}>
+    <div className="relative w-full" ref={containerRef} onKeyDown={(event) => {
+      if (isOpen && event.key === "Escape") {
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }}>
       {/* Tombol Input Trigger Kalender */}
       <button
         type="button"
+        ref={triggerRef}
         aria-label={`Tanggal trip: ${displayFormatted}`}
+        aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={toggleCalendar}
         className={`w-full min-h-11 text-left text-base sm:text-sm font-semibold bg-[var(--raised)] hover:bg-[var(--raised)] focus:bg-[var(--surface)] border rounded-xl px-3 py-2.5 transition shadow-2xs flex items-center justify-between cursor-pointer ${
@@ -142,13 +132,14 @@ export function BuyerCalendarPicker({
 
       {/* Popover Kalender Kustom Interaktif */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 sm:right-auto sm:w-80 sm:max-w-[calc(100vw-3rem)] mt-1.5 z-50 bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-2xl p-3.5 space-y-3 animate-fadeIn">
+        <div role="dialog" aria-label="Kalender trip" className="absolute top-full left-0 right-0 sm:right-auto sm:w-80 sm:max-w-[calc(100vw-3rem)] mt-1.5 z-50 bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-2xl p-3.5 space-y-3 animate-fadeIn">
           {/* Header Navigasi Bulan */}
           <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
             <button
               type="button"
-              onClick={prevMonth}
-              className="size-11 rounded-lg hover:bg-[var(--raised)] text-[color:var(--mist)] flex items-center justify-center transition cursor-pointer"
+              onClick={() => moveMonth(-1)}
+              disabled={month <= minDate.slice(0, 7)}
+              className="size-11 rounded-lg hover:bg-[var(--raised)] text-[color:var(--mist)] flex items-center justify-center transition cursor-pointer disabled:opacity-35"
               title="Bulan Sebelumnya"
             >
               <ChevronLeft size={16} />
@@ -158,13 +149,20 @@ export function BuyerCalendarPicker({
             </span>
             <button
               type="button"
-              onClick={nextMonth}
-              className="size-11 rounded-lg hover:bg-[var(--raised)] text-[color:var(--mist)] flex items-center justify-center transition cursor-pointer"
+              onClick={() => moveMonth(1)}
+              disabled={month >= maxDate.slice(0, 7)}
+              className="size-11 rounded-lg hover:bg-[var(--raised)] text-[color:var(--mist)] flex items-center justify-center transition cursor-pointer disabled:opacity-35"
               title="Bulan Berikutnya"
             >
               <ChevronRight size={16} />
             </button>
           </div>
+          {scheduleMap === undefined && <p role="status" className="text-center text-xs text-[color:var(--mist)]">Memuat jadwal…</p>}
+          {scheduleMap === null && (
+            <p role="status" className="text-center text-xs text-[color:var(--mist)]">
+              Jadwal gagal dimuat. <button type="button" onClick={onRetry} className="font-semibold underline">Coba lagi</button>
+            </p>
+          )}
 
           {/* Grid Label Hari */}
           <div className="grid grid-cols-7 gap-1 text-center">
@@ -187,11 +185,11 @@ export function BuyerCalendarPicker({
                 return <div key={`empty-${idx}`} className="min-h-11" />;
               }
 
-              const isPast = cell.dateStr < minDate;
+              const isOutsideRange = cell.dateStr < minDate || cell.dateStr > maxDate;
               const isSelected = cell.dateStr === value;
-              const sched = scheduleMap[cell.dateStr];
+              const sched = scheduleMap?.[cell.dateStr];
               const isClosed = sched ? !sched.isAvailable : false;
-              const isDisabled = isPast || isClosed;
+              const isDisabled = isOutsideRange || !sched?.isAvailable;
 
               return (
                 <button
@@ -201,19 +199,20 @@ export function BuyerCalendarPicker({
                   onClick={() => {
                     onChange(cell.dateStr);
                     setIsOpen(false);
+                    triggerRef.current?.focus();
                   }}
                   title={
-                    isPast
-                      ? "Tanggal sudah lewat"
+                    isOutsideRange
+                      ? "Di luar periode pemesanan"
                       : isClosed
                       ? `Jadwal Ditutup (${sched?.reason || "Tidak tersedia"})`
-                      : `Tersedia untuk dipesan`
+                      : sched?.isAvailable ? "Dapat dipilih" : undefined
                   }
                   className={`min-h-11 w-full rounded-xl text-xs font-bold flex flex-col items-center justify-center relative transition cursor-pointer ${
-                    isSelected
+                    isSelected && !isDisabled
                       ? "bg-[var(--gold)] text-[color:var(--on-gold)] shadow-xs font-black scale-105 z-10"
-                      : isPast
-                      ? "text-slate-300 opacity-40 cursor-not-allowed"
+                      : isOutsideRange || !sched
+                      ? "text-slate-500 opacity-60 cursor-not-allowed"
                       : isClosed
                       ? "bg-[#3b2227] border border-rose-700/80 text-rose-400 line-through cursor-not-allowed"
                       : "text-[color:var(--ink)] hover:bg-[#15342b] hover:text-emerald-300 hover:border hover:border-emerald-700"
@@ -221,10 +220,10 @@ export function BuyerCalendarPicker({
                 >
                   <span className="leading-tight">{cell.day}</span>
                   {/* Indikator Titik Ketersediaan di Kalender */}
-                  {!isPast && (
+                  {!isOutsideRange && sched && (
                     <span
                       className={`w-1 h-1 rounded-full ${
-                        isSelected
+                        isSelected && !isClosed
                           ? "bg-[var(--surface)]"
                           : isClosed
                           ? "bg-rose-500"
@@ -239,13 +238,13 @@ export function BuyerCalendarPicker({
 
           {/* Legenda Keterangan Status di Bawah Kalender */}
           <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] font-bold px-1">
-            <span className="flex items-center gap-1.5 text-emerald-300">
+            <span className="flex items-center gap-1.5 text-emerald-700">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              Tersedia (Bisa Dipesan)
+              Dapat dipilih
             </span>
-            <span className="flex items-center gap-1.5 text-rose-300">
+            <span className="flex items-center gap-1.5 text-rose-700">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
-              Ditutup / Off
+              Tutup
             </span>
           </div>
         </div>

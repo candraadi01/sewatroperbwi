@@ -2,15 +2,19 @@
 
 import { useState, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
 import { TrooperBrand } from "@/components/layout/TrooperBrand";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/security/redirect";
 
 const inputClass =
   "mt-1.5 min-h-11 w-full rounded-lg border border-[#cfd6d9] bg-[#f8faf9] px-3 text-base text-[#192127] focus-visible:outline-2 focus-visible:outline-[#946021]";
 
 function RegisterForm() {
+  const destination = safeRedirectPath(useSearchParams().get("redirectTo"));
+  const loginHref = destination === "/" ? "/auth/login" : "/auth/login?redirectTo=" + encodeURIComponent(destination);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -53,10 +57,13 @@ function RegisterForm() {
     setLoading(true);
 
     try {
+      const callback = new URL("/auth/callback", window.location.origin);
+      if (destination !== "/") callback.searchParams.set("next", destination);
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
+          emailRedirectTo: callback.href,
           data: {
             full_name: fullName.trim(),
             phone: phone.trim(),
@@ -71,11 +78,16 @@ function RegisterForm() {
       }
 
       // Update phone in profiles if session created
-      if (data?.user && phone.trim()) {
+      if (data.session && data.user && phone.trim()) {
         await supabase
           .from("profiles")
           .update({ phone: phone.trim(), full_name: fullName.trim() })
           .eq("id", data.user.id);
+      }
+
+      if (data.session) {
+        window.location.assign(destination === "/" ? "/buyer" : destination);
+        return;
       }
 
       setSuccess(true);
@@ -100,7 +112,7 @@ function RegisterForm() {
         </div>
         <div className="pt-2">
           <Link
-            href="/auth/login"
+            href={loginHref}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#f4bd42] px-4 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] shadow-xs transition"
           >
             <span>Masuk Sekarang</span>
@@ -219,7 +231,7 @@ function RegisterForm() {
 
       <p className="mt-4 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">
         Sudah memiliki akun?{" "}
-        <Link href="/auth/login" className="font-bold text-[#805211] hover:underline">
+        <Link href={loginHref} className="font-bold text-[#805211] hover:underline">
           Masuk
         </Link>
       </p>

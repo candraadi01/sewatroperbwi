@@ -14,6 +14,7 @@ import {
   Globe,
 } from "lucide-react";
 import type { BookingRecord } from "@/lib/services/booking";
+import { getBookingPaymentState } from "@/lib/booking-payment-state";
 import { formatIDR } from "@/lib/utils/currency";
 import { bookingStatus } from "@/lib/utils/booking-status";
 
@@ -23,6 +24,7 @@ const secondaryAction = "inline-flex min-h-11 items-center justify-center rounde
 const orderLabels: Record<string, string> = {
   pending_review: "Menunggu konfirmasi",
   approved: "Siap dibayar",
+  pending_payment: "Siap dibayar",
   payment_received: "Pembayaran diterima",
   confirmed: "Terkonfirmasi",
   in_progress: "Sedang berlangsung",
@@ -30,6 +32,8 @@ const orderLabels: Record<string, string> = {
   cancelled_by_admin: "Dibatalkan",
   cancelled_by_buyer: "Dibatalkan",
   rejected: "Ditolak",
+  refund_pending: "Refund ditinjau",
+  refunded: "Dana dikembalikan",
 };
 
 type FilterTab = "semua" | "terkonfirmasi" | "siap_bayar" | "menunggu" | "selesai_batal";
@@ -50,19 +54,20 @@ export function BuyerPesananClient({
     [orders]
   );
   const approvedOrders = useMemo(
-    () => orders.filter((o) => o.booking_status === "approved"),
-    [orders]
+    () => orders.filter((o) => getBookingPaymentState(o, requestedAt).canPayInitial),
+    [orders, requestedAt]
   );
   const waitingOrders = useMemo(
-    () => orders.filter((o) => ["pending_payment", "pending_review"].includes(o.booking_status)),
+    () => orders.filter((o) => o.booking_status === "pending_review"),
     [orders]
   );
   const otherOrders = useMemo(
     () =>
       orders.filter((o) =>
-        ["completed", "cancelled_by_admin", "cancelled_by_buyer", "rejected"].includes(o.booking_status)
+        ["completed", "cancelled_by_admin", "cancelled_by_buyer", "rejected", "refunded", "refund_pending"].includes(o.booking_status) ||
+        getBookingPaymentState(o, requestedAt).initialExpired
       ),
-    [orders]
+    [orders, requestedAt]
   );
 
   // Filter based on tab and search
@@ -239,20 +244,13 @@ export function BuyerPesananClient({
           {filteredOrders.map((order) => {
             const status = order.booking_status;
             const detail = `/buyer/pesanan/${order.id}`;
-            const approved = status === "approved";
-            const approvalExpired = approved && !!order.approval_expires_at && Date.parse(order.approval_expires_at) < requestedAt;
-            const canChoosePayment = approved && !approvalExpired;
-            const balanceExpired = !!order.balance_deadline && Date.parse(order.balance_deadline) <= requestedAt;
-            const canSettle = ["confirmed", "payment_received", "in_progress", "completed"].includes(status)
-              && order.amount_paid > 0 && order.remaining_amount > 0 && order.amount_paid < order.total_amount && order.payment_status !== "settlement" && !balanceExpired;
+            const { initialExpired, canPayInitial, canPayBalance, hasBalance } = getBookingPaymentState(order, requestedAt);
             const paid = order.amount_paid > 0;
-            const hasBalance = paid && order.remaining_amount > 0 && order.amount_paid < order.total_amount &&
-              ["approved", "pending_payment", "payment_received", "confirmed", "in_progress", "completed"].includes(status);
             const date = order.service_date ? tripDate.format(new Date(order.service_date + "T00:00:00Z")) : "Jadwal belum ditentukan";
-            const label = approvalExpired ? "Tenggat berakhir" : status === "payment_received" && paid
+            const label = initialExpired ? "Tenggat berakhir" : status === "payment_received" && paid
               ? hasBalance ? "DP diterima" : "Lunas"
               : orderLabels[status] ?? bookingStatus[status] ?? status;
-            const tone = approved || status === "pending_payment"
+            const tone = canPayInitial || initialExpired
               ? "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
               : ["confirmed", "in_progress", "completed"].includes(status)
                 ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
@@ -274,7 +272,7 @@ export function BuyerPesananClient({
                 {hasBalance && (
                   <p className="mt-2 text-xs font-semibold text-[#255b70] dark:text-sky-200">
                     DP {formatIDR(order.amount_paid)} diterima
-                    {order.balance_deadline && ` · Pelunasan ${deadlineDate.format(new Date(order.balance_deadline))} WIB`}
+                    {order.balance_deadline && ` \u00b7 Pelunasan ${deadlineDate.format(new Date(order.balance_deadline))} WIB`}
                   </p>
                 )}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-slate-100 pt-3 dark:border-neutral-800">
@@ -285,10 +283,10 @@ export function BuyerPesananClient({
                   <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                     {paid && <Link href={detail + "/nota"} className={secondaryAction}>Nota</Link>}
                     <Link href={detail} className={secondaryAction}>Lihat detail</Link>
-                    {(canChoosePayment || canSettle) && (
+                    {(canPayInitial || canPayBalance) && (
                       <Link href={`/pesanan/${encodeURIComponent(order.id)}#pembayaran`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-3.5 text-center text-sm leading-tight font-bold text-white hover:bg-[#255b70]">
                         <CreditCard size={16} className="shrink-0" aria-hidden="true" />
-                        {approved ? "Pilih pembayaran" : "Lanjut pelunasan"}
+                        {canPayBalance ? "Lanjut pelunasan" : order.locked_initial_payment ? "Lanjut bayar" : "Pilih pembayaran"}
                       </Link>
                     )}
                   </div>

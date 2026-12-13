@@ -8,6 +8,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getBusinessSettings } from "@/lib/services/business";
 import { quoteRequestSchema } from "@/lib/validations/requests";
+import { BOOKING_HORIZON_MS } from "@/lib/utils/date";
 import { calculateAmounts } from "./calculation";
 export interface QuoteRequestParams {
   productId?: string;
@@ -36,7 +37,7 @@ export async function calculateQuote(
     throw new Error(
       `Pilih keberangkatan minimal ${product.min_booking_hours} jam dari sekarang.`,
     );
-  if (departure > Date.now() + 366 * 86400000)
+  if (departure > Date.now() + BOOKING_HORIZON_MS)
     throw new Error("Pilih tanggal dalam satu tahun ke depan.");
   if (p.numPassengers > p.numUnits * product.passenger_capacity)
     throw new Error("Jumlah penumpang melebihi kapasitas kendaraan.");

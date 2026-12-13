@@ -4,6 +4,7 @@ import { OwnerBalanceStats, type OwnerBalance } from "@/components/fleet/OwnerBa
 import { requireOwner } from "@/lib/auth/helpers";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { formatIDR } from "@/lib/utils/currency";
+import { getOwnerPayoutAccount } from "@/lib/owner-payout-account";
 import { createClient } from "@/lib/supabase/server";
 import { OwnerPayoutClient } from "./OwnerPayoutClient";
 
@@ -29,11 +30,7 @@ export default async function OwnerTarikDanaPage() {
   const wallet = balance.data as OwnerBalance;
   const metadata = authUser?.user?.user_metadata || {};
 
-  const prefill = {
-    bankName: metadata.bank_name || "BCA (Bank Central Asia)",
-    accountNumber: metadata.account_number || "",
-    accountHolder: metadata.account_holder || user.fullName || "",
-  };
+  const prefill = getOwnerPayoutAccount(metadata);
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">

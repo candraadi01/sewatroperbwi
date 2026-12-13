@@ -12,7 +12,6 @@ import {
   BookOpen,
   Tag,
   Clock,
-  ChevronDown,
   Eye,
   EyeOff,
   Archive,
@@ -165,7 +164,7 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
 // ----------------------------------------------------------------
 function EmptyState({ filter, q }: { filter: FilterStatus; q: string }) {
   return (
-    <div className="col-span-3 flex flex-col items-center justify-center py-16 text-center">
+    <div className="col-span-full min-w-0 flex flex-col items-center justify-center py-16 text-center">
       <FileText className="w-12 h-12 text-gray-300 mb-3" />
       <p className="text-gray-500 font-medium">
         {q ? `Tidak ada artikel yang cocok dengan "${q}"` : `Belum ada artikel ${filter !== "semua" ? `berstatus ${filter}` : ""}`}
@@ -194,7 +193,6 @@ export default function ArtikelCMSClient() {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [aksiOpen, setAksiOpen] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const readSequence = useRef(0);
@@ -273,11 +271,11 @@ export default function ArtikelCMSClient() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto px-3 py-4 sm:px-6 sm:py-8">
 
         {/* Header */}
-        <div className="flex items-start justify-between mb-8">
-          <div>
+        <div className="mb-6 flex flex-col items-start gap-3 sm:mb-8 sm:flex-row sm:justify-between">
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-teal-600 uppercase tracking-widest mb-1">
               CONTENT WORKSPACE
             </p>
@@ -286,41 +284,17 @@ export default function ArtikelCMSClient() {
               Tulis, jadwalkan, optimalkan SEO, dan kelola artikel wisata dari satu tempat.
             </p>
           </div>
-          <div className="flex items-center gap-3 flex-shrink-0">
-            {/* Aksi Word dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setAksiOpen((o) => !o)}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 bg-white rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                <FileText className="w-4 h-4" />
-                Aksi Word
-                <ChevronDown className="w-4 h-4" />
-              </button>
-              {aksiOpen && (
-                <div className="absolute right-0 top-full mt-1 w-44 bg-white border border-gray-200 rounded-lg shadow-lg z-10 py-1">
-                  <button onClick={() => setAksiOpen(false)} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                    Export ke Word
-                  </button>
-                  <button onClick={() => setAksiOpen(false)} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                    Import dari Word
-                  </button>
-                </div>
-              )}
-            </div>
-            {/* Buat Artikel */}
-            <Link
-              href="/admin/artikel/baru"
-              className="flex items-center gap-2 px-5 py-2 bg-teal-600 text-white text-sm font-semibold rounded-lg hover:bg-teal-700 transition-colors shadow-sm"
-            >
-              <PlusCircle className="w-4 h-4" />
-              Buat Artikel
-            </Link>
-          </div>
+          <Link
+            href="/admin/artikel/baru"
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
+          >
+            <PlusCircle className="size-4 shrink-0" aria-hidden="true" />
+            Buat Artikel
+          </Link>
         </div>
 
         {/* Status tab cards */}
-        <div className="grid grid-cols-5 gap-3 mb-6">
+        <div className="mb-6 grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 xl:grid-cols-5 xl:gap-3">
           {TAB_KEYS.map(({ key, label }) => {
             const Icon = tabIcon[key];
             const active = filter === key;
@@ -329,7 +303,8 @@ export default function ArtikelCMSClient() {
               <button
                 key={key}
                 onClick={() => setFilter(key)}
-                className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left ${
+                aria-pressed={active}
+                className={`flex min-w-0 flex-col items-start rounded-xl border p-3 text-left transition-all sm:p-4 ${
                   active
                     ? "bg-teal-600 border-teal-600 text-white shadow-md"
                     : "bg-white border-gray-200 text-gray-700 hover:border-teal-300 hover:shadow-sm"
@@ -344,19 +319,20 @@ export default function ArtikelCMSClient() {
         </div>
 
         {/* Library header + search */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Pustaka artikel</h2>
             <p className="text-sm text-gray-500">{counts[filter]} artikel ditemukan</p>
           </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <div className="relative w-full sm:w-64 sm:shrink-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari judul, kategori, penulis..."
-              className="pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg bg-white w-64 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              aria-label="Cari artikel"
+              className="min-h-11 w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
           </div>
         </div>
@@ -370,7 +346,7 @@ export default function ArtikelCMSClient() {
 
         {/* Article grid */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div key={i} className="bg-white rounded-xl border border-gray-200 overflow-hidden animate-pulse">
                 <div className="aspect-video bg-gray-200" />
@@ -383,7 +359,7 @@ export default function ArtikelCMSClient() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             {articles.length === 0 ? (
               <EmptyState filter={filter} q={q} />
             ) : (

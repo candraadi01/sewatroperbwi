@@ -6,10 +6,6 @@ export function parseSearchPassengers(value: unknown) {
   return typeof value === "string" && /^(?:[1-9][0-9]?|1[0-9]{2}|200)$/.test(value) ? Number(value) : 0;
 }
 
-export function jakartaDate() {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", dateStyle: "short" }).format(new Date());
-}
-
 export type SearchCalendarItem = { product_id: string | null; service_date: string; needs_confirmation: boolean };
 
 export async function getSearchCalendar(ids: string[], start: string, end: string, passengers: number, groupDates = false): Promise<SearchCalendarItem[]> {

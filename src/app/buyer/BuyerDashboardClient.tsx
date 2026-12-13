@@ -17,8 +17,9 @@ import {
   ReceiptText,
 } from "lucide-react";
 import type { BookingRecord } from "@/lib/services/booking";
+import { getBookingPaymentState } from "@/lib/booking-payment-state";
+import { jakartaDate } from "@/lib/utils/date";
 import type { Product } from "@/types/database";
-import { SAMPLE_PRODUCTS } from "@/lib/services/products-data";
 
 interface BuyerDashboardClientProps {
   user: {
@@ -29,20 +30,15 @@ interface BuyerDashboardClientProps {
     avatarUrl?: string;
   };
   orders: BookingRecord[];
-  recommendedProducts?: Product[];
+  recommendedProducts: Product[];
+  requestedAt: number;
 }
 
-export function BuyerDashboardClient({ user, orders, recommendedProducts }: BuyerDashboardClientProps) {
+export function BuyerDashboardClient({ user, orders, recommendedProducts, requestedAt }: BuyerDashboardClientProps) {
   const { t } = useLanguage();
 
-  const recommendations = recommendedProducts ?? [];
-  const fallbackRecommendations = SAMPLE_PRODUCTS.filter(
-    (sample) => !recommendations.some((product) => product.slug === sample.slug),
-  );
-  const displayRecommendations = [...recommendations, ...fallbackRecommendations].slice(0, 4);
-
   // 1. Kategorisasi Pesanan
-  const waitingPaymentOrders = orders.filter((o) => o.booking_status === "approved");
+  const waitingPaymentOrders = orders.filter((order) => getBookingPaymentState(order, requestedAt).canPayInitial);
   const pendingReviewOrders = orders.filter((o) => o.booking_status === "pending_review");
   const confirmedTrips = orders.filter((o) =>
     ["payment_received", "confirmed", "in_progress"].includes(o.booking_status)
@@ -50,33 +46,22 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
   const completedOrders = orders.filter((o) => o.booking_status === "completed");
 
   // 2. Cari Trip Terdekat Mendatang
-  const upcomingTrips = [...confirmedTrips, ...waitingPaymentOrders].sort(
-    (a, b) => new Date(a.service_date).getTime() - new Date(b.service_date).getTime()
-  );
+  const today = jakartaDate(new Date(requestedAt));
+  const upcomingTrips = [...confirmedTrips, ...waitingPaymentOrders]
+    .filter((order) => order.service_date >= today)
+    .sort((a, b) => a.service_date.localeCompare(b.service_date) || a.start_time.localeCompare(b.start_time));
   const nextTrip = upcomingTrips[0] || null;
+  const nextTripPayment = nextTrip ? getBookingPaymentState(nextTrip, requestedAt) : undefined;
 
   // Hitung selisih hari menuju trip
-  let daysDiff: number | null = null;
   let countdownText = "";
   if (nextTrip) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tripDate = new Date(nextTrip.service_date);
-    tripDate.setHours(0, 0, 0, 0);
-    const diffTime = tripDate.getTime() - today.getTime();
-    daysDiff = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const daysDiff = (Date.parse(nextTrip.service_date) - Date.parse(today)) / 86400000;
 
     if (daysDiff === 0) countdownText = t("countdown_today", "Berangkat Hari Ini!");
     else if (daysDiff === 1) countdownText = t("countdown_tomorrow", "Berangkat Besok!");
     else if (daysDiff > 1) countdownText = t("countdown_days", `Tersisa ${daysDiff} Hari Lagi`).replace("{d}", String(daysDiff));
-    else countdownText = t("countdown_past", "Jadwal Telah Berlangsung");
   }
-
-  const isNextTripFullyPaid = nextTrip
-    ? (nextTrip.remaining_amount ?? 0) <= 0 ||
-    (nextTrip.amount_paid ?? 0) >= (nextTrip.total_amount ?? 0) ||
-    nextTrip.payment_status === "settlement"
-    : false;
 
   return (
     <BuyerPortalLayout user={user} activeMenu="beranda">
@@ -188,15 +173,15 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
           <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-neutral-900 border border-slate-200/90 dark:border-neutral-800 p-4 sm:p-6 shadow-xs relative overflow-hidden">
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-neutral-800">
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span className="w-8 h-8 rounded-xl bg-[#327691] text-white flex items-center justify-center font-bold shadow-2xs shrink-0">
                     <Sparkles size={16} />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#327691] dark:text-[#8abbd0] block">
                       Trip Berikutnya
                     </span>
-                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-neutral-100">
+                    <h3 className="wrap-anywhere text-base sm:text-lg font-black text-slate-900 dark:text-neutral-100">
                       {nextTrip.product_name}
                     </h3>
                   </div>
@@ -263,8 +248,7 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
                 </Link>
 
                 {/* Tombol Nota / Kwitansi saat booking dikonfirmasi atau dibayar */}
-                {((nextTrip.amount_paid ?? 0) > 0 ||
-                  ["confirmed", "payment_received", "in_progress", "completed"].includes(nextTrip.booking_status)) && (
+                {nextTrip.amount_paid > 0 && (
                   <Link
                     href={`/buyer/pesanan/${nextTrip.id}/nota`}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition"
@@ -274,19 +258,19 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
                   </Link>
                 )}
 
-                {nextTrip.booking_status === "approved" && (
+                {nextTripPayment?.canPayInitial && (
                   <Link
-                    href={`/pesanan/${nextTrip.id}`}
+                    href={`/pesanan/${nextTrip.id}#pembayaran`}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition"
                   >
                     <CreditCard size={14} />
-                    <span>{t("buyer_btn_pay", "Bayar Sekarang")} ({formatIDR(nextTrip.amount_to_pay)})</span>
+                    <span>{nextTrip.locked_initial_payment ? `Lanjut bayar (${formatIDR(nextTrip.amount_to_pay)})` : "Pilih pembayaran"}</span>
                   </Link>
                 )}
 
-                {nextTrip.booking_status !== "approved" && !isNextTripFullyPaid && (nextTrip.remaining_amount ?? 0) > 0 && (
+                {nextTripPayment?.canPayBalance && (
                   <Link
-                    href={`/pesanan/${nextTrip.id}`}
+                    href={`/pesanan/${nextTrip.id}#pembayaran`}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-2xs transition"
                   >
                     <CreditCard size={14} />
@@ -316,8 +300,7 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
           </div>
         )}
 
-        {/* 3. Rekomendasi Trooper (Grid 2x2: Kiri Kanan Atas Bawah, Total 4 Kartu) */}
-        <div className="bg-white dark:bg-neutral-900 rounded-3xl border border-[#e4ebef] dark:border-neutral-800 p-4 sm:p-6 md:p-7 shadow-xs">
+        {recommendedProducts.length > 0 && <div className="bg-white dark:bg-neutral-900 rounded-3xl border border-[#e4ebef] dark:border-neutral-800 p-4 sm:p-6 md:p-7 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#f0f4f6] dark:border-neutral-800 gap-2">
             <div>
               <div className="flex items-center gap-2">
@@ -341,9 +324,9 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts }: Buye
           </div>
 
           <div className={`${styles.landing} ${styles.publicPageBackdrop} mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-4`}>
-            {displayRecommendations.map((product) => <ProductCard key={product.id} product={product} compact />)}
+            {recommendedProducts.map((product) => <ProductCard key={product.id} product={product} compact />)}
           </div>
-        </div>
+        </div>}
       </div>
     </BuyerPortalLayout>
   );

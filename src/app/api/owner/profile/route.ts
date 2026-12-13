@@ -10,21 +10,27 @@ import {
   RequestError,
 } from "@/lib/security/http";
 import { getSiteSettings } from "@/lib/services/settings";
+import { getOwnerPayoutAccount, isOwnerAccountNumber, normalizeOwnerAccountNumber } from "@/lib/owner-payout-account";
 
 const updateProfileSchema = z
   .object({
     fullName: z.string().trim().min(2, "Nama minimal 2 karakter").max(100),
     phone: z.string().trim().min(8, "Nomor WhatsApp minimal 8 digit").max(20),
     poName: z.string().trim().max(100).optional(),
-    bankName: z.string().trim().min(2, "Nama bank diperlukan").max(50),
-    accountNumber: z.string().trim().min(1, "Nomor rekening diperlukan").max(35),
-    accountHolder: z.string().trim().min(2, "Nama pemilik rekening diperlukan").max(100),
+    bankName: z.string().trim().max(50),
+    accountNumber: z.string().max(50).transform(normalizeOwnerAccountNumber),
+    accountHolder: z.string().trim().max(100),
     briAccount: z.string().trim().max(35).optional(),
     bcaAccount: z.string().trim().max(35).optional(),
     businessEmail: z.string().trim().max(100).optional(),
     developerCredit: z.string().trim().max(50).optional(),
   })
-  .strict();
+  .strict()
+  .refine(({ bankName, accountNumber, accountHolder }) =>
+    (!bankName && !accountNumber && !accountHolder)
+    || (bankName.length >= 2 && isOwnerAccountNumber(accountNumber) && accountHolder.length >= 2),
+    "Lengkapi bank, nomor rekening yang valid, dan nama pemilik rekening.",
+  );
 
 export async function GET() {
   try {
@@ -47,11 +53,9 @@ export async function GET() {
     return NextResponse.json({
       fullName: profile?.full_name || user.fullName || "",
       email: profile?.email || user.email || "",
-      phone: profile?.phone || metadata.phone || settings.contact_phone || "62812345678",
+      phone: profile?.phone || metadata.phone || "",
       poName: metadata.po_name || "",
-      bankName: metadata.bank_name || "BCA (Bank Central Asia)",
-      accountNumber: metadata.account_number || settings.bank_bca_account || "000000",
-      accountHolder: metadata.account_holder || settings.bank_account_holder || "PT. SEWA JEEP BANYUWANGI",
+      ...getOwnerPayoutAccount(metadata),
       briAccount: settings.bank_bri_account || "000000",
       bcaAccount: settings.bank_bca_account || "000000",
       businessEmail: settings.contact_email || "info@kulinosewatroper.com",
@@ -124,16 +128,13 @@ export async function POST(request: Request) {
     });
     if (metadataError) throw new RequestError("Data rekening profil belum dapat disimpan.", 503);
 
-    if (isAdmin) {
+    if (isAdmin && [briAccount, bcaAccount, businessEmail, developerCredit].some((value) => value !== undefined)) {
       const settingsRows = [
-        { key: "contact_whatsapp", value: phone, category: "contact" },
-        { key: "contact_phone", value: phone, category: "contact" },
-        { key: "contact_email", value: businessEmail || "info@kulinosewatroper.com", category: "contact" },
-        { key: "bank_bri_account", value: briAccount || "000000", category: "finance" },
-        { key: "bank_bca_account", value: bcaAccount || accountNumber || "000000", category: "finance" },
-        { key: "bank_account_holder", value: accountHolder || "PT. SEWA JEEP BANYUWANGI", category: "finance" },
-        { key: "developer_credit", value: developerCredit || "candra", category: "general" },
-      ].map((r) => ({
+        { key: "contact_email", value: businessEmail, category: "contact" },
+        { key: "bank_bri_account", value: briAccount, category: "finance" },
+        { key: "bank_bca_account", value: bcaAccount, category: "finance" },
+        { key: "developer_credit", value: developerCredit, category: "general" },
+      ].filter(({ value }) => value !== undefined).map((r) => ({
         ...r,
         updated_by: user.id,
         updated_at: new Date().toISOString(),

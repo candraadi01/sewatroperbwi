@@ -6,6 +6,7 @@ import { midtransIsLive } from "@/lib/midtrans/mode";
 import { BookingCancellation } from "@/components/booking/BookingCancellation";
 import { PaymentButton } from "@/components/PaymentButton";
 import { requireBuyer } from "@/lib/auth/helpers";
+import { getBookingPaymentState } from "@/lib/booking-payment-state";
 import { getBookingById } from "@/lib/services/booking";
 import { getSiteSettings, whatsappLink } from "@/lib/services/settings";
 import { formatIDR } from "@/lib/utils/currency";
@@ -40,13 +41,9 @@ export default async function Order({ params, searchParams }: {
 
   const status = b.booking_status;
   const requestedAt = new Date().getTime();
-  const approvalExpired = status === "approved" && !!b.approval_expires_at && Date.parse(b.approval_expires_at) < requestedAt;
-  const expiredBalance = !!b.balance_deadline && Date.parse(b.balance_deadline) <= requestedAt;
   const paid = b.amount_paid > 0;
+  const { initialExpired, canPayInitial, hasBalance, balanceExpired } = getBookingPaymentState(b, requestedAt);
   const fullyPaid = paid && (b.remaining_amount <= 0 || b.amount_paid >= b.total_amount);
-  const canPay = status === "approved" && !approvalExpired;
-  const hasBalance = paid && b.remaining_amount > 0 &&
-    ["approved", "pending_payment", "payment_received", "confirmed", "in_progress", "completed"].includes(status);
   const cancelled = ["cancelled_by_buyer", "cancelled_by_admin", "refund_pending", "refunded", "rejected"].includes(status);
   const contact = whatsappLink(settings.contact_whatsapp, "Halo Admin, saya ingin menanyakan pesanan #" + b.id + ".");
   const driver = fullyPaid && b.assigned_driver_phone
@@ -62,8 +59,8 @@ export default async function Order({ params, searchParams }: {
         <header className={panel}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="break-all font-mono text-xs text-slate-600">#{b.id}</p>
-            <span className={`rounded-full px-3 py-1 text-xs font-bold ${cancelled ? "bg-rose-50 text-rose-800" : canPay || approvalExpired ? "bg-amber-50 text-amber-900" : "bg-[#e9f3f7] text-[#255b70]"}`}>
-              {approvalExpired ? "Tenggat pembayaran berakhir" : status === "payment_received" ? fullyPaid ? "Lunas" : "DP diterima" : statuses[status] ?? "Lihat status pesanan"}
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${cancelled ? "bg-rose-50 text-rose-800" : canPayInitial || initialExpired ? "bg-amber-50 text-amber-900" : "bg-[#e9f3f7] text-[#255b70]"}`}>
+              {initialExpired ? "Tenggat pembayaran berakhir" : status === "payment_received" ? fullyPaid ? "Lunas" : "DP diterima" : statuses[status] ?? "Lihat status pesanan"}
             </span>
           </div>
           <h1 className="mt-2 break-words text-xl font-extrabold tracking-tight sm:text-3xl">{b.product_name}</h1>
@@ -81,20 +78,20 @@ export default async function Order({ params, searchParams }: {
             </dl>
             {hasBalance && <p className="rounded-xl bg-[#edf6f9] px-3 py-2.5 text-sm font-semibold text-[#255b70]">DP diterima. Sisa {formatIDR(b.remaining_amount)} belum lunas.</p>}
             {fullyPaid && !cancelled && <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">Lunas. Pembayaran telah terverifikasi.</p>}
-            {canPay ? (
+            {canPayInitial ? (
               <>
-                {b.approval_expires_at && <p className="text-xs font-semibold text-amber-900">Bayar sebelum {deadlineDate.format(new Date(b.approval_expires_at))} WIB</p>}
+                {b.initial_payment_deadline && <p className="text-xs font-semibold text-amber-900">Bayar sebelum {deadlineDate.format(new Date(b.initial_payment_deadline))} WIB</p>}
                 <PaymentButton sandbox={sandbox} code={b.id} totalAmount={b.total_amount}
-                  dpAmount={b.amount_to_pay && b.amount_to_pay < b.total_amount ? b.amount_to_pay : Math.round(b.total_amount * 0.3)}
+                  dpAmount={b.dp_amount} lockedPayment={b.locked_initial_payment}
                   defaultChoice={b.payment_choice === "full" ? "full" : "dp"}
                   balanceDeadlineLabel={b.balance_deadline ? deadlineDate.format(new Date(b.balance_deadline)) + " WIB" : undefined} />
               </>
-            ) : approvalExpired ? (
+            ) : initialExpired ? (
               <p className="text-sm text-amber-900">Hubungi Admin untuk meninjau tenggat pembayaran.</p>
             ) : hasBalance && (
               <>
                 {b.balance_deadline && <p className="text-xs font-semibold text-amber-900">Tenggat pelunasan {deadlineDate.format(new Date(b.balance_deadline))} WIB</p>}
-                {expiredBalance ? <p className="text-sm text-amber-900">Hubungi Admin untuk meninjau tenggat pelunasan.</p> :
+                {balanceExpired ? <p className="text-sm text-amber-900">Hubungi Admin untuk meninjau tenggat pelunasan.</p> :
                   <PaymentButton sandbox={sandbox} code={b.id} label={"Lunasi " + formatIDR(b.remaining_amount)} />}
               </>
             )}

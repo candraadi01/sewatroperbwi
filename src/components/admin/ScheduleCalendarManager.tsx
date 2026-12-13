@@ -330,7 +330,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {/* Toggle Mode Pilih Banyak */}
             <button
               type="button"
@@ -527,26 +527,27 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
       {/* 3. Grid Kalender & Panel Detail */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Kolom Kiri: Kalender dengan Navigasi Terpadu (Menjawab Masalah User: Bulan, Hari & Tahun Jelas) */}
-        <div className="lg:col-span-2 bg-white dark:bg-neutral-900 rounded-3xl border border-[#e4ebef] dark:border-neutral-800 p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="min-w-0 lg:col-span-2 bg-white dark:bg-neutral-900 rounded-3xl border border-[#e4ebef] dark:border-neutral-800 p-3 sm:p-5 shadow-xs space-y-3.5">
           {/* NAVIGASI BULAN & TAHUN LANGSUNG DI ATAS KALENDER (MOBILE-FRIENDLY & BESAR) */}
-          <div className="bg-[#f8fafc] dark:bg-neutral-800 p-3 rounded-2xl border border-slate-200/80 dark:border-neutral-700 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:rounded-2xl sm:border sm:border-slate-200/80 sm:bg-[#f8fafc] sm:p-3 sm:dark:border-neutral-700 sm:dark:bg-neutral-800">
             {/* Panah Kiri, Dropdown Bulan, Dropdown Tahun, Panah Kanan */}
-            <div className="flex items-center gap-1.5">
+            <div className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_4rem_auto] items-center gap-1 sm:w-auto sm:grid-cols-[auto_auto_auto_auto] sm:gap-1.5">
               <button
                 type="button"
                 onClick={prevMonth}
                 className="w-9 h-9 rounded-xl bg-white dark:bg-neutral-700 hover:bg-slate-100 text-slate-700 dark:text-neutral-200 border border-slate-200 dark:border-neutral-600 flex items-center justify-center transition cursor-pointer shadow-2xs"
-                title="Bulan Sebelumnya"
+                aria-label="Bulan sebelumnya"
               >
                 <ChevronLeft size={18} />
               </button>
 
               {/* Dropdown Pemilih Bulan Cepat */}
-              <div className="relative">
+              <div className="relative min-w-0">
                 <select
+                  aria-label="Bulan kalender"
                   value={month}
                   onChange={(e) => setMonthDirect(Number(e.target.value))}
-                  className="appearance-none bg-white dark:bg-neutral-700 border border-slate-200 dark:border-neutral-600 rounded-xl px-3 py-1.5 pr-7 text-xs sm:text-sm font-black text-slate-900 dark:text-neutral-100 outline-none cursor-pointer shadow-2xs"
+                  className="h-11 w-full min-w-0 appearance-none rounded-xl border border-slate-200 bg-white pl-2 pr-5 text-xs font-bold text-slate-900 shadow-2xs focus-visible:outline-2 focus-visible:outline-[#327691] sm:pl-3 sm:pr-7 sm:text-sm dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-100"
                 >
                   {monthNames.map((m, idx) => (
                     <option key={m} value={idx}>
@@ -554,17 +555,18 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2 text-slate-400">
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5 text-slate-400 sm:pr-2" aria-hidden="true">
                   <ChevronDown size={13} />
                 </div>
               </div>
 
               {/* Dropdown Pemilih Tahun Cepat */}
-              <div className="relative">
+              <div className="relative min-w-0">
                 <select
+                  aria-label="Tahun kalender"
                   value={year}
                   onChange={(e) => setYearDirect(Number(e.target.value))}
-                  className="appearance-none bg-white dark:bg-neutral-700 border border-slate-200 dark:border-neutral-600 rounded-xl px-2.5 py-1.5 pr-6 text-xs sm:text-sm font-black text-slate-900 dark:text-neutral-100 outline-none cursor-pointer shadow-2xs"
+                  className="h-11 w-full min-w-0 appearance-none rounded-xl border border-slate-200 bg-white pl-2 pr-5 text-xs font-bold text-slate-900 shadow-2xs focus-visible:outline-2 focus-visible:outline-[#327691] sm:pl-2.5 sm:pr-6 sm:text-sm dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-100"
                 >
                   {yearsList.map((y) => (
                     <option key={y} value={y}>
@@ -572,7 +574,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5 text-slate-400">
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5 text-slate-400" aria-hidden="true">
                   <ChevronDown size={13} />
                 </div>
               </div>
@@ -581,7 +583,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 type="button"
                 onClick={nextMonth}
                 className="w-9 h-9 rounded-xl bg-white dark:bg-neutral-700 hover:bg-slate-100 text-slate-700 dark:text-neutral-200 border border-slate-200 dark:border-neutral-600 flex items-center justify-center transition cursor-pointer shadow-2xs"
-                title="Bulan Berikutnya"
+                aria-label="Bulan berikutnya"
               >
                 <ChevronRight size={18} />
               </button>

@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { PricingQuote } from "@/types/database";
 import styles from "@/components/landing/cinematic.module.css";
-import { getFleetColorDisplay, readFleetColors, type FleetColor } from "@/lib/fleet-color-options";
+import { getFleetColorDisplay, readFleetColors } from "@/lib/fleet-color-options";
+import { clearCheckoutQuote, loadCheckoutQuote, saveCheckoutQuote, type CheckoutQuote } from "@/lib/booking/checkout-draft";
 import { formatIDR } from "@/lib/utils/currency";
 import type { AuthUser } from "@/lib/auth/helpers";
 import {
@@ -27,7 +27,6 @@ interface DraftFields {
   email?: string;
   pickupAddress?: string;
   notes?: string;
-  choice?: "dp" | "full";
 }
 
 function formatIndonesianDate(dateStr: string) {
@@ -44,79 +43,58 @@ function formatIndonesianDate(dateStr: string) {
   }
 }
 
-export function BuyerCheckoutForm({ quoteId, user }: {
+export function BuyerCheckoutForm({ quoteId, user, contact }: {
   quoteId: string;
-  user: Pick<AuthUser, "email" | "fullName" | "phone">;
+  user: Pick<AuthUser, "id" | "email" | "fullName" | "phone">;
+  contact: string | null;
 }) {
   const router = useRouter();
-  const [quote, setQuote] = useState<(PricingQuote & { product_slug?: string; preferredColor?: FleetColor }) | null>(null);
+  const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [ready, setReady] = useState(false);
-  const [choice, setChoice] = useState<"dp" | "full">("dp");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<DraftFields>({});
   const key = useRef("");
 
-  function updateDraft(field: keyof DraftFields, val: string | "dp" | "full") {
-    setDraft((prev) => {
-      const nextDraft = { ...prev, [field]: val };
-      try {
-        sessionStorage.setItem("checkout_draft_fields", JSON.stringify(nextDraft));
-        localStorage.setItem("checkout_draft_fields", JSON.stringify(nextDraft));
-      } catch {}
-      return nextDraft;
-    });
+  const draftKey = quote ? `checkout-draft:${user.id}:${quote.quote_id}` : "";
+
+  function persistDraft(fields: DraftFields) {
+    if (!draftKey) return;
+    try { sessionStorage.setItem(draftKey, JSON.stringify(fields)); } catch { /* Storage is optional. */ }
+  }
+
+  function updateDraft(field: keyof DraftFields, value: string) {
+    const nextDraft = { ...draft, [field]: value };
+    setDraft(nextDraft);
+    persistDraft(nextDraft);
   }
 
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      try {
-        const raw =
-          sessionStorage.getItem("pending_booking_quote") ||
-          localStorage.getItem("pending_booking_quote") ||
-          "null";
-        const saved = JSON.parse(raw);
-        if (saved?.product_id && (!quoteId || saved.quote_id === quoteId)) {
-          setQuote({ ...saved, preferredColor: readFleetColors([saved.preferredColor])[0] });
-        }
-
-        // Restore draft fields if saved before login
-        const savedDraft = JSON.parse(
-          sessionStorage.getItem("checkout_draft_fields") ||
-            localStorage.getItem("checkout_draft_fields") ||
-            "{}"
-        );
-        const initialPickup =
-          savedDraft?.pickupAddress ||
-          saved?.pickup_address ||
-          saved?.pickup_zone?.name ||
-          "";
-
-        if (savedDraft) {
-          setDraft({
-            ...savedDraft,
-            email: savedDraft.email || user.email,
-            name: savedDraft.name || user.fullName,
-            phone: savedDraft.phone || user.phone,
-            ...(initialPickup ? { pickupAddress: initialPickup } : {}),
-          });
-          if (savedDraft.choice) setChoice(savedDraft.choice);
-        } else if (initialPickup) {
-          setDraft((prev) => ({
-            ...prev,
-            pickupAddress: initialPickup,
-          }));
-        }
-
-      } catch {}
+      const saved = loadCheckoutQuote({ quoteId });
+      if (saved) {
+        let savedDraft: DraftFields | null = null;
+        try {
+          const storageKey = `checkout-draft:${user.id}:${saved.quote_id}`;
+          savedDraft = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+        } catch { /* Profile and quote fields still work without the draft. */ }
+        setQuote({ ...saved, preferredColor: readFleetColors([saved.preferredColor])[0] });
+        setDraft({
+          name: savedDraft?.name ?? user.fullName,
+          email: savedDraft?.email ?? user.email,
+          phone: savedDraft?.phone ?? user.phone,
+          pickupAddress: savedDraft?.pickupAddress ?? saved.pickup_address ?? saved.pickup_zone?.name,
+          notes: savedDraft?.notes,
+        });
+      }
       setReady(true);
     });
     return () => {
       active = false;
     };
-  }, [quoteId, user.email, user.fullName, user.phone]);
+  }, [quoteId, user.id, user.email, user.fullName, user.phone]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -138,7 +116,7 @@ export function BuyerCheckoutForm({ quoteId, user }: {
       contactName: String(fields.get("name")),
       contactPhone: String(fields.get("phone")),
       contactEmail: String(fields.get("email")),
-      paymentChoice: choice,
+      paymentChoice: quote.dp_amount > 0 && quote.dp_amount < quote.total_amount ? "dp" : "full",
       preferredColor: quote.preferredColor,
       termsAccepted: fields.get("terms") === "on",
       notes: String(fields.get("notes") || ""),
@@ -148,8 +126,11 @@ export function BuyerCheckoutForm({ quoteId, user }: {
 
     try {
       const intent = "booking-intent:" + quote.quote_id;
-      key.current ||= sessionStorage.getItem(intent) || crypto.randomUUID();
-      sessionStorage.setItem(intent, key.current);
+      if (!key.current) {
+        try { key.current = sessionStorage.getItem(intent) ?? ""; } catch { /* Storage is optional. */ }
+        key.current ||= crypto.randomUUID();
+        try { sessionStorage.setItem(intent, key.current); } catch { /* Keep the key for retries in this form. */ }
+      }
       formDataPayload.idempotencyKey = key.current;
 
       const r = await fetch("/api/checkout/create-booking", {
@@ -160,21 +141,14 @@ export function BuyerCheckoutForm({ quoteId, user }: {
       const data = await r.json();
 
       if (r.status === 401) {
-        // User not logged in: persist draft fields so nothing is lost upon login
-        try {
-          const draftToSave = {
-            name: formDataPayload.contactName,
-            phone: formDataPayload.contactPhone,
-            email: formDataPayload.contactEmail,
-            pickupAddress: formDataPayload.pickupAddress,
-            notes: formDataPayload.notes,
-            choice,
-          };
-          sessionStorage.setItem("checkout_draft_fields", JSON.stringify(draftToSave));
-          localStorage.setItem("checkout_draft_fields", JSON.stringify(draftToSave));
-          sessionStorage.setItem("pending_booking_quote", JSON.stringify(quote));
-          localStorage.setItem("pending_booking_quote", JSON.stringify(quote));
-        } catch {}
+        persistDraft({
+          name: formDataPayload.contactName,
+          phone: formDataPayload.contactPhone,
+          email: formDataPayload.contactEmail,
+          pickupAddress: formDataPayload.pickupAddress,
+          notes: formDataPayload.notes,
+        });
+        saveCheckoutQuote(quote);
 
         const returnPath = window.location.pathname + window.location.search;
         router.push(`/auth/login?redirectTo=${encodeURIComponent(returnPath)}`);
@@ -183,13 +157,11 @@ export function BuyerCheckoutForm({ quoteId, user }: {
 
       if (!r.ok) throw new Error(data.error || "Pesanan belum dapat diproses.");
 
-      // Booking submitted — clean up all pending draft storage
+      clearCheckoutQuote(quote.quote_id);
       try {
-        sessionStorage.removeItem("pending_booking_quote");
-        localStorage.removeItem("pending_booking_quote");
-        sessionStorage.removeItem("checkout_draft_fields");
-        localStorage.removeItem("checkout_draft_fields");
-      } catch {}
+        sessionStorage.removeItem(draftKey);
+        sessionStorage.removeItem(intent);
+      } catch { /* Booking has already been submitted. */ }
 
       router.replace("/buyer/pesanan?submitted=" + encodeURIComponent(data.data.bookingId));
     } catch (e) {
@@ -338,9 +310,9 @@ export function BuyerCheckoutForm({ quoteId, user }: {
             </div>
 
             {/* Bantuan CS Ringkas */}
-            <div className="pt-2 border-t border-slate-100 text-center">
+            {contact && <div className="pt-2 border-t border-slate-100 text-center">
               <a
-                href="https://wa.me/6281234567890?text=Halo%20Admin%20Sewa%20Trooper,%20saya%20ada%20pertanyaan%20tentang%20booking"
+                href={contact}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition"
@@ -348,7 +320,7 @@ export function BuyerCheckoutForm({ quoteId, user }: {
                 <MessageCircle size={14} className="text-emerald-600" />
                 <span>Ada pertanyaan? Chat WhatsApp Admin</span>
               </a>
-            </div>
+            </div>}
           </aside>
 
           {/* Kolom Form Data Pemesan */}

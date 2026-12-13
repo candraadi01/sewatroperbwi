@@ -68,12 +68,28 @@ export function toUTC(date: Date): string {
 }
 
 /** Booking dates follow the operator timezone, irrespective of browser/server timezone. */
+export const BOOKING_HORIZON_MS = 366 * 86400000;
+
+export function jakartaDate(date = new Date()) {
+  return date.toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+}
+
 export function getBookingDates(minimumHours: number) {
-  const now = new Date();
+  const now = Date.now();
   return {
-    today: now.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
-    initialDate: new Date(
-      now.getTime() + Math.max(minimumHours + 12, 36) * 3600000,
-    ).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
+    today: jakartaDate(new Date(now)),
+    initialDate: jakartaDate(new Date(now + Math.max(minimumHours + 12, 36) * 3600000)),
+    maxDate: jakartaDate(new Date(now + BOOKING_HORIZON_MS)),
+  };
+}
+
+export function getBookingMonthRange(month: string, minDate: string, maxDate: string) {
+  const first = `${month}-01`;
+  const endOfMonth = new Date(`${first}T00:00:00Z`);
+  endOfMonth.setUTCMonth(endOfMonth.getUTCMonth() + 1, 0);
+  const last = endOfMonth.toISOString().slice(0, 10);
+  return {
+    start: first < minDate ? minDate : first,
+    end: last > maxDate ? maxDate : last,
   };
 }

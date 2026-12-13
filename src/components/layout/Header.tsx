@@ -102,8 +102,8 @@ export function Header({ user }: { user?: HeaderUser | null }) {
         {user ? (
           <div className={styles.account} ref={accountRef}>
             <button type="button" className={styles.loginLink} onClick={() => setAccountOpen(!accountOpen)}
-              aria-expanded={accountOpen} aria-controls="public-account-menu">
-              <User size={17} /> <span>{user.fullName?.split(" ")[0] || "Akun"}</span> <ChevronDown size={14} />
+              aria-label="Menu akun" aria-expanded={accountOpen} aria-controls="public-account-menu">
+              <User size={17} aria-hidden="true" /> <span>{user.fullName?.split(" ")[0] || "Akun"}</span> <ChevronDown size={14} aria-hidden="true" />
             </button>
             {accountOpen && (
               <div id="public-account-menu" className={styles.accountMenu}>

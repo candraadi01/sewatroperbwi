@@ -55,7 +55,7 @@ export default async function Page() {
             <p className="text-sm text-neutral-500">{modeLabels[mode]}</p>
             <p className="text-2xl font-semibold mt-3">{formatIDR(totals[mode].paid - totals[mode].refund)}</p>
             <p className="mt-2 text-xs text-neutral-500">
-              Masuk {formatIDR(totals[mode].paid)} ? Refund {formatIDR(totals[mode].refund)}
+              Masuk {formatIDR(totals[mode].paid)} &middot; Pengembalian {formatIDR(totals[mode].refund)}
             </p>
           </div>
         ))}
@@ -78,7 +78,7 @@ export default async function Page() {
                     timeZone: "Asia/Jakarta",
                   })}
                 </td>
-                <td className="p-3">{r.entry_type}</td>
+                <td className="p-3">{r.entry_type === "payment" ? "Pembayaran" : "Pengembalian"}</td>
                 <td className="p-3">{modeLabels[r.mode]}</td>
                 <td className="p-3 whitespace-nowrap">{formatIDR(r.amount)}</td>
               </tr>

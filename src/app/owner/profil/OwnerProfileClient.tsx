@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { User, Phone, Mail, Building2, CheckCircle2, Shield, Loader2, AlertCircle, Globe, Code } from "lucide-react";
+import { ownerAccountNumberPattern, ownerBankNames } from "@/lib/owner-payout-account";
 
 interface InitialData {
   fullName: string;
@@ -22,6 +23,7 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const hasAccountData = Boolean(formData.bankName || formData.accountNumber || formData.accountHolder);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +34,13 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
     try {
       const { email: _email, briAccount, bcaAccount, businessEmail, developerCredit, ...profile } = formData;
       const changes = canEditSiteSettings
-        ? { ...profile, briAccount, bcaAccount, businessEmail, developerCredit }
+        ? {
+          ...profile,
+          ...(briAccount !== initialData.briAccount && { briAccount }),
+          ...(bcaAccount !== initialData.bcaAccount && { bcaAccount }),
+          ...(businessEmail !== initialData.businessEmail && { businessEmail }),
+          ...(developerCredit !== initialData.developerCredit && { developerCredit }),
+        }
         : profile;
       const res = await fetch("/api/owner/profile", {
         method: "POST",
@@ -150,50 +158,55 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
 
           <div className="mt-5 space-y-4 text-xs">
             <div>
-              <label className="block font-bold text-[#263b46] mb-1">
+              <label htmlFor="owner-profile-bank" className="block font-bold text-[#263b46] mb-1">
                 Nama Bank Tujuan
               </label>
               <select
+                id="owner-profile-bank"
+                required={hasAccountData}
                 value={formData.bankName}
                 onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] focus:outline-none focus:border-[#327691] font-medium bg-white"
               >
-                <option value="BCA (Bank Central Asia)">BCA (Bank Central Asia)</option>
-                <option value="Bank Mandiri">Bank Mandiri</option>
-                <option value="Bank BRI (Bank Rakyat Indonesia)">Bank BRI (Bank Rakyat Indonesia)</option>
-                <option value="Bank BNI">Bank BNI</option>
-                <option value="Bank Syariah Indonesia (BSI)">Bank Syariah Indonesia (BSI)</option>
-                <option value="Bank Jatim">Bank Jatim</option>
-                <option value="Bank CIMB Niaga">Bank CIMB Niaga</option>
+                <option value="">Pilih bank</option>
+                {initialData.bankName && !ownerBankNames.includes(initialData.bankName) && <option>{initialData.bankName}</option>}
+                {ownerBankNames.map((bank) => <option key={bank}>{bank}</option>)}
               </select>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-[#263b46] mb-1">
+                <label htmlFor="owner-profile-account-number" className="block font-bold text-[#263b46] mb-1">
                   Nomor Rekening
                 </label>
                 <input
+                  id="owner-profile-account-number"
                   type="text"
-                  required
+                  inputMode="numeric"
+                  pattern={ownerAccountNumberPattern}
+                  maxLength={35}
+                  required={hasAccountData}
                   value={formData.accountNumber}
                   onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] font-medium focus:outline-none focus:border-[#327691]"
-                  placeholder="Contoh: 000000"
+                  placeholder="Masukkan nomor rekening"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#263b46] mb-1">
+                <label htmlFor="owner-profile-account-holder" className="block font-bold text-[#263b46] mb-1">
                   Atas Nama Rekening (Sesuai Buku Tabungan)
                 </label>
                 <input
+                  id="owner-profile-account-holder"
                   type="text"
-                  required
+                  minLength={2}
+                  maxLength={100}
+                  required={hasAccountData}
                   value={formData.accountHolder}
                   onChange={(e) => setFormData({ ...formData, accountHolder: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] font-medium focus:outline-none focus:border-[#327691]"
-                  placeholder="Contoh: PT. SEWA JEEP BANYUWANGI"
+                  placeholder="Nama sesuai rekening"
                 />
               </div>
             </div>

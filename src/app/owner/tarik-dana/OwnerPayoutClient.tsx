@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ownerAccountNumberPattern, ownerBankNames } from "@/lib/owner-payout-account";
 import { formatIDR } from "@/lib/utils/currency";
 import {
   Wallet,
@@ -36,7 +37,6 @@ export interface BankPrefill {
 }
 
 const MINIMUM = 100_000;
-const bankNames = ["BCA (Bank Central Asia)", "Bank Mandiri", "Bank BRI (Bank Rakyat Indonesia)", "Bank BNI", "Bank Syariah Indonesia (BSI)", "Bank Jatim", "Bank CIMB Niaga"];
 const field = "mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium outline-offset-2 dark:border-neutral-700 dark:bg-neutral-800";
 const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 const statuses = {
@@ -61,7 +61,7 @@ export function OwnerPayoutClient({
   const pending = useRef<{ input: string; key: string } | null>(null);
   const [submitted, setSubmitted] = useState<PayoutItem[]>([]);
   const [amount, setAmount] = useState<number>(availableBalance >= MINIMUM ? MINIMUM : 0);
-  const [bankName, setBankName] = useState(prefill.bankName || "BCA (Bank Central Asia)");
+  const [bankName, setBankName] = useState(prefill.bankName);
   const [accountNumber, setAccountNumber] = useState(prefill.accountNumber || "");
   const [accountHolder, setAccountHolder] = useState(prefill.accountHolder || "");
 
@@ -172,12 +172,14 @@ export function OwnerPayoutClient({
 
           <label className="min-w-0 text-xs font-bold sm:col-span-2">Bank tujuan
             <select
+              required
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
               className={field}
             >
-              {!bankNames.includes(prefill.bankName) && prefill.bankName && <option>{prefill.bankName}</option>}
-              {bankNames.map((bank) => <option key={bank}>{bank}</option>)}
+              <option value="">Pilih bank</option>
+              {!ownerBankNames.includes(prefill.bankName) && prefill.bankName && <option>{prefill.bankName}</option>}
+              {ownerBankNames.map((bank) => <option key={bank}>{bank}</option>)}
             </select>
           </label>
 
@@ -185,6 +187,7 @@ export function OwnerPayoutClient({
             <input
               type="text"
               inputMode="numeric"
+              pattern={ownerAccountNumberPattern}
               minLength={4}
               maxLength={35}
               required

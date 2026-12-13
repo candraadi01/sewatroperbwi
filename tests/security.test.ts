@@ -9,7 +9,8 @@ import { GET as authCallback } from "../src/app/auth/callback/route";
 import { POST as switchDemo } from "../src/app/api/auth/switch-demo/route";
 import { POST as changePassword } from "../src/app/api/account/password/route";
 import { POST as simulatePayment } from "../src/app/api/payments/[code]/simulate/route";
-import { preparePayment, type PaymentAttempt, type StoredBooking } from "../src/lib/services/booking";
+import { mapBooking, preparePayment, type PaymentAttempt, type StoredBooking } from "../src/lib/services/booking";
+import { getBookingPaymentState } from "../src/lib/booking-payment-state";
 import {
   verifyMidtransSignature,
   isMidtransPaymentUrl,
@@ -65,6 +66,45 @@ test("legacy payment simulator rejects an unauthenticated POST", async () => {
   assert.equal(await response.text(), "");
 });
 
+const unpaidBooking: StoredBooking = {
+  id: "booking-test", booking_code: "TRP-20261203-AB12345678", user_id: "buyer-test",
+  product_id: "product-test", product_snapshot: { name: "Paket Test" },
+  service_date: "2027-01-01", start_time: "08:00", num_units: 1,
+  num_passengers: 1, contact_name: "Test", contact_phone: "081000000000",
+  contact_email: "buyer@example.test", pickup_address: "", payment_choice: "dp",
+  total_amount: 500000, dp_amount: 150000, outstanding: 500000, amount_paid: 0,
+  status: "approved", created_at: "2026-11-22", notes: "",
+};
+const pendingAttempt: PaymentAttempt = {
+  id: "attempt-test", booking_id: unpaidBooking.id, midtrans_order_id: "order-test",
+  purpose: "dp", expected_amount: 150000, snap_token: null,
+  snap_redirect_url: null, status: "pending", paid_amount: 0,
+};
+
+test("buyer sees the saved DP and the locked invoice only until its deadline", () => {
+  const initialOrder = mapBooking({ ...unpaidBooking, status: "pending_payment", payment_choice: "full", dp_amount: 125000 });
+  assert.equal(initialOrder.amount_to_pay, 500000);
+  assert.equal(initialOrder.dp_amount, 125000);
+  assert.equal(initialOrder.locked_initial_payment, undefined);
+
+  const expiresAt = "2026-12-29T10:00:00+07:00";
+  const order = mapBooking({
+    ...unpaidBooking, dp_amount: 125000, approval_expires_at: "2026-12-29T12:00:00+07:00",
+    payment_attempts: [{ ...pendingAttempt, expected_amount: 125000, expires_at: expiresAt, choice_locked_at: "2026-12-28T10:00:00+07:00" }],
+  });
+  assert.deepEqual(order.locked_initial_payment, { choice: "dp", amount: 125000 });
+  assert.equal(order.initial_payment_deadline, expiresAt);
+  assert.equal(getBookingPaymentState(order, Date.parse(expiresAt) - 1).canPayInitial, true);
+  assert.equal(getBookingPaymentState(order, Date.parse(expiresAt)).canPayInitial, false);
+
+  const balance = getBookingPaymentState({
+    ...order, booking_status: "payment_received", amount_paid: 125000, remaining_amount: 375000,
+    balance_deadline: "2026-12-31T08:00:00+07:00",
+  }, Date.parse(expiresAt));
+  assert.equal(balance.canPayInitial, false);
+  assert.equal(balance.canPayBalance, true);
+});
+
 test("Snap failure returns a safe error before any database write", async (t) => {
   const key = process.env.MIDTRANS_SERVER_KEY;
   process.env.MIDTRANS_SERVER_KEY = "unit-test-key";
@@ -72,20 +112,8 @@ test("Snap failure returns a safe error before any database write", async (t) =>
     if (key === undefined) delete process.env.MIDTRANS_SERVER_KEY;
     else process.env.MIDTRANS_SERVER_KEY = key;
   });
-  const booking: StoredBooking = {
-    id: "booking-test", booking_code: "TRP-20261203-AB12345678", user_id: "buyer-test",
-    product_id: "product-test", product_snapshot: { name: "Paket Test" },
-    service_date: "2027-01-01", start_time: "08:00", num_units: 1,
-    num_passengers: 1, contact_name: "Test", contact_phone: "081000000000",
-    contact_email: "buyer@example.test", pickup_address: "", payment_choice: "dp",
-    total_amount: 500000, dp_amount: 150000, outstanding: 500000, amount_paid: 0,
-    status: "approved", created_at: "2026-11-22", notes: "",
-  };
-  const attempt: PaymentAttempt = {
-    id: "attempt-test", booking_id: booking.id, midtrans_order_id: "order-test",
-    purpose: "dp", expected_amount: 150000, snap_token: null,
-    snap_redirect_url: null, status: "pending", paid_amount: 0,
-  };
+  const booking = structuredClone(unpaidBooking);
+  const attempt = { ...pendingAttempt };
   const originalState = structuredClone({ booking, attempt });
   const fetch = t.mock.method(globalThis, "fetch", async (url: string) => {
     assert.match(url, /^https:\/\/app\.(sandbox\.)?midtrans\.com\/snap\/v1\/transactions$/);

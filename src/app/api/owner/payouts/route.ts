@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { isOwnerAccountNumber, normalizeOwnerAccountNumber } from "@/lib/owner-payout-account";
 import {
   assertSameOrigin,
   readJson,
@@ -16,7 +17,8 @@ const createPayoutSchema = z
     requestKey: z.string().uuid(),
     amount: z.number().int().min(100000, "Minimal penarikan adalah Rp 100.000"),
     bankName: z.string().trim().min(2, "Nama bank diperlukan").max(50),
-    accountNumber: z.string().trim().min(4, "Nomor rekening minimal 4 digit").max(35),
+    accountNumber: z.string().max(50).transform(normalizeOwnerAccountNumber)
+      .refine(isOwnerAccountNumber, "Masukkan nomor rekening yang valid, 4 sampai 35 digit."),
     accountHolder: z.string().trim().min(2, "Nama pemilik rekening diperlukan").max(100),
   })
   .strict();

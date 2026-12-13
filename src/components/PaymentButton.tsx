@@ -10,6 +10,7 @@ export function PaymentButton({
   sandbox = false,
   totalAmount,
   dpAmount,
+  lockedPayment,
   defaultChoice = "dp",
   balanceDeadlineLabel,
 }: {
@@ -18,17 +19,20 @@ export function PaymentButton({
   sandbox?: boolean;
   totalAmount?: number;
   dpAmount?: number;
+  lockedPayment?: { choice: "dp" | "full"; amount: number };
   defaultChoice?: "dp" | "full";
   balanceDeadlineLabel?: string;
 }) {
-  const [choice, setChoice] = useState<"dp" | "full">(defaultChoice);
+  const [selection, setChoice] = useState<"dp" | "full">(defaultChoice);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const key = useRef("");
 
-  const effectiveDp = dpAmount || (totalAmount ? Math.round(totalAmount * 0.3) : 0);
-  const effectiveTotal = totalAmount || 0;
-  const currentPayAmount = choice === "dp" ? effectiveDp : effectiveTotal;
+  const effectiveDp = dpAmount ?? 0;
+  const effectiveTotal = totalAmount ?? 0;
+  const canChoose = !lockedPayment && effectiveDp > 0 && effectiveDp < effectiveTotal;
+  const choice = lockedPayment?.choice ?? (canChoose ? selection : "full");
+  const currentPayAmount = lockedPayment?.amount ?? (choice === "dp" ? effectiveDp : effectiveTotal);
 
   async function openPayment() {
     if (busy) return;
@@ -77,7 +81,7 @@ export function PaymentButton({
     <>
       <div className="w-full space-y-3.5">
         {sandbox && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">Gunakan metode pembayaran uji coba. Tidak ada dana yang ditagihkan.</p>}
-        {effectiveTotal > 0 && effectiveDp > 0 && (
+        {canChoose && (
           <fieldset className="grid grid-cols-2 gap-2">
             <legend className="mb-2 text-sm font-semibold">Metode pembayaran</legend>
             {[
@@ -94,9 +98,9 @@ export function PaymentButton({
             ))}
           </fieldset>
         )}
-        {effectiveTotal > effectiveDp && choice === "dp" && (
+        {effectiveTotal > currentPayAmount && choice === "dp" && (
           <p className="rounded-xl bg-[#edf6f9] px-3 py-2.5 text-xs leading-relaxed text-[#255b70]">
-            Setelah DP terverifikasi, sisa {formatIDR(effectiveTotal - effectiveDp)} dapat dilunasi melalui halaman pesanan.
+            Setelah DP terverifikasi, sisa {formatIDR(effectiveTotal - currentPayAmount)} dapat dilunasi melalui halaman pesanan.
             {balanceDeadlineLabel && <> Pelunasan paling lambat <strong>{balanceDeadlineLabel}</strong>.</>}
           </p>
         )}

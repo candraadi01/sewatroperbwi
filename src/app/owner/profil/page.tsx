@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireOwner } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteSettings } from "@/lib/services/settings";
+import { getOwnerPayoutAccount } from "@/lib/owner-payout-account";
 import { OwnerProfileClient } from "./OwnerProfileClient";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 
@@ -27,11 +28,9 @@ export default async function OwnerProfilPage() {
   const initialData = {
     fullName: profile?.full_name || user.fullName || "",
     email: profile?.email || user.email || "",
-    phone: profile?.phone || metadata.phone || settings.contact_phone || "62812345678",
+    phone: profile?.phone || metadata.phone || "",
     poName: metadata.po_name || "",
-    bankName: metadata.bank_name || "BCA (Bank Central Asia)",
-    accountNumber: metadata.account_number || settings.bank_bca_account || "000000",
-    accountHolder: metadata.account_holder || settings.bank_account_holder || "PT. SEWA JEEP BANYUWANGI",
+    ...getOwnerPayoutAccount(metadata),
     briAccount: settings.bank_bri_account || "000000",
     bcaAccount: settings.bank_bca_account || "000000",
     businessEmail: settings.contact_email || "info@kulinosewatroper.com",
