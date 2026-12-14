@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import type { User } from "@supabase/supabase-js";
 
 export type UserRole = "buyer" | "admin" | "owner";
 
@@ -42,41 +43,35 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
       return null;
     }
 
-    // Ambil profil dan roles
-    const [profileResult, rolesResult] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("full_name, email, avatar_url, phone, account_status")
-        .eq("id", user.id)
-        .single(),
-      supabase.from("user_roles").select("role").eq("user_id", user.id),
-    ]);
-
-    // Cek akun diblokir
-    if (
-      profileResult.error ||
-      rolesResult.error ||
-      !profileResult.data ||
-      profileResult.data.account_status !== "active"
-    ) {
-      return null;
-    }
-
-    const roles = (rolesResult.data ?? []).map((r) => r.role as UserRole);
-
-    return {
-      id: user.id,
-      email: user.email ?? "",
-      fullName: profileResult.data?.full_name ?? "",
-      avatarUrl: profileResult.data?.avatar_url ?? "",
-      roles,
-      phone: (profileResult.data as { phone?: string })?.phone ?? (user.user_metadata?.phone as string | undefined) ?? "",
-    };
+    return await readAuthUser(supabase, user);
   } catch (e) {
     console.warn("[getAuthUser] Error checking user:", e);
     return null;
   }
 });
+
+export async function readAuthUser(supabase: Awaited<ReturnType<typeof createClient>>, user: User): Promise<AuthUser | null> {
+  const [profileResult, rolesResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name, email, avatar_url, phone, account_status")
+      .eq("id", user.id)
+      .single(),
+    supabase.from("user_roles").select("role").eq("user_id", user.id),
+  ]);
+
+  const profile = profileResult.data;
+  if (profileResult.error || rolesResult.error || profile?.account_status !== "active") return null;
+
+  return {
+    id: user.id,
+    email: user.email ?? "",
+    fullName: profile.full_name ?? "",
+    avatarUrl: profile.avatar_url ?? "",
+    roles: (rolesResult.data ?? []).map((r) => r.role as UserRole),
+    phone: profile.phone ?? user.user_metadata?.phone ?? "",
+  };
+}
 
 /**
  * Server guard untuk route admin.
@@ -86,8 +81,8 @@ export async function requireAdmin(): Promise<AuthUser> {
   const user = await getAuthUser();
 
   if (!user || !user.roles.includes("admin")) {
-    if (user) redirect("/akses-ditolak");
-    redirect("/auth/login?redirectTo=%2Fadmin");
+    if (user) redirect("/akses-ditolak?portal=admin");
+    redirect("/auth/admin");
   }
 
   return user;
@@ -106,7 +101,7 @@ export async function requireBuyer(returnTo = "/buyer/pesanan") {
 export async function requireOwner(returnTo = "/owner"): Promise<AuthUser> {
   const user = await getAuthUser();
   if (!user || (!user.roles.includes("owner") && !user.roles.includes("admin"))) {
-    if (user) redirect("/akses-ditolak");
+    if (user) redirect("/akses-ditolak?portal=owner");
     redirect(`/auth/login?redirectTo=${encodeURIComponent(returnTo)}`);
   }
   return user;

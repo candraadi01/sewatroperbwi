@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Mail } from "lucide-react";
-import { loginDestination } from "@/lib/auth/login-destination";
+import { loginDestination, loginPortal } from "@/lib/auth/login-destination";
 import { safeRedirectPath } from "@/lib/security/redirect";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -19,14 +19,22 @@ const demoRoles = ["Admin", "Owner", "Buyer"] as const;
 type DemoRole = (typeof demoRoles)[number];
 const demoEmailKey = (role: DemoRole) => "trooper-demo-email:" + role;
 
-export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }: {
+export function LoginForm({ admin, testAccounts, hostedDemo = false, hostedDemoEmails }: {
+  admin: boolean;
   testAccounts: TestAccount[];
   hostedDemo?: boolean;
   hostedDemoEmails?: Partial<Record<DemoRole, string>>;
 }) {
   const params = useSearchParams();
-  const destination = safeRedirectPath(params.get("redirectTo"));
-  const registerHref = destination === "/" ? "/auth/register" : "/auth/register?redirectTo=" + encodeURIComponent(destination);
+  const returnTo = safeRedirectPath(params.get("redirectTo"));
+  const returnPortal = loginPortal(returnTo);
+  const adminMode = admin || returnPortal === "admin";
+  const [portal, setPortal] = useState<"buyer" | "owner">("buyer");
+  const selected = adminMode ? "admin" : returnTo !== "/" ? returnPortal : portal;
+  const destination = returnTo !== "/" && returnPortal === selected ? returnTo : "/" + selected;
+  const registerHref = "/auth/register?redirectTo=" + encodeURIComponent(destination);
+  const visibleDemoRoles = demoRoles.filter((role) => role.toLowerCase() === selected);
+  const visibleTestAccounts = testAccounts.filter((account) => account.label.toLowerCase() === selected);
   const [method, setMethod] = useState<"password" | "link">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,7 +56,7 @@ export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }
     setVisible(false);
     setMethod("password");
     setError("");
-    setNotice(accountEmail ? "Email akun demo terisi. Gunakan kata sandi akun atau autofill browser." : "Masuk sekali dengan akun uji ini. Email akan diingat di browser ini.");
+    setNotice(accountEmail ? "" : "Isi email akun demo yang diberikan pengelola.");
     window.requestAnimationFrame(() => (accountEmail ? passwordInput : emailInput).current?.focus());
   }
 
@@ -121,12 +129,27 @@ export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }
 
   return (
     <>
+      <h1 className="mb-5 text-3xl font-extrabold tracking-tight">
+        {adminMode ? "Masuk Admin" : selected === "owner" ? "Masuk Portal Owner" : "Masuk Buyer"}
+      </h1>
+      {!adminMode && returnTo === "/" && (
+        <div role="group" aria-label="Pilih portal" className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-[#f1f3ef] p-1">
+          {(["buyer", "owner"] as const).map((option) => (
+            <button key={option} type="button" aria-pressed={portal === option} disabled={!!pending}
+              onClick={() => { setPortal(option); setError(""); setNotice(""); }}
+              className="min-h-11 rounded-lg text-sm font-bold text-[#53606a] aria-pressed:bg-white aria-pressed:text-[#192127] aria-pressed:shadow-sm">
+              {option === "buyer" ? "Buyer" : "Owner"}
+            </button>
+          ))}
+        </div>
+      )}
+      {selected === "owner" && <p className="mb-4 text-sm text-[#53606a]">Gunakan akun yang sudah memiliki akses Owner.</p>}
       {error && <p role="alert" className="mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle size={17} className="shrink-0" />{error}</p>}
       {notice && <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
-      {testAccounts.length > 0 && <section aria-labelledby="test-login-title" className="mb-5 rounded-xl border border-[#e3cf9f] bg-[#fff9ec] p-3">
-        <h2 id="test-login-title" className="text-sm font-bold">Masuk Cepat</h2>
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          {testAccounts.map((account) => (
+      {visibleTestAccounts.length > 0 && <details className="mb-4 rounded-lg border border-[#e3cf9f] bg-[#fff9ec] px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Akun demo lokal</summary>
+        <div className="pb-3">
+          {visibleTestAccounts.map((account) => (
             <button
               key={account.label}
               type="button"
@@ -142,21 +165,23 @@ export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }
             </button>
           ))}
         </div>
-      </section>}
-      {hostedDemo && testAccounts.length === 0 && <section aria-labelledby="hosted-demo-title" className="mb-5 rounded-xl border border-[#e3cf9f] bg-[#fff9ec] p-3">
-        <h2 id="hosted-demo-title" className="text-sm font-bold">Masuk Cepat · Demo</h2>
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          {demoRoles.map((role) => <button key={role} type="button" aria-pressed={demoRole === role} disabled={!!pending}
+      </details>}
+      {hostedDemo && visibleTestAccounts.length === 0 && <details className="mb-4 rounded-lg border border-[#e3cf9f] bg-[#fff9ec] px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Akun demo</summary>
+        <div className="pb-3">
+          {visibleDemoRoles.map((role) => <button key={role} type="button" aria-pressed={demoRole === role} disabled={!!pending}
             onClick={() => chooseHostedDemo(role)}
             className="min-h-11 rounded-md border border-[#d8c49d] bg-white px-1.5 text-xs font-semibold aria-pressed:bg-[#faefd9] aria-pressed:ring-1 aria-pressed:ring-[#805211]">
-            {role}
+            Isi email demo {role}
           </button>)}
         </div>
-      </section>}
+      </details>}
+      {!adminMode && <>
       <button type="button" disabled={!!pending} onClick={() => void signIn()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#cfd6d9] px-3 text-sm font-bold hover:bg-[#f3f4f2] disabled:opacity-60">
         <span aria-hidden="true" className="text-base font-black text-[#3469cd]">G</span> {pending === "google" ? "Membuka Google…" : "Masuk dengan Google"}
       </button>
       <p className="my-4 text-center text-xs text-[#53606a]">atau masuk dengan email</p>
+      </>}
       <form onSubmit={signIn} className="space-y-4">
         <label className="block text-sm font-semibold">Email
           <input ref={emailInput} className={inputClass} type="email" name="username" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -168,9 +193,15 @@ export function LoginForm({ testAccounts, hostedDemo = false, hostedDemoEmails }
           </span>
         </label>}
         <button disabled={!!pending} className="min-h-11 w-full rounded-lg bg-[#f4bd42] px-3 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] disabled:opacity-60">{pending === "email" ? "Memproses…" : method === "password" ? "Masuk" : "Kirim link masuk"}</button>
-        <button type="button" disabled={!!pending} onClick={() => { setMethod(method === "password" ? "link" : "password"); setError(""); setNotice(""); }} className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#805211] hover:underline"><Mail size={15} />{method === "password" ? "Masuk lewat link email" : "Gunakan kata sandi"}</button>
+        {!adminMode && <button type="button" disabled={!!pending} onClick={() => { setMethod(method === "password" ? "link" : "password"); setError(""); setNotice(""); }} className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#805211] hover:underline"><Mail size={15} />{method === "password" ? "Masuk lewat link email" : "Gunakan kata sandi"}</button>}
       </form>
-      <p className="mt-4 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">Belum punya akun? <Link href={registerHref} className="font-bold text-[#805211] hover:underline">Daftar</Link></p>
+      <div className="mt-4 flex flex-wrap justify-between gap-3 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">
+        {selected === "buyer" && <p>Belum punya akun? <Link href={registerHref} className="font-bold text-[#805211] hover:underline">Daftar</Link></p>}
+        {selected === "owner" && returnTo !== "/" && <Link href="/auth/login" className="font-semibold hover:underline">Pilih portal lain</Link>}
+        <Link href={adminMode ? "/auth/login" : "/auth/admin"} className="ml-auto font-semibold hover:underline">
+          {adminMode ? "Masuk Buyer atau Owner" : "Akses Admin"}
+        </Link>
+      </div>
     </>
   );
 }

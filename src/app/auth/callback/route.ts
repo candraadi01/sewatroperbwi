@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeRedirectPath } from "@/lib/security/redirect";
 import { loginDestination } from "@/lib/auth/login-destination";
-import { getAuthUser } from "@/lib/auth/helpers";
+import { readAuthUser } from "@/lib/auth/helpers";
+
+const headers = { "Cache-Control": "private, no-store" };
 
 /**
  * Auth callback handler.
@@ -20,10 +22,10 @@ export async function GET(request: Request) {
   if (code) {
     try {
       const supabase = await createClient();
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (!error) {
-        const user = await getAuthUser();
-        if (user) return NextResponse.redirect(`${origin}${loginDestination(redirectTo, user.roles)}`);
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error && data.user) {
+        const user = await readAuthUser(supabase, data.user);
+        if (user) return NextResponse.redirect(`${origin}${loginDestination(redirectTo, user.roles)}`, { headers });
         await supabase.auth.signOut({ scope: "local" });
       }
     } catch {
@@ -34,5 +36,6 @@ export async function GET(request: Request) {
   // Jika error atau tidak ada code, redirect ke login dengan pesan error
   return NextResponse.redirect(
     `${origin}/auth/login?error=${searchParams.get("error") === "access_denied" ? "access_denied" : "auth_callback_failed"}&redirectTo=${encodeURIComponent(redirectTo)}`,
+    { headers },
   );
 }

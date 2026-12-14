@@ -1,5 +1,7 @@
 import { assertSameOrigin, errorResponse } from "../src/lib/security/http";
 import { test } from "node:test";
+import { NextRequest } from "next/server";
+import { proxy, config as proxyConfig } from "../src/proxy";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { safeRedirectPath } from "../src/lib/security/redirect";
@@ -152,6 +154,54 @@ test("login keeps safe return destinations and chooses the portal by verified ro
   assert.equal(loginDestination(null, ["owner"]), "/owner");
   assert.equal(loginDestination("/a/..//evil.test", ["buyer"]), "/buyer");
   assert.equal(loginDestination("/checkout?quote_id=abc", ["buyer"]), "/checkout?quote_id=abc");
+  assert.equal(loginDestination("/buyer/checkout?quote_id=abc", ["buyer", "owner"]), "/buyer/checkout?quote_id=abc");
+  assert.equal(loginDestination("/owner/jadwal", ["buyer"]), "/akses-ditolak?portal=owner");
+  assert.equal(loginDestination("/owner/jadwal", ["owner"]), "/owner/jadwal");
+  assert.equal(loginDestination("/admin", ["owner"]), "/akses-ditolak?portal=admin");
+  assert.equal(loginDestination("/admin", ["admin"]), "/admin");
+});
+test("OAuth return to the site root reaches the callback on the same origin", async () => {
+  const result = await proxy(new NextRequest("https://example.test/?code=example-code"));
+  assert.equal(result.headers.get("location"), "https://example.test/auth/callback?code=example-code");
+  assert.equal(result.headers.get("cache-control"), "private, no-store");
+});
+test("an expired Buyer session refreshes on portal navigation and reaches the browser", async (t) => {
+  const url = "https://project-auth-example.supabase.co";
+  const oldUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const oldKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = url;
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
+  t.after(() => {
+    if (oldUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = oldUrl;
+    if (oldKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = oldKey;
+  });
+  const user = { id: "test-buyer", email: "buyer@example.test", app_metadata: { provider: "google" }, user_metadata: {} };
+  const now = Math.floor(Date.now() / 1000);
+  const refreshed = { access_token: "refreshed-access", refresh_token: "refreshed-refresh", expires_in: 3600, expires_at: now + 3600, user };
+  const initial = { ...refreshed, access_token: "expired-access", refresh_token: "previous-refresh", expires_at: now - 600 };
+  const cookieName = "sb-project-auth-example-auth-token";
+  const fetch = t.mock.method(globalThis, "fetch", async (input: string | Request | URL) => {
+    const requestUrl = new URL(typeof input === "object" && "url" in input ? input.url : input);
+    if (requestUrl.pathname === "/auth/v1/token") {
+      assert.equal(requestUrl.searchParams.get("grant_type"), "refresh_token");
+      return Response.json(refreshed);
+    }
+    assert.equal(requestUrl.pathname, "/auth/v1/user");
+    return Response.json(user);
+  });
+  assert.ok(proxyConfig.matcher.includes("/buyer/:path*"));
+  assert.ok(proxyConfig.matcher.includes("/owner/:path*"));
+  const result = await proxy(new NextRequest("https://example.test/buyer/profil", {
+    headers: { cookie: `${cookieName}=base64-${Buffer.from(JSON.stringify(initial)).toString("base64url")}` },
+  }));
+  const cookie = result.cookies.get(cookieName);
+  assert.ok(cookie);
+  assert.match(Buffer.from(cookie.value.replace(/^base64-/, ""), "base64url").toString(), /refreshed-refresh/);
+  assert.ok(result.headers.get("x-middleware-request-cookie")?.includes(cookie.value));
+  assert.match(result.headers.get("cache-control") ?? "", /no-store/);
+  assert.ok(fetch.mock.callCount() > 0);
 });
 test("OAuth cancellation returns to the login form without using an external redirect", async () => {
   const result = await authCallback(new Request("http://localhost:3000/auth/callback?error=access_denied&next=%2F%2Fevil.test"));
