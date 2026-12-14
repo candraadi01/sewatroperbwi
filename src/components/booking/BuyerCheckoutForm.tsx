@@ -17,7 +17,6 @@ import {
   MessageCircle,
   AlertCircle,
   ArrowRight,
-  ChevronDown,
 } from "lucide-react";
 
 interface DraftFields {
@@ -58,7 +57,7 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<DraftFields>({});
   const key = useRef("");
-  const termsPanel = useRef<HTMLDetailsElement>(null);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   const draftKey = quote ? `checkout-draft:${user.id}:${quote.quote_id}` : "";
 
@@ -163,7 +162,7 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
       if (r.status === 409 && data.code === "terms_changed") {
         const consent = form.elements.namedItem("terms");
         if (consent instanceof HTMLInputElement) consent.checked = false;
-        if (termsPanel.current) termsPanel.current.open = true;
+        setTermsOpen(true);
         router.refresh();
       }
       if (!r.ok) throw new Error(data.error || "Pesanan belum dapat diproses.");
@@ -328,29 +327,30 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
             </label>
           </section>
 
-          <section aria-label="Persetujuan dan pengiriman" className="space-y-4 rounded-b-2xl border-t border-slate-200 bg-slate-50 p-4 sm:p-6">
-            <details ref={termsPanel} className="group rounded-xl border border-slate-200 bg-white">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-bold text-[#255b70] [&::-webkit-details-marker]:hidden">
-                Baca Syarat &amp; Ketentuan sewa
-                <ChevronDown size={17} className="shrink-0 group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              <div className="space-y-3 border-t border-slate-200 px-3.5 py-3 text-sm leading-relaxed text-slate-700">
-                <p className="whitespace-pre-wrap break-words">{terms.text.trim() || "Ketentuan sewa sedang disiapkan pengelola."}</p>
-                <Link href="/kebijakan-pembatalan" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center font-semibold text-[#255b70] underline">
-                  Kebijakan pembatalan (tab baru)
-                </Link>
-              </div>
-            </details>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-snug text-slate-800">
-              <input key={terms.version} name="terms" type="checkbox" required className="size-5 shrink-0 accent-[#255b70]" />
-              <span>Saya menyetujui Syarat &amp; Ketentuan sewa.</span>
-            </label>
+          <section aria-label="Persetujuan dan pengiriman" className="space-y-2.5 rounded-b-2xl border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
+            <div className="flex min-h-10 items-center gap-2.5 text-sm leading-relaxed text-slate-800">
+              <input key={terms.version} id="checkout-terms" name="terms" type="checkbox" required
+                aria-label="Saya menyetujui Syarat dan Ketentuan sewa" className="size-4 shrink-0 accent-[#255b70]" />
+              <p>
+                <label htmlFor="checkout-terms" className="cursor-pointer">Saya menyetujui</label>{" "}
+                <button type="button" aria-expanded={termsOpen} aria-controls="checkout-terms-content"
+                  onClick={() => setTermsOpen(!termsOpen)} className="font-bold text-[#255b70] underline underline-offset-2">
+                  Syarat &amp; Ketentuan sewa
+                </button>.
+              </p>
+            </div>
+            <div id="checkout-terms-content" hidden={!termsOpen} className="rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-sm leading-relaxed text-slate-700">
+              <p className="whitespace-pre-wrap break-words">{terms.text.trim() || "Ketentuan sewa sedang disiapkan pengelola."}</p>
+              <Link href="/kebijakan-pembatalan" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center py-1 font-semibold text-[#255b70] underline">
+                Kebijakan pembatalan (tab baru)
+              </Link>
+            </div>
             {error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
               <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
             </p>}
             {quote.is_sample_pricing && <p className="text-sm text-slate-700">Pengajuan belum tersedia sampai tarif paket ditetapkan.</p>}
             <button type="submit" disabled={busy || quote.is_sample_pricing}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 py-3 text-sm font-extrabold text-white hover:bg-[#255b70] disabled:opacity-55 sm:text-base">
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 py-2 text-sm font-extrabold text-white hover:bg-[#255b70] disabled:opacity-55">
               {busy ? "Mengirim pengajuan…" : "Kirim pengajuan"}
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
