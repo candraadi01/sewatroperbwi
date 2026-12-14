@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import styles from "@/components/landing/cinematic.module.css";
 import { getFleetColorDisplay, readFleetColors } from "@/lib/fleet-color-options";
 import { clearCheckoutQuote, loadCheckoutQuote, saveCheckoutQuote, type CheckoutQuote } from "@/lib/booking/checkout-draft";
 import { formatIDR } from "@/lib/utils/currency";
@@ -12,13 +11,13 @@ import {
   ArrowLeft,
   ShieldCheck,
   Calendar,
-  Clock,
   Car,
   MapPin,
   User,
   MessageCircle,
   AlertCircle,
-  ChevronRight,
+  ArrowRight,
+  ChevronDown,
 } from "lucide-react";
 
 interface DraftFields {
@@ -43,10 +42,14 @@ function formatIndonesianDate(dateStr: string) {
   }
 }
 
-export function BuyerCheckoutForm({ quoteId, user, contact }: {
+const input = "mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-[#327691] focus:outline-2 focus:outline-offset-1 focus:outline-[#327691] sm:text-sm";
+const card = "min-w-0 rounded-2xl border border-slate-200 bg-white shadow-xs";
+
+export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
   quoteId: string;
   user: Pick<AuthUser, "id" | "email" | "fullName" | "phone">;
   contact: string | null;
+  terms: { version: number; text: string };
 }) {
   const router = useRouter();
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
@@ -55,6 +58,7 @@ export function BuyerCheckoutForm({ quoteId, user, contact }: {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<DraftFields>({});
   const key = useRef("");
+  const termsPanel = useRef<HTMLDetailsElement>(null);
 
   const draftKey = quote ? `checkout-draft:${user.id}:${quote.quote_id}` : "";
 
@@ -119,6 +123,7 @@ export function BuyerCheckoutForm({ quoteId, user, contact }: {
       paymentChoice: quote.dp_amount > 0 && quote.dp_amount < quote.total_amount ? "dp" : "full",
       preferredColor: quote.preferredColor,
       termsAccepted: fields.get("terms") === "on",
+      termsVersion: terms.version,
       notes: String(fields.get("notes") || ""),
       idempotencyKey: "",
       expectedTotal: quote.total_amount,
@@ -155,6 +160,12 @@ export function BuyerCheckoutForm({ quoteId, user, contact }: {
         return;
       }
 
+      if (r.status === 409 && data.code === "terms_changed") {
+        const consent = form.elements.namedItem("terms");
+        if (consent instanceof HTMLInputElement) consent.checked = false;
+        if (termsPanel.current) termsPanel.current.open = true;
+        router.refresh();
+      }
       if (!r.ok) throw new Error(data.error || "Pesanan belum dapat diproses.");
 
       clearCheckoutQuote(quote.quote_id);
@@ -207,277 +218,148 @@ export function BuyerCheckoutForm({ quoteId, user, contact }: {
     );
   }
 
+
+  const date = formatIndonesianDate(quote.service_date);
+  const planUrl = quote.product_slug
+    ? "/sewa/" + encodeURIComponent(quote.product_slug) + "?date=" + encodeURIComponent(quote.service_date) +
+      "&peserta=" + quote.num_passengers + "#booking-card"
+    : "/sewa";
+  const hasDp = quote.dp_amount > 0 && quote.dp_amount < quote.total_amount;
+
   return (
-    <div className="pb-4">
-      <div className="mb-4">
-          <Link
-            href="/sewa"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#327691] hover:text-[#263b46] bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-full transition"
-          >
-            <ArrowLeft size={14} strokeWidth={2.5} />
-            <span>Kembali ke Katalog</span>
-          </Link>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-5 pb-5 sm:space-y-6">
+      <header>
+        <Link href="/sewa" className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#255b70] hover:underline">
+          <ArrowLeft size={16} aria-hidden="true" /> Kembali ke katalog
+        </Link>
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Ajukan booking</h1>
+        <p className="mt-1 text-sm text-slate-600">Periksa rincian trip dan lengkapi kontak pemesan.</p>
+      </header>
 
-      <div>
-        {/* Judul Halaman Ringkas */}
-        <div className="mb-5 sm:mb-6">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight dark:text-white">
-            Data Pengajuan Sewa
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            Konfirmasi jadwal dan kontak penjemputan. Pembayaran dibuka setelah admin mengonfirmasi armada.
-          </p>
-        </div>
-
-        {/* Grid 2 Kolom Responsif: Form di Kiri, Ringkasan di Kanan */}
-        <div className="grid lg:grid-cols-[1.25fr_1fr] gap-6 items-start">
-          {/* Kolom Ringkasan Pemesanan */}
-          <aside
-            aria-label="Ringkasan pemesanan"
-            className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-6 lg:sticky lg:top-24 space-y-4 lg:col-start-2"
-          >
-            <div className="pb-3 border-b border-slate-100">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 block">
-                Ringkasan Pemesanan
-              </span>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 leading-snug mt-0.5">
-                {quote.product_name}
-              </h2>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-6">
+        <aside aria-labelledby="checkout-summary" className={card + " overflow-hidden xl:sticky xl:top-24 xl:col-start-2"}>
+          <div className="border-b border-[#dbe9ed] bg-[#eaf4f6] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <h2 id="checkout-summary" className="text-sm font-semibold text-[#255b70]">Ringkasan trip</h2>
+              <Link href={planUrl} className="inline-flex min-h-9 items-center text-sm font-bold text-[#255b70] underline-offset-4 hover:underline">Ubah trip</Link>
             </div>
+            <p className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900">{quote.product_name}</p>
+          </div>
+          <div className="space-y-4 p-4 sm:p-5">
+            <ul className="space-y-2.5 text-sm text-slate-700">
+              <li className="flex items-start gap-2.5">
+                <Calendar size={16} className="mt-0.5 shrink-0 text-[#327691]" aria-hidden="true" />
+                <span>{date}{quote.start_time && " · " + quote.start_time.slice(0, 5) + " WIB"}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Car size={16} className="mt-0.5 shrink-0 text-[#327691]" aria-hidden="true" />
+                <span>{quote.num_units} Jeep · {quote.num_passengers} peserta
+                  {quote.preferredColor && <span className="block text-slate-600">Pilihan warna {getFleetColorDisplay(quote.preferredColor).label}</span>}
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-[#327691]" aria-hidden="true" />
+                <span className="min-w-0 break-words">{quote.pickup_zone.name}</span>
+              </li>
+            </ul>
 
-            {/* Jadwal & Detail Spesifikasi Ringkas */}
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 space-y-2 text-xs text-slate-700">
-              <div className="flex items-center gap-2">
-                <Calendar size={14} className="text-[#327691] shrink-0" />
-                <span className="font-semibold">{formatIndonesianDate(quote.service_date)}</span>
+            <dl className="space-y-2 border-t border-slate-200 pt-4 text-sm tabular-nums">
+              {quote.breakdown.map((item, index) => (
+                <div key={index} className="flex items-baseline justify-between gap-3 text-slate-600">
+                  <dt className="min-w-0 break-words">{item.label}</dt>
+                  <dd className="shrink-0 text-right font-semibold text-slate-800">{formatIDR(item.amount)}</dd>
+                </div>
+              ))}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-slate-200 pt-3">
+                <dt className="font-bold text-slate-800">Total biaya</dt>
+                <dd className="text-xl font-extrabold text-[#254a59]">{formatIDR(quote.total_amount)}</dd>
               </div>
-              <div className="flex items-center gap-2">
-                <Clock size={14} className="text-[#327691] shrink-0" />
-                <span>Pukul {quote.start_time} WIB</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Car size={14} className="text-[#327691] shrink-0" />
-                <span>
-                  <strong>{quote.num_units} Unit</strong> Jeep Trooper •{" "}
-                  <strong>{quote.num_passengers} Orang</strong>
-                  {quote.preferredColor && <span className="mt-1 block">Warna yang diminta: <strong>{getFleetColorDisplay(quote.preferredColor).label}</strong></span>}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <MapPin size={14} className="text-[#327691] shrink-0" />
-                <span className="truncate">
-                  {quote.pickup_zone?.name || "Banyuwangi Kota"}
-                </span>
-              </div>
-              <div className="pt-2 border-t border-slate-200/60 flex justify-end">
-                <Link
-                  href={`/sewa/${quote.product_slug || quote.product_id}?date=${encodeURIComponent(quote.service_date)}#booking-card`}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#327691] hover:underline"
-                >
-                  <span>Ubah Jadwal</span>
+              {hasDp && <div className="flex flex-wrap justify-between gap-x-3 text-slate-700">
+                <dt>DP setelah disetujui</dt>
+                <dd className="font-bold">{formatIDR(quote.dp_amount)}</dd>
+              </div>}
+            </dl>
+            <p className="flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-sm leading-relaxed text-slate-700">
+              <ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#255b70]" aria-hidden="true" />
+              Pembayaran dibuka setelah pengajuan disetujui.
+            </p>
+          </div>
+        </aside>
+
+        <form method="post" onSubmit={submit} className={card + " xl:col-start-1 xl:row-start-1"}>
+          <section aria-labelledby="checkout-contact" className="space-y-4 p-4 sm:p-6">
+            <h2 id="checkout-contact" className="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
+              <User size={18} className="text-[#327691]" aria-hidden="true" /> Kontak pemesan
+            </h2>
+            <label className="block text-sm font-semibold text-slate-800">
+              Nama lengkap
+              <input name="name" className={input} required minLength={2} maxLength={100} autoComplete="name"
+                value={draft.name ?? ""} onChange={(e) => updateDraft("name", e.target.value)} />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="min-w-0 text-sm font-semibold text-slate-800">
+                Nomor WhatsApp
+                <input name="phone" className={input} type="tel" required maxLength={18} autoComplete="tel"
+                  placeholder="08xxxxxxxxxx" value={draft.phone ?? ""} onChange={(e) => updateDraft("phone", e.target.value)} />
+              </label>
+              <label className="min-w-0 text-sm font-semibold text-slate-800">
+                Email
+                <input name="email" className={input} type="email" required maxLength={255} autoComplete="email"
+                  value={draft.email ?? ""} onChange={(e) => updateDraft("email", e.target.value)} />
+              </label>
+            </div>
+          </section>
+
+          <section aria-labelledby="checkout-pickup" className="space-y-4 border-t border-slate-200 p-4 sm:p-6">
+            <h2 id="checkout-pickup" className="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
+              <MapPin size={18} className="text-[#327691]" aria-hidden="true" /> Penjemputan
+            </h2>
+            <label className="block text-sm font-semibold text-slate-800">
+              Titik jemput
+              <input name="pickupAddress" className={input} aria-describedby="checkout-pickup-hint" maxLength={500}
+                placeholder="Nama hotel, stasiun, atau alamat" value={draft.pickupAddress ?? ""}
+                onChange={(e) => updateDraft("pickupAddress", e.target.value)} />
+            </label>
+            <p id="checkout-pickup-hint" className="-mt-2 text-sm text-slate-600">Tulis titik temu di area {quote.pickup_zone.name}.</p>
+            <label className="block text-sm font-semibold text-slate-800">
+              Catatan <span className="font-normal text-slate-600">(opsional)</span>
+              <textarea name="notes" className={input} maxLength={1000} rows={2} value={draft.notes ?? ""}
+                onChange={(e) => updateDraft("notes", e.target.value)} />
+            </label>
+          </section>
+
+          <section aria-label="Persetujuan dan pengiriman" className="space-y-4 rounded-b-2xl border-t border-slate-200 bg-slate-50 p-4 sm:p-6">
+            <details ref={termsPanel} className="group rounded-xl border border-slate-200 bg-white">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-bold text-[#255b70] [&::-webkit-details-marker]:hidden">
+                Baca Syarat &amp; Ketentuan sewa
+                <ChevronDown size={17} className="shrink-0 group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="space-y-3 border-t border-slate-200 px-3.5 py-3 text-sm leading-relaxed text-slate-700">
+                <p className="whitespace-pre-wrap break-words">{terms.text.trim() || "Ketentuan sewa sedang disiapkan pengelola."}</p>
+                <Link href="/kebijakan-pembatalan" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center font-semibold text-[#255b70] underline">
+                  Kebijakan pembatalan (tab baru)
                 </Link>
               </div>
-            </div>
-
-            {/* Rincian Biaya Bersih */}
-            <div className="space-y-2 pt-1 text-xs">
-              <div className="space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
-                {quote.breakdown.map((b, i) => (
-                  <div key={i} className="flex justify-between gap-3 text-slate-600">
-                    <span>{b.label}</span>
-                    <span className="font-semibold text-slate-900 shrink-0">
-                      {formatIDR(b.amount)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Total Biaya */}
-              <div className="pt-2 flex justify-between items-baseline border-t border-slate-100">
-                <span className="text-xs font-bold text-slate-600">Total Biaya:</span>
-                <span className="text-lg sm:text-xl font-black text-[#263b46]">
-                  {formatIDR(quote.total_amount)}
-                </span>
-              </div>
-
-              {quote.dp_amount > 0 && quote.dp_amount < quote.total_amount && (
-                <div className="flex items-center justify-between text-xs text-[#2c6881] font-semibold pt-0.5">
-                  <span>Pilihan DP Saat Disetujui:</span>
-                  <span className="font-extrabold">{formatIDR(quote.dp_amount)}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Bantuan CS Ringkas */}
-            {contact && <div className="pt-2 border-t border-slate-100 text-center">
-              <a
-                href={contact}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition"
-              >
-                <MessageCircle size={14} className="text-emerald-600" />
-                <span>Ada pertanyaan? Chat WhatsApp Admin</span>
-              </a>
-            </div>}
-          </aside>
-
-          {/* Kolom Form Data Pemesan */}
-          <form
-            onSubmit={submit}
-            className={`${styles.bookingMotion} bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-6 space-y-4 lg:col-start-1 lg:row-start-1`}
-          >
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-                <User size={18} className="text-[#327691]" />
-                <span>Kontak Pemesan</span>
-              </h2>
-            </div>
-
-            {/* Nama Lengkap */}
-            <div>
-              <label htmlFor="booking-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Nama Lengkap *
-              </label>
-              <input
-                id="booking-name"
-                name="name"
-                required
-                minLength={2}
-                maxLength={100}
-                autoComplete="name"
-                value={draft.name ?? ""}
-                onChange={(e) => updateDraft("name", e.target.value)}
-                placeholder="Nama lengkap Anda"
-                className="w-full text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-xl px-3.5 py-2.5 outline-hidden transition shadow-2xs placeholder:text-slate-400"
-              />
-            </div>
-
-            {/* Grid No HP & Email */}
-            <div className="grid sm:grid-cols-2 gap-3.5">
-              <div>
-                <label htmlFor="booking-phone" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Nomor WhatsApp *
-                </label>
-                <input
-                  id="booking-phone"
-                  name="phone"
-                  type="tel"
-                  required
-                  maxLength={18}
-                  autoComplete="tel"
-                  placeholder="08xxxxxxxxxx"
-                  value={draft.phone ?? ""}
-                  onChange={(e) => updateDraft("phone", e.target.value)}
-                  className="w-full text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-xl px-3.5 py-2.5 outline-hidden transition shadow-2xs placeholder:text-slate-400"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="booking-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Alamat Email *
-                </label>
-                <input
-                  id="booking-email"
-                  name="email"
-                  type="email"
-                  required
-                  maxLength={255}
-                  autoComplete="email"
-                  placeholder="nama@email.com"
-                  value={draft.email ?? ""}
-                  onChange={(e) => updateDraft("email", e.target.value)}
-                  className="w-full text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-xl px-3.5 py-2.5 outline-hidden transition shadow-2xs placeholder:text-slate-400"
-                />
-              </div>
-            </div>
-
-            {/* Titik Lokasi Jemput */}
-            <div>
-              <label htmlFor="booking-pickupAddress" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Lokasi / Alamat Penjemputan
-              </label>
-              <input
-                id="booking-pickupAddress"
-                name="pickupAddress"
-                maxLength={500}
-                value={draft.pickupAddress ?? quote.pickup_address ?? quote.pickup_zone?.name ?? ""}
-                onChange={(e) => updateDraft("pickupAddress", e.target.value)}
-                placeholder="Contoh: Hotel Dialoog / Stasiun Banyuwangi / Alamat Rumah"
-                className="w-full text-sm text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-xl px-3.5 py-2.5 outline-hidden transition shadow-2xs placeholder:text-slate-400"
-              />
-            </div>
-
-            {/* Catatan Perjalanan */}
-            <div>
-              <label htmlFor="booking-notes" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Catatan Tambahan (Opsional)
-              </label>
-              <textarea
-                id="booking-notes"
-                name="notes"
-                maxLength={1000}
-                rows={2}
-                value={draft.notes ?? ""}
-                onChange={(e) => updateDraft("notes", e.target.value)}
-                placeholder="Contoh: Bawa koper 2 buah, jam tiba stasiun 07.15 WIB"
-                className="w-full text-sm text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-xl px-3.5 py-2 outline-hidden transition shadow-2xs placeholder:text-slate-400"
-              />
-            </div>
-
-            {/* Checkbox Persetujuan Syarat Ketentuan */}
-            <div className="pt-1">
-              <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
-                <input
-                  name="terms"
-                  type="checkbox"
-                  required
-                  className="mt-0.5 rounded-sm accent-[#327691] w-4 h-4 cursor-pointer shrink-0"
-                />
-                <span className="leading-snug">
-                  Saya menyetujui{" "}
-                  <Link href="/syarat-ketentuan" target="_blank" className="text-[#327691] font-bold underline">
-                    Syarat & Ketentuan
-                  </Link>{" "}
-                  serta kebijakan sewa armada.
-                </span>
-              </label>
-            </div>
-
-            {error && (
-              <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 flex items-center gap-2">
-                <AlertCircle size={16} className="shrink-0 text-rose-600" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {/* Tombol Utama Kirim Pengajuan */}
-            <button
-              type="submit"
-              disabled={busy || quote.is_sample_pricing}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#327691] hover:bg-[#263b46] text-white font-extrabold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {busy ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Mengirimkan Pengajuan…</span>
-                </>
-              ) : (
-                <>
-                  <span>Kirim Pengajuan Booking</span>
-                  <ChevronRight size={18} strokeWidth={2.5} />
-                </>
-              )}
+            </details>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-snug text-slate-800">
+              <input key={terms.version} name="terms" type="checkbox" required className="size-5 shrink-0 accent-[#255b70]" />
+              <span>Saya menyetujui Syarat &amp; Ketentuan sewa.</span>
+            </label>
+            {error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+              <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
+            </p>}
+            {quote.is_sample_pricing && <p className="text-sm text-slate-700">Pengajuan belum tersedia sampai tarif paket ditetapkan.</p>}
+            <button type="submit" disabled={busy || quote.is_sample_pricing}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 py-3 text-sm font-extrabold text-white hover:bg-[#255b70] disabled:opacity-55 sm:text-base">
+              {busy ? "Mengirim pengajuan…" : "Kirim pengajuan"}
+              {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
-
-            {/* Jaminan Singkat Bersih 1 Baris */}
-            <p className="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5 pt-1">
-              <ShieldCheck size={14} className="text-emerald-600 shrink-0" />
-              <span>Pembayaran dilakukan setelah admin mengonfirmasi armada</span>
-            </p>
-          </form>
-        </div>
+            {contact && <a href={contact} target="_blank" rel="noopener noreferrer"
+              className="flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-[#255b70] hover:underline">
+              <MessageCircle size={16} aria-hidden="true" /> Tanya lewat WhatsApp
+            </a>}
+          </section>
+        </form>
       </div>
     </div>
   );

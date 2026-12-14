@@ -19,6 +19,17 @@ import {
 } from "@/lib/security/http";
 import { rateLimit } from "@/lib/security/rate-limit";
 
+function bookingResponse(code: string, status: string) {
+  return NextResponse.json(
+    { success: true, data: {
+      bookingId: code,
+      status,
+      message: "Pesanan berhasil dibuat. Admin akan mengonfirmasi ketersediaan kendaraan. Pantau status di Pesanan Saya.",
+    } },
+    { status: 201, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
@@ -27,9 +38,30 @@ export async function POST(request: Request) {
       throw new RequestError("Masuk terlebih dahulu untuk memesan.", 401);
     const parsed = createBookingSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError(parsed.error.issues[0].message);
-    const p = parsed.data;
+    const { termsVersion, ...p } = parsed.data;
     await rateLimit("checkout:" + user.id, 10);
-    const settings = await getSiteSettings();
+    const requestHash = createHash("sha256")
+      .update(JSON.stringify({ ...p, idempotencyKey: undefined }))
+      .digest("hex");
+    const [settings, business, db] = await Promise.all([
+      getSiteSettings(), getBusinessSettings(), createAdminClient(),
+    ]);
+    // Return the original order if a retry follows a successful submission.
+    const { data: existing, error: lookupError } = await db.from("bookings")
+      .select("booking_code,status,request_hash")
+      .eq("user_id", user.id).eq("idempotency_key", p.idempotencyKey).maybeSingle();
+    if (lookupError) throw new RequestError("Pesanan belum dapat diperiksa. Coba lagi.", 503);
+    if (existing) {
+      if (existing.request_hash !== requestHash)
+        throw new RequestError("Pengajuan ini sudah dikirim. Periksa Pesanan Saya.", 409);
+      return bookingResponse(existing.booking_code, existing.status);
+    }
+    if (termsVersion !== undefined && termsVersion !== business.version) {
+      return NextResponse.json(
+        { code: "terms_changed", error: "Syarat & Ketentuan telah diperbarui. Baca dan setujui versi terbaru." },
+        { status: 409 },
+      );
+    }
     if (!settings.checkout_enabled)
       throw new RequestError(
         "Pemesanan belum dibuka oleh pengelola.",
@@ -52,11 +84,7 @@ export async function POST(request: Request) {
         "Harga berubah. Kembali ke detail paket untuk memeriksa rincian terbaru.",
         409,
       );
-    const [product, business, db] = await Promise.all([
-      getProductById(p.productId),
-      getBusinessSettings(),
-      createAdminClient(),
-    ]);
+    const product = await getProductById(p.productId);
     if (p.preferredColor) {
       if (!product) throw new RequestError("Paket atau armada tidak ditemukan.", 409);
       const available = await getFleetColors(fleetColorTarget(product)).catch(() => {
@@ -103,9 +131,7 @@ export async function POST(request: Request) {
       },
       confirmation_hours: business.confirmation_deadline_hours,
       idempotency_key: p.idempotencyKey,
-      request_hash: createHash("sha256")
-        .update(JSON.stringify({ ...p, idempotencyKey: undefined }))
-        .digest("hex"),
+      request_hash: requestHash,
     };
     const { data, error } = await db.rpc("reserve_fleet_aware_booking", { p: payload });
     if (error)
@@ -116,18 +142,7 @@ export async function POST(request: Request) {
     const stored = data as { booking: StoredBooking; attempt: null };
     // Booking is now in pending_review. No payment attempt created yet.
     // Admin must approve before buyer can pay.
-    return NextResponse.json(
-      {
-        success: true,
-        data: {
-          bookingId: stored.booking.booking_code,
-          status: "pending_review",
-          message:
-            "Pesanan berhasil dibuat. Admin akan mengonfirmasi ketersediaan kendaraan. Pantau status di Pesanan Saya.",
-        },
-      },
-      { status: 201, headers: { "Cache-Control": "no-store" } },
-    );
+    return bookingResponse(stored.booking.booking_code, stored.booking.status);
   } catch (e) {
     return errorResponse(e);
   }

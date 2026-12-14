@@ -78,11 +78,11 @@ export default function SettingsPage() {
       description: "Tips, cerita & panduan liburan Banyuwangi",
     },
     {
-      label: "Ketentuan Bisnis & DP",
+      label: "Syarat Sewa & DP",
       href: "/admin/bisnis",
       icon: FileText,
       active: false,
-      description: "Persentase DP, pelunasan & aturan sewa",
+      description: "Syarat checkout, pembatalan, dan pembayaran",
     },
     {
       label: "Kode Promo",

@@ -112,6 +112,12 @@ export async function ResourcePage({
         <p className="text-xs sm:text-sm text-[#64748b] dark:text-neutral-400 mt-1 max-w-2xl leading-relaxed">
           {config.description}
         </p>
+        {name === "bisnis" && (
+          <Link href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer"
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#255b70] underline-offset-4 hover:underline">
+            Lihat syarat sewa yang tayang
+          </Link>
+        )}
       </header>}
       {errorMessage ? (
         <div className="notice-error" role="alert">

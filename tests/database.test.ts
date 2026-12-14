@@ -15,6 +15,7 @@ test("PostgreSQL migration, RLS, durable booking and idempotent payment", async 
       "003_seed_data.sql",
       "004_operational_repair.sql",
       "005_admin_actions.sql",
+      "009_alter_enum_owner.sql",
     ]) {
       const sql = (
         await readFile(
@@ -215,6 +216,13 @@ test("PostgreSQL migration, RLS, durable booking and idempotent payment", async 
           refund_policy: "Refund baru",
           privacy_policy: "Privasi baru",
         };
+        await db.exec("RESET ROLE");
+        const ownerId = "44444444-4444-4444-8444-444444444444";
+        await db.query("INSERT INTO auth.users(id,email) VALUES($1,'owner@example.test')", [ownerId]);
+        await db.query("INSERT INTO user_roles(user_id,role) VALUES($1,'owner')", [ownerId]);
+        await actor("authenticated", ownerId);
+        await assert.rejects(db.query("SELECT save_business_settings($1::jsonb)", [JSON.stringify(p)]), /Admin required/);
+        await actor("authenticated", admin);
         await db.query("SELECT save_business_settings($1::jsonb)", [
           JSON.stringify(p),
         ]);

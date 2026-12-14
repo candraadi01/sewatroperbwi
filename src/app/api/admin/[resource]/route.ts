@@ -215,6 +215,7 @@ export async function POST(
       const { error } = await db.rpc("save_business_settings", { p: values });
       if (error)
         throw new Error("Business settings save failed: " + error.code);
+      revalidatePath("/buyer/checkout");
     } else {
       let record = values;
       if (resource === "galeri") {

@@ -465,7 +465,7 @@ export function ResourceEditor({
           onClick={() => start(rows[0] ?? {})}
         >
           <Sliders size={16} />
-          <span>Kelola Pengaturan</span>
+          <span>{resourceKey === "bisnis" ? "Edit syarat sewa & pembayaran" : "Kelola Pengaturan"}</span>
         </button>
       )}
 

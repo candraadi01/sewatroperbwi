@@ -503,9 +503,9 @@ export const resources: Record<string, AdminResource> = {
   bisnis: {
     table: "business_settings_versions",
     single: true,
-    title: "Ketentuan bisnis & DP",
+    title: "Syarat sewa & pembayaran",
     description:
-      "Perubahan membuat versi baru. Ketentuan pesanan lama tetap tersimpan.",
+      "Syarat sewa yang diterbitkan tampil di checkout dan halaman Syarat & Ketentuan. Pesanan lama menyimpan ketentuan saat dipesan.",
     fields: [
       num(
         "default_dp_percentage",
@@ -540,7 +540,7 @@ export const resources: Record<string, AdminResource> = {
         0,
         24,
       ),
-      text("terms_and_conditions", "Syarat sewa", {
+      text("terms_and_conditions", "Syarat & Ketentuan di checkout", {
         type: "textarea",
         required: true,
       }),
