@@ -1,11 +1,25 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { TrooperBrand } from "@/components/layout/TrooperBrand";
 import { LoginForm } from "./LoginForm";
+import { getAuthUser } from "@/lib/auth/helpers";
+import { loginDestination } from "@/lib/auth/login-destination";
+import { safeRedirectPath } from "@/lib/security/redirect";
 
-export async function LoginScreen({ admin = false }: { admin?: boolean }) {
+export async function LoginScreen({ admin = false, searchParams }: {
+  admin?: boolean;
+  searchParams?: Promise<{ redirectTo?: string; error?: string }>;
+}) {
+  const { redirectTo, error } = (await searchParams) ?? {};
+  const destination = safeRedirectPath(typeof redirectTo === "string" ? redirectTo : null);
+  if (!admin && !error && /^\/(?:buyer|owner|admin|akun|pesanan|checkout)(?:[/?#]|$)/.test(destination)) {
+    const user = await getAuthUser();
+    if (user) redirect(loginDestination(destination, user.roles));
+  }
+
   const devHost = process.env.NODE_ENV === "development" ? (await headers()).get("host") ?? "" : "";
   const testAccounts = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(devHost)
     ? (["Admin", "Owner", "Buyer"] as const).flatMap((label) => {
@@ -15,12 +29,6 @@ export async function LoginScreen({ admin = false }: { admin?: boolean }) {
         return email && password ? [{ label, email, password }] : [];
       })
     : [];
-  const hostedDemo = process.env.HOSTED_DEMO_LOGIN === "true";
-  const hostedDemoEmails = hostedDemo ? {
-    Admin: process.env.HOSTED_DEMO_ADMIN_EMAIL?.trim(),
-    Owner: process.env.HOSTED_DEMO_OWNER_EMAIL?.trim(),
-    Buyer: process.env.HOSTED_DEMO_BUYER_EMAIL?.trim(),
-  } : undefined;
 
   return (
     <main className="grid min-h-svh bg-[#f6f6f3] text-[#192127] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -41,7 +49,7 @@ export async function LoginScreen({ admin = false }: { admin?: boolean }) {
           </Link>
           <div className="rounded-2xl border border-[#dedfda] bg-white p-5 shadow-sm sm:p-8">
             <Suspense fallback={<p role="status">Memuat formulir…</p>}>
-              <LoginForm admin={admin} testAccounts={testAccounts} hostedDemo={hostedDemo} hostedDemoEmails={hostedDemoEmails} />
+              <LoginForm admin={admin} testAccounts={testAccounts} />
             </Suspense>
           </div>
         </div>

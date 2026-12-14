@@ -109,7 +109,8 @@ export function Header({ user }: { user?: HeaderUser | null }) {
               <div id="public-account-menu" className={styles.accountMenu}>
                 <p className={styles.accountName}>{user.fullName || user.email || "Akun saya"}</p>
                 {accountLinks.map(({ href, label }) => (
-                  <Link key={href} href={href} prefetch={false} className={styles.navLink} onClick={() => setAccountOpen(false)}>{label}</Link>
+                  // A document request revalidates the session when crossing into a protected portal.
+                  <a key={href} href={href} className={styles.navLink} onClick={() => setAccountOpen(false)}>{label}</a>
                 ))}
                 <button type="button" className={styles.navLink} onClick={logout}><LogOut size={16} /> Keluar</button>
               </div>
