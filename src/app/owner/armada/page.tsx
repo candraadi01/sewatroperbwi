@@ -6,7 +6,9 @@ import { requireOwner } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { FleetForms, type FleetVehicle } from "@/components/fleet/FleetForms";
 
-export default async function ArmadaPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+import { FleetSchedulePage, type CatalogScheduleSearch } from "@/components/fleet/FleetSchedulePage";
+
+export default async function ArmadaPage({ searchParams }: { searchParams: Promise<CatalogScheduleSearch> }) {
   const owner = await requireOwner("/owner/armada");
   const db = await createClient();
   const { data, error } = await db.from("fleet_vehicles")
@@ -14,11 +16,16 @@ export default async function ArmadaPage({ searchParams }: { searchParams: Promi
     .eq("owner_id", owner.id).order("updated_at", { ascending: false })
     .overrideTypes<FleetVehicle[], { merge: false }>();
   if (error) return <p className="notice-error">Daftar armada belum dapat dimuat.</p>;
-  const { result } = await searchParams;
+  const search = await searchParams;
+  const { result } = search;
   const catalog = (await getProducts()).slice(0, 4);
   return (
     <div className="space-y-8">
-      <FleetForms vehicles={data ?? []} result={result} />
+      <FleetForms vehicles={data ?? []} result={search.vehicle || search.catalogId ? undefined : result} />
+      {(search.vehicle || search.catalogId) && <section id="jadwal-armada" className="mx-auto max-w-6xl scroll-mt-24 space-y-3 rounded-2xl border border-slate-200 p-3 sm:p-5">
+        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold">Atur jadwal armada</h2><Link className="text-sm font-semibold underline" href="/owner/armada">Tutup jadwal</Link></div>
+        <FleetSchedulePage ownerId={owner.id} search={search} inline />
+      </section>}
       {catalog.length > 0 && (
         <section aria-labelledby="owner-package-catalog" className="mx-auto max-w-6xl space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

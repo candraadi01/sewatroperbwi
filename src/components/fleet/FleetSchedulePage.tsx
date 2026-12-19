@@ -8,12 +8,12 @@ export type CatalogScheduleSearch = { catalogId?: string; vehicle?: string; mont
 const monthFormat = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 const monthButton = "grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 hover:bg-slate-50 dark:border-neutral-700 dark:hover:bg-neutral-800";
 
-export async function FleetSchedulePage({ ownerId, search }: {
-  ownerId?: string; search: CatalogScheduleSearch;
+export async function FleetSchedulePage({ ownerId, search, inline = false }: {
+  ownerId?: string; search: CatalogScheduleSearch; inline?: boolean;
 }) {
   const db = await createClient();
   const portal = ownerId ? "owner" : "admin";
-  const base = "/" + portal + "/jadwal";
+  const base = inline && ownerId ? "/owner/armada" : "/" + portal + "/jadwal";
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const month = search.month && /^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(search.month) ? search.month : today.slice(0, 7);
 
@@ -46,7 +46,7 @@ export async function FleetSchedulePage({ ownerId, search }: {
   const monthLink = (offset: number) => `${base}?${new URLSearchParams({
     catalogId: catalog.id,
     month: new Date(Date.UTC(year, monthNumber - 1 + offset, 1)).toISOString().slice(0, 7),
-  })}`;
+  })}${inline ? "#jadwal-armada" : ""}`;
   const { data: days, error: calendarError } = catalog.fleet_vehicle_id
     ? await db.from("fleet_calendar_days").select("service_date,kind,note").eq("vehicle_id", catalog.fleet_vehicle_id)
         .gte("service_date", month + "-01")
@@ -55,7 +55,7 @@ export async function FleetSchedulePage({ ownerId, search }: {
 
   return (
     <div className="space-y-4">
-      <form action={base} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-[minmax(0,1fr)_minmax(9rem,13rem)_auto] sm:gap-3 sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <form action={base + (inline ? "#jadwal-armada" : "")} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-[minmax(0,1fr)_minmax(9rem,13rem)_auto] sm:gap-3 sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">
         <label className="col-span-2 grid min-w-0 gap-1 text-xs font-semibold sm:col-span-1 sm:text-sm">
           {ownerId ? "Armada terbit" : "Katalog terbit"}
           <select key={catalog.id} defaultValue={catalog.id} name="catalogId" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-neutral-700 dark:bg-neutral-800">
@@ -79,7 +79,7 @@ export async function FleetSchedulePage({ ownerId, search }: {
             </nav>
           </div>
           {calendarError ? <p role="alert" className="notice-error">Jadwal katalog belum dapat dimuat.</p> :
-            <FleetCalendar key={catalog.id + month} catalogId={catalog.id} portal={portal} month={month} days={days ?? []} today={today} />}
+            <FleetCalendar key={catalog.id + month} catalogId={catalog.id} portal={portal} month={month} days={days ?? []} today={today} inline={inline} />}
         </section>
       ) : (
         <ScheduleCalendarManager key={catalog.id + month} packageId={catalog.id} packageName={catalog.name} defaultStartTime={catalog.default_start_time} initialMonth={month} />

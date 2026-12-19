@@ -61,7 +61,7 @@ export async function saveOwnerVehicle(form: FormData) {
   const parsed = details.extend({
     id: z.union([uuid, z.literal("")]),
     owner_base_price: z.coerce.number().int().positive().max(100_000_000),
-    operation: z.enum(["draft", "submit"]),
+    operation: z.enum(["draft", "submit", "owner_edit"]),
   }).safeParse(data);
   if (!parsed.success) disposition("/owner/armada", false);
   const { id, operation, ...vehicle } = parsed.data;
@@ -72,6 +72,15 @@ export async function saveOwnerVehicle(form: FormData) {
     p_id: id || null, p_details: vehicle, p_action: operation, p_sale: 0, p_reason: "", ...options,
   });
   disposition("/owner/armada", !result.error);
+}
+
+export async function requestOwnerFleetPrice(form: FormData) {
+  await requireOwner("/owner/armada");
+  const parsed = z.object({ id: uuid, price: z.coerce.number().int().min(1).max(100_000_000) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) disposition("/owner/armada", false);
+  const db = await createClient();
+  const { error } = await db.rpc("owner_request_fleet_price", { p_id: parsed.data.id, p_price: parsed.data.price });
+  disposition("/owner/armada", !error);
 }
 
 export async function reviewFleetVehicle(form: FormData) {
@@ -106,7 +115,8 @@ export async function saveVehicleCalendar(form: FormData) {
   if (!parsed.success) redirect("/owner/jadwal?result=invalid");
   const v = parsed.data;
   const user = v.portal === "admin" ? await requireAdmin() : await requireOwner("/owner/jadwal");
-  const path = "/" + v.portal + "/jadwal?catalogId=" + v.catalogId + "&month=" + v.month;
+  const inline = v.portal === "owner" && form.get("inline") === "1";
+  const path = inline ? "/owner/armada?catalogId=" + v.catalogId + "&month=" + v.month : "/" + v.portal + "/jadwal?catalogId=" + v.catalogId + "&month=" + v.month;
   const db = await createClient();
   const { data: catalog, error: catalogError } = await db.from("products").select("fleet_vehicle_id")
     .eq("id", v.catalogId).eq("status", "active").eq("is_owner_approved", true).eq("is_sample_data", false).maybeSingle();
@@ -129,7 +139,8 @@ export async function saveVehicleCalendar(form: FormData) {
     revalidatePath("/admin/jadwal");
   }
   const result = error?.message === "Vehicle already reserved" ? "booked" : error ? "invalid" : "saved";
-  redirect(path + "&result=" + result);
+  revalidatePath("/owner/armada");
+  redirect(path + "&result=" + result + (inline ? "#jadwal-armada" : ""));
 }
 
 export async function updateAssignedFleet(form: FormData) {

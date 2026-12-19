@@ -548,6 +548,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       await db.exec(await readFile(new URL("039_owner_fleet_color_selection.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("044_fleet_package_details.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("045_fleet_submission_controls.sql", migrations), "utf8"));
+      await db.exec(await readFile(new URL("046_owner_catalog_management.sql", migrations), "utf8"));
       async function asFleetActor<T>(actor: string, run: () => Promise<T>) {
         await db.exec("SAVEPOINT fleet_actor");
         await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
@@ -607,6 +608,23 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       const publishedDetails = (await db.query("SELECT service_type,route_name,default_start_time,excluded_facilities,gallery_images FROM products WHERE fleet_vehicle_id=$1", [id])).rows[0];
       assert.deepEqual(publishedDetails, {service_type:"paket_rute",route_name:"Baluran",default_start_time:"08:00, 13:00",excluded_facilities:["Tiket masuk"],gallery_images:["/images/trooper-reference.jpg"]});
       assert.deepEqual((await catalog()).rows, [{ id, sale_price: 425000 }]);
+
+      await fleetTest.test("published owner edits preserve prices, price requests require approval, and custom colors stay scoped", async () => {
+        const edit = (payload: string) => db.query("SELECT save_fleet_submission($1,$2::jsonb,'owner_edit',0,'',NULL,NULL,NULL,'available','')",[id,payload]);
+        const changed = JSON.stringify({...JSON.parse(draft),name:"Trooper Uji Edit"});
+        await rejectsAs(buyer, () => edit(changed), /Owner required/);
+        await rejectsAs(owner, () => edit(JSON.stringify({...JSON.parse(changed),owner_base_price:1})), /Agreed price is locked/);
+        await asFleetActor(owner, () => edit(changed));
+        const active = async () => (await db.query("SELECT publication_status,published->>'name' AS name,published->>'owner_base_price' AS base,published->>'sale_price' AS sale,draft->>'owner_base_price' AS requested FROM fleet_vehicles WHERE id=$1",[id])).rows;
+        assert.deepEqual(await active(),[{publication_status:"published",name:"Trooper Uji Edit",base:"350000",sale:"425000",requested:"350000"}]);
+        await asFleetActor(owner, () => db.query("SELECT owner_request_fleet_price($1,360000)",[id]));
+        await asFleetActor(owner, () => edit(draft));
+        assert.deepEqual(await active(),[{publication_status:"pending",name:"Trooper Uji",base:"350000",sale:"425000",requested:"360000"}]);
+        await asFleetActor(admin, () => db.query("SELECT admin_review_fleet_vehicle($1,'{}','reject',0,'Uji')",[id]));
+        await asFleetActor(owner, () => edit(draft));
+        await asFleetActor(owner, () => db.query("SELECT owner_add_fleet_color($1,ARRAY['hijau'],'Biru tua','#123456')",[id]));
+        assert.deepEqual((await db.query("SELECT value->'available' AS colors FROM site_settings WHERE key=$1",["fleet_colors:armada:"+id])).rows,[{colors:["hijau","Biru tua"]}]);
+      });
 
       const slot = (kind: string) => db.query("SELECT set_fleet_calendar_days($1,'2027-01-01','2027-01-01',$2,'Uji')", [id,kind]);
       await asFleetActor(owner, () => slot("maintenance"));

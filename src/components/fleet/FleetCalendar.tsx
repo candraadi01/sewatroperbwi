@@ -15,8 +15,8 @@ const tones = {
   closed: { label: "Tidak tersedia", dot: "bg-amber-500", text: "text-amber-900 dark:text-amber-300", fill: "bg-amber-50 dark:bg-amber-950/40" },
 };
 
-export function FleetCalendar({ catalogId, portal, month, days, today }: {
-  catalogId: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string;
+export function FleetCalendar({ catalogId, portal, month, days, today, inline = false }: {
+  catalogId: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string; inline?: boolean;
 }) {
   const [selection, select] = useState<{ day: string; range: boolean }>();
   const [checked, setChecked] = useState<string[]>([]);
@@ -47,7 +47,7 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
   }, []);
 
   const options = (suffix: string) => <form action={saveVehicleCalendar} key={selected + suffix + range} onSubmit={suffix === "mobile" ? () => panel.current?.close() : undefined} className="space-y-3">
-    <input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
+    {inline && <input type="hidden" name="inline" value="1" />}<input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
     <h3 className="font-bold">{range ? "Atur rentang tanggal" : selected ? dayDate.format(new Date(`${selected}T00:00:00Z`)) : "Pilih tanggal"}</h3>
     <p className="text-sm text-slate-600 dark:text-neutral-300">{range ? "Terapkan satu status untuk beberapa hari." : selected ? status[day?.kind ?? "available"] : "Klik hari pada kalender atau pilih rentang tanggal."}</p>
     {!range && day?.note && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-sm dark:bg-neutral-800">{day.note}</p>}
@@ -95,7 +95,7 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
         })}
       </div>
       <form action={saveVehicleCalendar} className="mt-4 space-y-3 rounded-xl border border-slate-200 p-3">
-        <input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
+        {inline && <input type="hidden" name="inline" value="1" />}<input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
         <input type="hidden" name="start" value={checked[0] ?? today} /><input type="hidden" name="end" value={checked[0] ?? today} />
         {checked.map(date => <input key={date} type="hidden" name="dates" value={date} />)}
         <div className="flex flex-wrap items-center justify-between gap-2"><strong>{checked.length} tanggal dipilih</strong><button type="button" className="text-sm underline" onClick={() => setChecked([])}>Hapus pilihan</button></div>

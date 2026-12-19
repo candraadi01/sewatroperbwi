@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, CarFront, ChevronDown, ClipboardCheck, Clock3, MapPin, Palette, Pencil, Plus, Users } from "lucide-react";
-import { reviewFleetVehicle, saveOwnerVehicle } from "@/app/fleet-actions";
+import { reviewFleetVehicle, saveOwnerVehicle, requestOwnerFleetPrice } from "@/app/fleet-actions";
 import { formatIDR } from "@/lib/utils/currency";
 import { OwnerFleetDialog } from "./OwnerFleetDialog";
 import { TimeListEditor } from "@/components/admin/TimeListEditor";
@@ -77,13 +77,16 @@ function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: s
       {result && <p role="status" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-neutral-800 dark:bg-neutral-900">{result === "saved" ? "Perubahan tersimpan." : "Perubahan belum tersimpan. Periksa data armada."}</p>}
       {vehicles.length ? <div className="grid gap-2.5 min-[370px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
         {vehicles.map((vehicle) => {
-          const { draft, published } = vehicle;
+          const { published } = vehicle;
+          const draft = published ?? vehicle.draft;
+          const pricePending = published && vehicle.publication_status === "pending" && vehicle.draft.owner_base_price !== published.owner_base_price;
           const id = encodeURIComponent(vehicle.id);
           return <article key={vehicle.id} className={`${card} flex flex-col`}>
             <VehiclePhoto photo={draft.photo} sizes="(min-width: 1280px) 340px, (min-width: 370px) 50vw, 100vw" className="aspect-[16/9] w-full" />
             <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-3 sm:p-4">
               <div className="min-w-0">
-                <span className={`inline-block rounded-full px-2 py-1 text-[10px] leading-tight font-bold sm:text-xs ${tones[vehicle.publication_status] ?? neutral}`}>{status[vehicle.publication_status] ?? vehicle.publication_status}</span>
+                <span className={`inline-block rounded-full px-2 py-1 text-[10px] leading-tight font-bold sm:text-xs ${tones[published ? "published" : vehicle.publication_status] ?? neutral}`}>{published ? "Terbit" : status[vehicle.publication_status] ?? vehicle.publication_status}</span>
+                {pricePending && <span className="ml-1 inline-block rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Harga menunggu Admin</span>}
                 <h2 className="mt-1.5 wrap-break-word text-sm leading-tight font-extrabold sm:text-lg">{draft.name}</h2>
                 <p className="mt-0.5 wrap-break-word text-xs text-slate-600 dark:text-neutral-300">{draft.model}</p>
               </div>
@@ -91,12 +94,22 @@ function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: s
               <div className="mt-auto"><p className="text-xs text-slate-600 dark:text-neutral-300">Harga dasar</p><p className="wrap-break-word text-sm font-extrabold tabular-nums sm:text-base">{formatIDR(draft.owner_base_price)}</p></div>
               {vehicle.rejection_reason && <p className="wrap-break-word rounded-lg bg-rose-50 p-2 text-xs text-rose-900 dark:bg-rose-950 dark:text-rose-200">{vehicle.rejection_reason}</p>}
               <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2 dark:border-neutral-800">
-                {published && <Link href={`/owner/jadwal?vehicle=${id}`} className={compactButton}><CalendarDays size={14} className="shrink-0" aria-hidden="true" /> Jadwal</Link>}
+                {published && <Link href={`/owner/armada?vehicle=${id}#jadwal-armada`} className={compactButton}><CalendarDays size={14} className="shrink-0" aria-hidden="true" /> Jadwal</Link>}
                 <Link href={`/owner/warna-armada?id=${id}`} className={compactButton}><Palette size={14} className="shrink-0" aria-hidden="true" /> Warna</Link>
                 <OwnerFleetDialog key={vehicle.updated_at} title={`Edit ${draft.name}`} invalid={result === "invalid"} trigger={<><Pencil size={14} className="shrink-0" aria-hidden="true" /> Edit</>} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[#2c6881] px-1 text-xs font-bold text-white hover:bg-[#23566c] ${published ? "col-span-2" : ""}`}>
-                  {published && vehicle.publication_status !== "published" && <p className="mt-3 text-sm text-slate-600 dark:text-neutral-300">Versi sebelumnya masih tayang. Ajukan perubahan untuk peninjauan.</p>}
+                  {pricePending && <p className="mt-3 text-sm text-slate-600 dark:text-neutral-300">Armada tetap tayang. Perubahan harga yang diajukan menunggu keputusan Admin.</p>}
                   <VehicleForm vehicle={vehicle} />
                 </OwnerFleetDialog>
+                {published && <OwnerFleetDialog title="Ajukan perubahan harga" trigger="Ajukan perubahan harga" className={compactButton + " col-span-2"}>
+                  <form action={requestOwnerFleetPrice} className="mt-4 space-y-3">
+                    <input type="hidden" name="id" value={vehicle.id} />
+                    <p className="text-sm">Harga dasar aktif <strong>{formatIDR(published.owner_base_price)}</strong></p>
+                    {vehicle.publication_status === "pending" && <p className="text-sm text-amber-700">Usulan menunggu Admin: {formatIDR(vehicle.draft.owner_base_price)}</p>}
+                    <label className="block text-sm">Harga dasar baru (Rp)<input className={input} name="price" type="number" min={1} max={100000000} required defaultValue={vehicle.publication_status === "pending" ? vehicle.draft.owner_base_price : undefined} /></label>
+                    <p className="text-xs text-slate-600">Harga aktif tetap berlaku sampai Admin menyetujui usulan.</p>
+                    <button className={primary}>Kirim pengajuan harga</button>
+                  </form>
+                </OwnerFleetDialog>}
               </div>
             </div>
           </article>;
@@ -109,6 +122,7 @@ function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: s
 function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
   const draft = vehicle.draft;
   const pending = vehicle.publication_status === "pending";
+  const priceChange = pending && vehicle.published && vehicle.draft.owner_base_price !== vehicle.published.owner_base_price;
   const vehicleId = encodeURIComponent(vehicle.id);
   const salePrice = vehicle.published?.sale_price;
   return (
@@ -132,7 +146,8 @@ function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
           <span>{draft.driver_included ? "Dengan sopir" : "Lepas kunci"}</span>
         </div>
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-neutral-800">
-          <div><dt className="text-xs text-slate-600 dark:text-neutral-300">Harga dasar</dt><dd className="text-sm font-bold">{formatIDR(draft.owner_base_price)}</dd></div>
+          <div><dt className="text-xs text-slate-600 dark:text-neutral-300">{pending && vehicle.published ? "Harga dasar diajukan" : "Harga dasar"}</dt><dd className="text-sm font-bold">{formatIDR(draft.owner_base_price)}</dd></div>
+          {pending && vehicle.published && <div><dt className="text-xs text-slate-600">Harga dasar aktif</dt><dd className="text-sm font-bold">{formatIDR(vehicle.published.owner_base_price)}</dd></div>}
           {salePrice !== undefined && <div><dt className="text-xs text-slate-600 dark:text-neutral-300">Harga jual aktif</dt><dd className="text-sm font-bold">{formatIDR(salePrice)}</dd></div>}
         </dl>
         {vehicle.published && vehicle.publication_status !== "published" && <p className="text-xs text-slate-600 dark:text-neutral-300">Versi yang disetujui sebelumnya masih tampil.</p>}
@@ -145,7 +160,7 @@ function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
       </div>
       <details className="group border-t border-slate-100 dark:border-neutral-800">
         <summary className={`${pending ? "bg-amber-50 text-amber-950 hover:bg-amber-100 dark:bg-amber-950/45 dark:text-amber-100" : "bg-slate-50 text-[#255b70] hover:bg-sky-50 dark:bg-neutral-800 dark:text-sky-200"} flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-bold sm:px-4 [&::-webkit-details-marker]:hidden`}>
-          {pending ? "Tinjau pengajuan" : vehicle.publication_status === "published" ? "Edit publikasi" : "Detail pengajuan"}
+          {priceChange ? "Tinjau perubahan harga" : pending ? "Tinjau pengajuan" : vehicle.publication_status === "published" ? "Edit publikasi" : "Detail pengajuan"}
           <ChevronDown size={17} className="shrink-0 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
         </summary>
         <div className="px-3.5 pb-4 sm:px-4">
@@ -158,7 +173,7 @@ function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
 }
 
 async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?: boolean }) {
-  const info = vehicle?.draft;
+  const info = !admin && vehicle?.published ? vehicle.published : vehicle?.draft;
   const colors = vehicle ? await getFleetColorSettings({ kind: "armada", id: vehicle.id }).catch(() => null) : readFleetColorSettings(["putih", "hijau"]);
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
   const readOnly = admin && vehicle?.publication_status !== "pending" && vehicle?.publication_status !== "published";
@@ -186,7 +201,7 @@ async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?:
       <label className="space-y-1 text-sm"><span>Durasi sewa (jam)</span><input className={input} type="number" name="rental_hours" min={1} max={72} required defaultValue={info?.rental_hours} /></label>
       <label className="space-y-1 text-sm"><span>Layanan sopir</span><select className={input} name="driver_included" required defaultValue={info ? (info.driver_included ? "yes" : "no") : ""}><option value="">Pilih jenis sewa</option><option value="yes">Dengan sopir</option><option value="no">Lepas kunci</option></select></label>
       {admin ? <p className="self-end text-sm">Harga dasar disepakati <strong>{formatIDR(info?.owner_base_price ?? 0)}</strong></p>
-        : <label className="space-y-1 text-sm"><span>Harga dasar Owner (Rp)</span><input className={input} type="number" name="owner_base_price" min={1} max={100000000} required defaultValue={info?.owner_base_price} /></label>}
+        : vehicle?.published ? <div className="text-sm"><input type="hidden" name="owner_base_price" value={vehicle.published.owner_base_price} /><p>Harga dasar disepakati</p><strong>{formatIDR(vehicle.published.owner_base_price)}</strong><p className="text-xs text-slate-600">Terkunci. Gunakan Ajukan perubahan harga.</p></div> : <label className="space-y-1 text-sm"><span>Harga dasar Owner (Rp)</span><input className={input} type="number" name="owner_base_price" min={1} max={100000000} required defaultValue={info?.owner_base_price} /></label>}
       {admin && <label className="space-y-1 text-sm"><span>Harga jual (Rp)</span><input className={input} type="number" name="sale_price" min={info?.owner_base_price ?? 1} max={100000000} required defaultValue={vehicle?.published?.sale_price ?? ""} /></label>}
       <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2">Jadwal keberangkatan</h3>
       <div className="sm:col-span-2"><p className="mb-1 text-sm">Jam keberangkatan (WIB)</p><TimeListEditor name="departure_times" initialValue={info?.departure_times ?? "08:00"} compact /></div>
@@ -200,7 +215,7 @@ async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?:
         </div>
         <label className="block text-sm">Status<select className={input} name="schedule_kind"><option value="available">Tersedia</option><option value="offline">Tidak tersedia - disewa di luar situs</option><option value="personal">Tidak tersedia - keperluan pribadi</option><option value="maintenance">Tidak tersedia - perawatan</option></select></label>
         <label className="block text-sm">Catatan (opsional)<input className={input} name="schedule_note" maxLength={500} /></label>
-        {vehicle?.published && <Link className="inline-flex items-center gap-2 text-sm font-semibold underline" href={`/${admin ? "admin" : "owner"}/jadwal?vehicle=${vehicle.id}`}><CalendarDays size={16} /> Buka kalender bulanan</Link>}
+        {vehicle?.published && <Link className="inline-flex items-center gap-2 text-sm font-semibold underline" href={admin ? `/admin/jadwal?vehicle=${vehicle.id}` : `/owner/armada?vehicle=${vehicle.id}#jadwal-armada`}><CalendarDays size={16} /> Buka kalender bulanan</Link>}
       </div>
       <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2">Fasilitas & deskripsi</h3>
       <label className="block space-y-1 text-sm"><span>Termasuk harga (satu per baris)</span><textarea className={input} name="facilities" maxLength={800} defaultValue={info?.facilities} rows={3} /></label>
@@ -210,8 +225,9 @@ async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?:
     </fieldset>
     {admin && vehicle?.publication_status === "pending" && <label className="block space-y-1 text-sm"><span>Alasan jika pengajuan ditolak</span><textarea className={input} name="reason" maxLength={500} rows={2} /></label>}
     <div className="flex flex-wrap gap-2">
-      {!admin && <><button className={button} name="operation" value="draft">Simpan draf</button><button className={primary} name="operation" value="submit">Ajukan publikasi</button></>}
-      {admin && vehicle?.publication_status === "pending" && <><button className={primary} name="operation" value="approve">Setujui &amp; publikasikan</button><button className={danger} name="operation" value="reject" formNoValidate>Tolak</button></>}
+      {!admin && vehicle?.published && <button className={primary} name="operation" value="owner_edit">Simpan perubahan</button>}
+      {!admin && !vehicle?.published && <><button className={button} name="operation" value="draft">Simpan draf</button><button className={primary} name="operation" value="submit">Ajukan publikasi</button></>}
+      {admin && vehicle?.publication_status === "pending" && <><button className={primary} name="operation" value="approve">{vehicle.published && vehicle.draft.owner_base_price !== vehicle.published.owner_base_price ? "Setujui perubahan harga" : "Setujui & publikasikan"}</button><button className={danger} name="operation" value="reject" formNoValidate>Tolak</button></>}
       {admin && vehicle?.publication_status === "published" && <button className={primary} name="operation" value="edit">Simpan perubahan</button>}
       {admin && vehicle?.published && <button className={danger} name="operation" value="deactivate" formNoValidate>Nonaktifkan</button>}
     </div>
