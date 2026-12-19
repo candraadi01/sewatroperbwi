@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CalendarDays, CarFront, ChevronDown, ClipboardCheck, Clock3, MapPin, Palette, Pencil, Plus, Users } from "lucide-react";
 import { reviewFleetVehicle, saveOwnerVehicle, requestOwnerFleetPrice } from "@/app/fleet-actions";
 import { formatIDR } from "@/lib/utils/currency";
+import { InitialFleetSchedule } from "./InitialFleetSchedule";
 import { OwnerFleetDialog } from "./OwnerFleetDialog";
 import { TimeListEditor } from "@/components/admin/TimeListEditor";
 import { FleetPhotoInput } from "./FleetPhotoInput";
@@ -81,7 +82,6 @@ function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: s
           const { published } = vehicle;
           const draft = published ?? vehicle.draft;
           const pricePending = published && vehicle.publication_status === "pending" && vehicle.draft.owner_base_price !== published.owner_base_price;
-          const id = encodeURIComponent(vehicle.id);
           return <article key={vehicle.id} className={`${card} flex flex-col`}>
             <VehiclePhoto photo={draft.photo} sizes="(min-width: 1280px) 340px, (min-width: 370px) 50vw, 100vw" className="aspect-[16/9] w-full" />
             <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-3 sm:p-4">
@@ -95,13 +95,10 @@ function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: s
               <div className="mt-auto"><p className="text-xs text-slate-600 dark:text-neutral-300"><LocalizedText text={"Harga dasar"} /></p><p className="wrap-break-word text-sm font-extrabold tabular-nums sm:text-base">{formatIDR(draft.owner_base_price)}</p></div>
               {vehicle.rejection_reason && <p className="wrap-break-word rounded-lg bg-rose-50 p-2 text-xs text-rose-900 dark:bg-rose-950 dark:text-rose-200">{vehicle.rejection_reason}</p>}
               <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2 dark:border-neutral-800">
-                {published && <Link href={`/owner/armada?vehicle=${id}#jadwal-armada`} className={compactButton}><CalendarDays size={14} className="shrink-0" aria-hidden="true" /><LocalizedText text={"Jadwal"} /></Link>}
-                <Link href={`/owner/warna-armada?id=${id}`} className={compactButton}><Palette size={14} className="shrink-0" aria-hidden="true" /><LocalizedText text={"Warna"} /></Link>
-                <OwnerFleetDialog key={vehicle.updated_at} title={`Edit ${draft.name}`} invalid={result === "invalid"} trigger={<><Pencil size={14} className="shrink-0" aria-hidden="true" /><LocalizedText text={"Edit"} /></>} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[#2c6881] px-1 text-xs font-bold text-white hover:bg-[#23566c] ${published ? "col-span-2" : ""}`}>
+                <OwnerFleetDialog key={vehicle.updated_at} vehicleId={vehicle.id} published={!!published} scheduleTriggerClass={compactButton} title={`Edit ${draft.name}`} invalid={result === "invalid"} trigger={<><Pencil size={14} className="shrink-0" aria-hidden="true" /><LocalizedText text={"Edit"} /></>} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[#2c6881] px-1 text-xs font-bold text-white hover:bg-[#23566c] `}>
                   {pricePending && <p className="mt-3 text-sm text-slate-600 dark:text-neutral-300"><LocalizedText text={"Armada tetap tayang. Perubahan harga yang diajukan menunggu keputusan Admin."} /></p>}
                   <VehicleForm vehicle={vehicle} />
                 </OwnerFleetDialog>
-                {published && <Link href={`/owner/penjemputan?vehicleId=${id}`} className={compactButton + " col-span-2"}><MapPin size={14} /><LocalizedText text={"Lokasi penjemputan"} /></Link>}
                 {published && <OwnerFleetDialog title="Ajukan perubahan harga" trigger="Ajukan perubahan harga" className={compactButton + " col-span-2"}>
                   <form action={requestOwnerFleetPrice} className="mt-4 space-y-3">
                     <input type="hidden" name="id" value={vehicle.id} />
@@ -189,7 +186,7 @@ async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?:
       {info?.service_kind && <input type="hidden" name="service_kind" value={info.service_kind} />}
       <label className="space-y-1 text-sm"><span><LocalizedText text={"Destinasi / rute"} /></span><LocalizedInput className={input} name="route_name" maxLength={500} placeholder="Kawah Ijen, Baluran (kosongkan untuk sewa rute bebas)" defaultValue={info?.route_name} /></label>
       <div className="sm:col-span-2"><FleetPhotoInput admin={Boolean(admin)} photo={info?.photo ?? ""} gallery={info?.gallery ?? ""} /></div>
-      {colors && <div className="space-y-2 sm:col-span-2">
+      {colors && (admin || !vehicle) && <div className="space-y-2 sm:col-span-2">
         <input type="hidden" name="color_selection" value="1" />
         <p className="text-sm font-semibold"><LocalizedText text={"Warna armada yang tersedia"} /></p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{colors.options.map(color => <label key={color.name} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-2 text-sm">
@@ -208,7 +205,8 @@ async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?:
       <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2"><LocalizedText text={"Jadwal keberangkatan"} /></h3>
       <div className="sm:col-span-2"><p className="mb-1 text-sm"><LocalizedText text={"Jam keberangkatan (WIB)"} /></p><TimeListEditor name="departure_times" initialValue={info?.departure_times ?? "08:00"} compact /></div>
       <input type="hidden" name="min_booking_hours" value={info?.min_booking_hours ?? 24} />
-      <div className="space-y-3 rounded-xl border border-slate-200 p-3 sm:col-span-2">
+      {!admin && !vehicle && <InitialFleetSchedule today={today} />}
+      {admin && <div className="space-y-3 rounded-xl border border-slate-200 p-3 sm:col-span-2">
         <p className="text-sm font-semibold"><LocalizedText text={"Ketersediaan tanggal (opsional)"} /></p>
         <p className="text-xs text-slate-600"><LocalizedText text={"Atur satu hari atau rentang hingga 91 hari. Kosongkan tanggal jika belum perlu mengubah jadwal."} /></p>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -218,12 +216,12 @@ async function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?:
         <label className="block text-sm"><LocalizedText text={"Status"} /><select className={input} name="schedule_kind"><LocalizedOption value="available" label={"Tersedia"} /><LocalizedOption value="offline" label={"Tidak tersedia - disewa di luar situs"} /><LocalizedOption value="personal" label={"Tidak tersedia - keperluan pribadi"} /><LocalizedOption value="maintenance" label={"Tidak tersedia - perawatan"} /></select></label>
         <label className="block text-sm"><LocalizedText text={"Catatan (opsional)"} /><input className={input} name="schedule_note" maxLength={500} /></label>
         {vehicle?.published && <Link className="inline-flex items-center gap-2 text-sm font-semibold underline" href={admin ? `/admin/jadwal?vehicle=${vehicle.id}` : `/owner/armada?vehicle=${vehicle.id}#jadwal-armada`}><CalendarDays size={16} /><LocalizedText text={"Buka kalender bulanan"} /></Link>}
-      </div>
+      </div>}
       <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2"><LocalizedText text={"Fasilitas & deskripsi"} /></h3>
       <label className="block space-y-1 text-sm"><span><LocalizedText text={"Termasuk harga (satu per baris)"} /></span><textarea className={input} name="facilities" maxLength={800} defaultValue={info?.facilities} rows={3} /></label>
       <label className="block space-y-1 text-sm"><span><LocalizedText text={"Di luar harga (satu per baris)"} /></span><textarea className={input} name="excluded_facilities" maxLength={800} defaultValue={info?.excluded_facilities} rows={3} /></label>
       <label className="block space-y-1 text-sm sm:col-span-2"><span><LocalizedText text={"Deskripsi lengkap"} /></span><textarea className={input} name="description" required minLength={10} maxLength={2000} defaultValue={info?.description} rows={4} /></label>
-      {!admin && <p className="sm:col-span-2 text-xs text-slate-600"><LocalizedText text={"Harga jual disetujui Admin. Atur jadwal dan lokasi penjemputan setelah terbit."} /></p>}
+      {!admin && <p className="sm:col-span-2 text-xs text-slate-600"><LocalizedText text={"Harga jual disetujui Admin. Pengaturan warna, penjemputan, dan jadwal tersedia di menu Edit."} /></p>}
     </fieldset>
     {admin && vehicle?.publication_status === "pending" && <label className="block space-y-1 text-sm"><span><LocalizedText text={"Alasan jika pengajuan ditolak"} /></span><textarea className={input} name="reason" maxLength={500} rows={2} /></label>}
     <div className="flex flex-wrap gap-2">

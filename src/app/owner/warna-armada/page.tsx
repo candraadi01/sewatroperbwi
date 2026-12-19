@@ -1,35 +1,18 @@
 import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { saveOwnerColorSettings } from "@/app/owner-fleet-settings-actions";
 import { requireOwner } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { idSchema } from "@/lib/validations/requests";
 import { getFleetColorSettings } from "@/lib/services/fleet-colors";
-import { fleetColorNamePattern, fleetSwatchPattern, maxCustomFleetColors, readFleetColors } from "@/lib/fleet-color-options";
+import { maxCustomFleetColors } from "@/lib/fleet-color-options";
 
 async function saveOwnerColors(vehicleId: string, form: FormData) {
   "use server";
-  await requireOwner("/owner/armada");
-  const id = idSchema.safeParse(vehicleId);
-  if (!id.success) notFound();
-  const settings = await getFleetColorSettings({ kind: "armada", id: id.data }).catch(() => null);
-  const url = "/owner/warna-armada?id=" + id.data;
-  if (!settings) redirect(url + "&result=error");
-  const chosen = readFleetColors(form.getAll("colors"))
-    .filter((name) => settings.options.some((option) => option.name === name));
-  const db = await createClient();
-  const name = String(form.get("newColor") ?? "").trim().replace(/\s+/g, " ");
-  const swatch = String(form.get("swatch") ?? "");
-  if (name && (!fleetColorNamePattern.test(name) || !fleetSwatchPattern.test(swatch) || settings.custom.length >= maxCustomFleetColors || settings.options.some(color => color.name.toLowerCase() === name.toLowerCase()))) redirect(url + "&result=invalid");
-  const { error } = name
-    ? await db.rpc("owner_add_fleet_color", { p_vehicle: id.data, p_colors: chosen, p_name: name, p_swatch: swatch })
-    : await db.rpc("owner_set_fleet_colors", { p_vehicle: id.data, p_colors: chosen });
-  if (error) redirect(url + "&result=error");
-  revalidatePath("/sewa/armada-" + id.data);
-  redirect(url + "&result=saved");
+  const result = await saveOwnerColorSettings(vehicleId,form);
+  redirect("/owner/warna-armada?id=" + encodeURIComponent(vehicleId) + "&result=" + result);
 }
-
 export default async function OwnerFleetColors({ searchParams }: {
   searchParams: Promise<{ id?: string; result?: string }>;
 }) {

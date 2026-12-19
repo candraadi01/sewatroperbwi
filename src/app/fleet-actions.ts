@@ -68,7 +68,10 @@ export async function saveOwnerVehicle(form: FormData) {
   const db = await createClient();
   const options = publicationOptions(form);
   if (!options) disposition("/owner/armada", false);
-  const result = await db.rpc("save_fleet_submission", {
+  const dates = z.array(z.iso.date()).max(31).safeParse(form.getAll("schedule_dates"));
+  if (!dates.success) disposition("/owner/armada", false);
+  const result = await db.rpc("save_fleet_submission_with_days", {
+    p_dates: dates.data,
     p_id: id || null, p_details: vehicle, p_action: operation, p_sale: 0, p_reason: "", ...options,
   });
   disposition("/owner/armada", !result.error);

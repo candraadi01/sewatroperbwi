@@ -550,6 +550,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       await db.exec(await readFile(new URL("045_fleet_submission_controls.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("046_owner_catalog_management.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("047_owner_pickup_areas.sql", migrations), "utf8"));
+      await db.exec(await readFile(new URL("048_initial_fleet_schedule.sql", migrations), "utf8"));
       async function asFleetActor<T>(actor: string, run: () => Promise<T>) {
         await db.exec("SAVEPOINT fleet_actor");
         await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
@@ -572,11 +573,11 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         gallery: "/images/trooper-reference.jpg",
       });
       const { rows: [{ id }] } = await asFleetActor(owner, () => db.query<{id:string}>(
-        "SELECT save_fleet_submission(NULL,$1::jsonb,'submit',0,'',ARRAY['hijau'],'2027-12-10','2027-12-11','maintenance','Servis') AS id", [draft],
+        "SELECT save_fleet_submission_with_days(NULL,$1::jsonb,'submit',0,'',ARRAY['hijau'],NULL,NULL,'maintenance','Servis',ARRAY['2027-12-10'::date,'2027-12-12'::date]) AS id", [draft],
       ));
       assert.deepEqual((await asFleetActor(buyer, () => db.query("SELECT id FROM fleet_vehicles"))).rows, []);
       assert.deepEqual((await db.query("SELECT value->'available' AS colors FROM site_settings WHERE key=$1", ["fleet_colors:armada:"+id])).rows,[{colors:["hijau"]}]);
-      assert.equal((await db.query("SELECT kind FROM fleet_calendar_days WHERE vehicle_id=$1 AND service_date='2027-12-10'",[id])).rows.length,1);
+      assert.deepEqual((await db.query("SELECT service_date::text AS date FROM fleet_calendar_days WHERE vehicle_id=$1 ORDER BY service_date",[id])).rows,[{date:"2027-12-10"},{date:"2027-12-12"}]);
       const catalog = () => db.query("SELECT id,sale_price FROM public_fleet_catalog(NULL,6)");
       assert.deepEqual((await catalog()).rows, []);
       const review = (price: number) => db.query("SELECT admin_review_fleet_vehicle($1,$2::jsonb,'approve',$3,'')", [id,draft,price]);

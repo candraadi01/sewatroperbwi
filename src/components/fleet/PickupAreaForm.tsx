@@ -1,9 +1,11 @@
+import type { FormEventHandler } from "react";
+
 type PickupArea = { id: string; name: string; description: string | null; additional_cost: number };
 
-export function AreaForm({ area, action }: { area?: PickupArea; action: (form: FormData) => Promise<void> }) {
+export function AreaForm({ area, action, onSubmit }: { area?: PickupArea; action?: (form: FormData) => Promise<void>; onSubmit?: FormEventHandler<HTMLFormElement> }) {
   const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 dark:border-neutral-700";
   return (
-    <form action={action} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900 sm:grid-cols-[minmax(0,1fr)_12rem]">
+    <form action={action} onSubmit={onSubmit} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900 sm:grid-cols-[minmax(0,1fr)_12rem]">
       {area && <input type="hidden" name="id" value={area.id} />}
       <label className="text-sm font-semibold">Nama area
         <input name="name" required maxLength={100} defaultValue={area?.name} placeholder="Contoh: Pelabuhan Ketapang" className={inputClass} />
