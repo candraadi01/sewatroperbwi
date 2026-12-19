@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput, LocalizedOption } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { PlusCircle, Phone, MapPin, X, Check, Trash2, Edit3, UserPlus } from "lucide-react";
 
@@ -152,11 +153,11 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#e4ebef]">
         <div>
           <span className="text-xs font-bold text-[#327691] tracking-wider uppercase">
-            Operasional Lapangan
+            <LocalizedText text={"Operasional Lapangan"} />
           </span>
-          <h1 className="heading-1 mt-1">Kelola Tim Driver & Kru</h1>
+          <h1 className="heading-1 mt-1"><LocalizedText text={"Kelola Tim Driver & Kru"} /></h1>
           <p className="text-sm text-neutral-500 mt-1">
-            Daftar pengemudi berpengalaman, pemandu lokal, dan koordinasi armada Jeep Trooper.
+            <LocalizedText text={"Daftar pengemudi berpengalaman, pemandu lokal, dan koordinasi armada Jeep Trooper."} />
           </p>
         </div>
 
@@ -166,7 +167,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
           className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#327691] hover:bg-[#2c6881] text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0 cursor-pointer"
         >
           <PlusCircle size={16} />
-          <span>+ Tambah Anggota Tim</span>
+          <span><LocalizedText text={"+ Tambah Anggota Tim"} /></span>
         </button>
       </div>
 
@@ -229,7 +230,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                   <div className="flex items-start gap-2">
                     <MapPin size={14} className="text-[#327691] shrink-0 mt-0.5" />
                     <div>
-                      <span className="text-neutral-400 font-medium block text-[11px]">Rute Spesialisasi:</span>
+                      <span className="text-neutral-400 font-medium block text-[11px]"><LocalizedText text={"Rute Spesialisasi:"} /></span>
                       <span className="text-[#263b46] font-medium leading-relaxed">{member.specialist}</span>
                     </div>
                   </div>
@@ -247,7 +248,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                   <svg className="size-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
                   </svg>
-                  <span>Chat WhatsApp</span>
+                  <span><LocalizedText text={"Chat WhatsApp"} /></span>
                 </a>
 
                 <button
@@ -256,7 +257,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                   className="text-xs font-bold text-[#327691] hover:text-[#263b46] hover:underline transition cursor-pointer flex items-center gap-1"
                 >
                   <Edit3 size={13} />
-                  <span>Edit Data →</span>
+                  <span><LocalizedText text={"Edit Data →"} /></span>
                 </button>
               </div>
             </div>
@@ -276,7 +277,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                 </div>
                 <div>
                   <h3 className="font-bold text-[#263b46] text-lg">
-                    {isAddingNew ? "Tambah Anggota Tim Driver" : "Edit Data Driver"}
+                    <LocalizedText text={isAddingNew ? "Tambah Anggota Tim Driver" : "Edit Data Driver"} />
                   </h3>
                   <p className="text-xs text-neutral-400">
                     {isAddingNew ? "Masukkan data driver baru untuk operasional armada." : `Perbarui informasi ${editingDriver?.name}.`}
@@ -296,9 +297,9 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
             <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs sm:text-sm">
               <div>
                 <label className="block text-xs font-bold text-[#263b46] mb-1.5">
-                  Nama Lengkap Driver <span className="text-red-500">*</span>
+                  <LocalizedText text={"Nama Lengkap Driver"} />{" "}<span className="text-red-500">*</span>
                 </label>
-                <input
+                <LocalizedInput
                   type="text"
                   required
                   placeholder="Contoh: Pak Budi Santoso"
@@ -311,9 +312,9 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold text-[#263b46] mb-1.5">
-                    Peran / Jabatan
+                    <LocalizedText text={"Peran / Jabatan"} />
                   </label>
-                  <input
+                  <LocalizedInput
                     type="text"
                     placeholder="Contoh: Senior Driver & Guide"
                     value={formData.role}
@@ -324,9 +325,9 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
 
                 <div>
                   <label className="block text-xs font-bold text-[#263b46] mb-1.5">
-                    Nomor WhatsApp / HP <span className="text-red-500">*</span>
+                    <LocalizedText text={"Nomor WhatsApp / HP"} />{" "}<span className="text-red-500">*</span>
                   </label>
-                  <input
+                  <LocalizedInput
                     type="text"
                     required
                     placeholder="Contoh: 081234567890"
@@ -339,9 +340,9 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
 
               <div>
                 <label className="block text-xs font-bold text-[#263b46] mb-1.5">
-                  Rute Spesialisasi
+                  <LocalizedText text={"Rute Spesialisasi"} />
                 </label>
-                <input
+                <LocalizedInput
                   type="text"
                   placeholder="Contoh: Kawah Ijen Sunrise & Sukamade"
                   value={formData.specialist}
@@ -352,7 +353,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
 
               <div>
                 <label className="block text-xs font-bold text-[#263b46] mb-1.5">
-                  Status Bertugas
+                  <LocalizedText text={"Status Bertugas"} />
                 </label>
                 <select
                   value={formData.status}
@@ -364,9 +365,9 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                   }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#327691] text-[#263b46] bg-white cursor-pointer"
                 >
-                  <option value="Siap Bertugas">Siap Bertugas (Ready)</option>
-                  <option value="Sedang Bertugas">Sedang Bertugas (On Duty)</option>
-                  <option value="Libur">Libur / Istirahat</option>
+                  <LocalizedOption value="Siap Bertugas" label={"Siap Bertugas (Ready)"} />
+                  <LocalizedOption value="Sedang Bertugas" label={"Sedang Bertugas (On Duty)"} />
+                  <LocalizedOption value="Libur" label={"Libur / Istirahat"} />
                 </select>
               </div>
 
@@ -379,7 +380,7 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
                   >
                     <Trash2 size={14} />
-                    <span>Hapus</span>
+                    <span><LocalizedText text={"Hapus"} /></span>
                   </button>
                 ) : (
                   <div />
@@ -391,13 +392,13 @@ export function AdminTimClient({ initialDrivers }: { initialDrivers: DriverMembe
                     onClick={closeModal}
                     className="px-4 py-2 rounded-xl border border-neutral-300 text-neutral-600 hover:bg-neutral-50 text-xs font-bold transition cursor-pointer"
                   >
-                    Batal
+                    <LocalizedText text={"Batal"} />
                   </button>
                   <button
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-[#327691] hover:bg-[#2c6881] text-white text-xs font-bold shadow-xs transition cursor-pointer"
                   >
-                    {isAddingNew ? "Tambah Driver" : "Simpan Perubahan"}
+                    <LocalizedText text={isAddingNew ? "Tambah Driver" : "Simpan Perubahan"} />
                   </button>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { LocalizedText, LocalizedInput, LocalizedOption } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { getFleetColorDisplay } from "@/lib/fleet-color-options";
 import { getAllBookings } from "@/lib/services/booking";
@@ -69,29 +70,29 @@ export default async function Orders({
 
   return (
     <div className="space-y-6 font-sans">
-      {(q.cancel || q.refund) && <p role="status" className="rounded-xl border p-3 text-sm">{(q.cancel ?? q.refund)==="saved"?"Perubahan tersimpan.":"Perubahan ditolak. Periksa status dan nominal."}</p>}
-            {q.deadline && <p role="status" className="rounded-xl border p-3 text-sm">{q.deadline === "saved" ? "Tenggat pelunasan diperbarui." : "Tenggat belum dapat diperbarui. Periksa status tagihan Midtrans."}</p>}
-      {q.fleet && <p role="status" className="rounded-xl border p-3 text-sm">{q.fleet === "saved" ? "Jadwal diperbarui." : "Perubahan jadwal ditolak. Periksa tanggal dan status pesanan."}</p>}
+      {(q.cancel || q.refund) && <p role="status" className="rounded-xl border p-3 text-sm"><LocalizedText text={(q.cancel ?? q.refund)==="saved"?"Perubahan tersimpan.":"Perubahan ditolak. Periksa status dan nominal."} /></p>}
+            {q.deadline && <p role="status" className="rounded-xl border p-3 text-sm"><LocalizedText text={q.deadline === "saved" ? "Tenggat pelunasan diperbarui." : "Tenggat belum dapat diperbarui. Periksa status tagihan Midtrans."} /></p>}
+      {q.fleet && <p role="status" className="rounded-xl border p-3 text-sm"><LocalizedText text={q.fleet === "saved" ? "Jadwal diperbarui." : "Perubahan jadwal ditolak. Periksa tanggal dan status pesanan."} /></p>}
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Transaksi &amp; pesanan</h1>
-        <p className="text-sm text-slate-600 dark:text-neutral-400">{rows.length} dari {bookings.length} pesanan</p>
+        <p className="text-sm text-slate-600 dark:text-neutral-400">{rows.length}{" "}<LocalizedText text={"dari"} />{" "}{bookings.length}{" "}<LocalizedText text={"pesanan"} /></p>
       </header>
 
       <form action="/admin/pesanan" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] dark:border-neutral-800 dark:bg-neutral-900">
-        <input type="search" name="q" defaultValue={q.q} maxLength={100}
+        <LocalizedInput type="search" name="q" defaultValue={q.q} maxLength={100}
           aria-label="Cari pesanan" placeholder="Nama, email, paket, atau kode"
           className="col-span-2 min-h-11 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm sm:col-span-1 dark:border-neutral-700 dark:bg-neutral-800" />
         <select name="status" defaultValue={q.status || ""} aria-label="Status pesanan"
           className="min-h-11 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2 text-sm dark:border-neutral-700 dark:bg-neutral-800">
-          <option value="">Semua status</option>
+          <LocalizedOption value="" label={"Semua status"} />
           {Object.entries(bookingStatus).map(([value, label]) => (
             <option key={value} value={value}>{orderStatusLabels[value] ?? label}</option>
           ))}
         </select>
         <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 text-sm font-bold text-white hover:bg-[#23566c]">
-          <Search size={16} aria-hidden="true" /> Cari
+          <Search size={16} aria-hidden="true" />{" "}<LocalizedText text={"Cari"} />
         </button>
-        {(q.q || q.status) && <Link href="/admin/pesanan" className="col-span-full inline-flex min-h-9 items-center justify-self-start px-1 text-sm font-semibold text-[#2c6881] dark:text-sky-300">Hapus filter</Link>}
+        {(q.q || q.status) && <Link href="/admin/pesanan" className="col-span-full inline-flex min-h-9 items-center justify-self-start px-1 text-sm font-semibold text-[#2c6881] dark:text-sky-300"><LocalizedText text={"Hapus filter"} /></Link>}
       </form>
 
       <div className="space-y-3">
@@ -132,61 +133,61 @@ export default async function Orders({
 
               <div className="grid min-w-0 gap-4 border-t border-slate-200 p-3 text-sm sm:p-5 xl:grid-cols-2 dark:border-neutral-800">
                 <dl className="grid min-w-0 content-start gap-2">
-                  <div><dt className="text-xs font-bold text-slate-600 dark:text-neutral-400">Armada</dt><dd>{b.num_units} Jeep · {b.num_passengers} peserta{b.preferred_color && " · " + getFleetColorDisplay(b.preferred_color).label}</dd></div>
+                  <div><dt className="text-xs font-bold text-slate-600 dark:text-neutral-400"><LocalizedText text={"Armada"} /></dt><dd>{b.num_units}{" "}<LocalizedText text={"Jeep ·"} />{" "}{b.num_passengers}{" "}<LocalizedText text={"peserta"} />{b.preferred_color && " · " + getFleetColorDisplay(b.preferred_color).label}</dd></div>
                   <div>
-                    <dt className="text-xs font-bold text-slate-600 dark:text-neutral-400">Titik jemput</dt>
+                    <dt className="text-xs font-bold text-slate-600 dark:text-neutral-400"><LocalizedText text={"Titik jemput"} /></dt>
                     <dd className="flex items-start gap-1"><MapPin size={14} aria-hidden="true" className="mt-1 shrink-0" /> <span className="min-w-0 wrap-break-word">{b.pickup_address || "Belum diisi"}</span></dd>
                     {b.notes && <dd className="wrap-break-word text-xs text-slate-600 dark:text-neutral-400">{b.notes}</dd>}
                   </div>
                   <div>
-                    <dt className="text-xs font-bold text-slate-600 dark:text-neutral-400">Kontak</dt>
+                    <dt className="text-xs font-bold text-slate-600 dark:text-neutral-400"><LocalizedText text={"Kontak"} /></dt>
                     {b.contact_phone && <dd><a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#2c6881] dark:text-sky-300"><Phone size={13} aria-hidden="true" /> {b.contact_phone}</a></dd>}
                     {b.contact_email && <dd className="wrap-break-word">{b.contact_email}</dd>}
                   </div>
                   <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-neutral-800">
-                    <div><dt className="text-xs">Terverifikasi</dt><dd className="font-bold">{formatIDR(b.amount_paid)}</dd></div>
-                    <div><dt className="text-xs">Sisa tagihan</dt><dd className="font-bold">{formatIDR(b.remaining_amount)}</dd></div>
+                    <div><dt className="text-xs"><LocalizedText text={"Terverifikasi"} /></dt><dd className="font-bold">{formatIDR(b.amount_paid)}</dd></div>
+                    <div><dt className="text-xs"><LocalizedText text={"Sisa tagihan"} /></dt><dd className="font-bold">{formatIDR(b.remaining_amount)}</dd></div>
                   </div>
                 </dl>
 
                 <div className="min-w-0 space-y-2.5">
-                  {status === "cancelled_by_buyer" && cancellation && <p className="wrap-break-word"><strong>Alasan pembatalan:</strong> {cancellation.reason}</p>}
+                  {status === "cancelled_by_buyer" && cancellation && <p className="wrap-break-word"><strong><LocalizedText text={"Alasan pembatalan:"} /></strong> {cancellation.reason}</p>}
                   {latePayments.filter((payment) => payment.booking_id === b.database_id).map((payment) =>
                     <div key={payment.order_id} className="rounded-xl border border-amber-500 p-3 text-sm">
-                      <strong>Pembayaran lewat tenggat</strong>
+                      <strong><LocalizedText text={"Pembayaran lewat tenggat"} /></strong>
                       <p className="break-all">{payment.order_id} · {formatIDR(payment.expected_amount)}</p>
-                      <p>Cocokkan status transaksi di Midtrans sebelum melanjutkan. Saldo belum dikreditkan.</p>
+                      <p><LocalizedText text={"Cocokkan status transaksi di Midtrans sebelum melanjutkan. Saldo belum dikreditkan."} /></p>
                     </div>
                   )}
                   {cancellations.data?.filter(item=>item.booking_id===b.database_id && item.status==="pending").map(item =>
                     <form action={handleBookingCancellation} key={item.booking_id} className="space-y-2 rounded-xl border p-3 text-sm">
                       <input type="hidden" name="id" value={b.database_id} /><input type="hidden" name="code" value={b.id} />
-                      <p><strong>Pengajuan pembatalan</strong><br />{item.reason}</p>
-                      <label className="block">Catatan peninjauan<textarea className="w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
-                      <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded border px-3" name="operation" value="approve">Setujui pembatalan</button>
-                        <button className="min-h-11 rounded border px-3" name="operation" value="reject">Tolak</button></div>
+                      <p><strong><LocalizedText text={"Pengajuan pembatalan"} /></strong><br />{item.reason}</p>
+                      <label className="block"><LocalizedText text={"Catatan peninjauan"} /><textarea className="w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
+                      <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded border px-3" name="operation" value="approve"><LocalizedText text={"Setujui pembatalan"} /></button>
+                        <button className="min-h-11 rounded border px-3" name="operation" value="reject"><LocalizedText text={"Tolak"} /></button></div>
                     </form>)}
                   {!midtransIsLive() && ["refund_pending","cancelled_by_admin","cancelled_by_buyer"].includes(b.booking_status) && attempts.data?.filter(item=>item.booking_id===b.database_id && getMidtransCheckoutEnvironment(item.snap_redirect_url)==="sandbox").map(item =>
                     <details className="rounded-xl border p-3 text-sm" key={item.id}>
                       <summary className="cursor-pointer font-semibold">Refund uji coba &middot; {item.purpose}</summary>
                       <form action={handleSandboxRefund} className="mt-2 grid gap-2">
                         <input type="hidden" name="attempt" value={item.id} /><input type="hidden" name="key" value={randomUUID()} />
-                        <label>Nominal refund (Rp)<input className="block w-full rounded border p-2" type="number" name="amount" min={1} max={item.paid_amount} required /></label>
-                        <label>Alasan<textarea className="block w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
-                        <label><input type="checkbox" name="close" value="yes" /> Tutup peninjauan refund booking</label>
-                        <button className="min-h-11 rounded border px-3 font-semibold">Catat refund uji coba</button>
+                        <label><LocalizedText text={"Nominal refund (Rp)"} /><input className="block w-full rounded border p-2" type="number" name="amount" min={1} max={item.paid_amount} required /></label>
+                        <label><LocalizedText text={"Alasan"} /><textarea className="block w-full rounded border p-2" name="reason" maxLength={1000} required /></label>
+                        <label><input type="checkbox" name="close" value="yes" />{" "}<LocalizedText text={"Tutup peninjauan refund booking"} /></label>
+                        <button className="min-h-11 rounded border px-3 font-semibold"><LocalizedText text={"Catat refund uji coba"} /></button>
                       </form>
                     </details>)}
                   {b.amount_paid > 0 && b.remaining_amount > 0 &&
                     ["payment_received","confirmed","in_progress","completed"].includes(b.booking_status) && (
                     <details className="rounded-xl border p-3 text-sm">
-                      <summary className="cursor-pointer font-semibold">Tenggat pelunasan</summary>
+                      <summary className="cursor-pointer font-semibold"><LocalizedText text={"Tenggat pelunasan"} /></summary>
                       <form className="mt-3 grid gap-2" action={extendBalanceDeadline}>
                         <input type="hidden" name="id" value={b.database_id} />
-                        <label>Tanggal<input className="block w-full rounded border p-2" name="date" type="date" required /></label>
-                        <label>Jam WIB<input className="block w-full rounded border p-2" name="time" type="time" required /></label>
-                        <label>Alasan<input className="block w-full rounded border p-2" name="reason" maxLength={500} required /></label>
-                        <button className="min-h-11 rounded border px-3">Perbarui tenggat</button>
+                        <label><LocalizedText text={"Tanggal"} /><input className="block w-full rounded border p-2" name="date" type="date" required /></label>
+                        <label><LocalizedText text={"Jam WIB"} /><input className="block w-full rounded border p-2" name="time" type="time" required /></label>
+                        <label><LocalizedText text={"Alasan"} /><input className="block w-full rounded border p-2" name="reason" maxLength={500} required /></label>
+                        <button className="min-h-11 rounded border px-3"><LocalizedText text={"Perbarui tenggat"} /></button>
                       </form>
                     </details>
                   )}
@@ -198,13 +199,13 @@ export default async function Orders({
                   {["pending_review","approved","pending_payment","payment_received","confirmed"].includes(b.booking_status) &&
                     assignmentResult.data?.some(a => a.booking_id === b.database_id) && (
                     <details className="rounded-xl border border-slate-300 p-3 text-sm">
-                      <summary className="cursor-pointer font-semibold">Ubah jadwal</summary>
+                      <summary className="cursor-pointer font-semibold"><LocalizedText text={"Ubah jadwal"} /></summary>
                         <form action={updateAssignedFleet} className="mt-3 grid gap-2">
                           <input type="hidden" name="id" value={b.database_id} />
-                          <label>Tanggal baru<input className="block min-h-11 w-full rounded-lg border px-2" type="date" name="date" defaultValue={b.service_date} required /></label>
-                          <label>Jam WIB<input className="block min-h-11 w-full rounded-lg border px-2" type="time" name="time" defaultValue={b.start_time?.slice(0,5)} required /></label>
-                          <label>Alasan perubahan<input className="block min-h-11 w-full rounded-lg border px-2" name="reason" maxLength={500} required /></label>
-                          <button className="min-h-11 rounded-lg bg-amber-400 px-3 font-semibold text-slate-950" name="operation" value="reschedule">Pindahkan jadwal</button>
+                          <label><LocalizedText text={"Tanggal baru"} /><input className="block min-h-11 w-full rounded-lg border px-2" type="date" name="date" defaultValue={b.service_date} required /></label>
+                          <label><LocalizedText text={"Jam WIB"} /><input className="block min-h-11 w-full rounded-lg border px-2" type="time" name="time" defaultValue={b.start_time?.slice(0,5)} required /></label>
+                          <label><LocalizedText text={"Alasan perubahan"} /><input className="block min-h-11 w-full rounded-lg border px-2" name="reason" maxLength={500} required /></label>
+                          <button className="min-h-11 rounded-lg bg-amber-400 px-3 font-semibold text-slate-950" name="operation" value="reschedule"><LocalizedText text={"Pindahkan jadwal"} /></button>
                         </form>
                     </details>
                   )}
@@ -214,7 +215,7 @@ export default async function Orders({
           );
         })}
 
-        {!rows.length && <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">Tidak ada pesanan yang cocok.</p>}
+        {!rows.length && <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"><LocalizedText text={"Tidak ada pesanan yang cocok."} /></p>}
       </div>
     </div>
   );

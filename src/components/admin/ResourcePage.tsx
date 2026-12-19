@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/helpers";
@@ -104,7 +105,7 @@ export async function ResourcePage({
     <div className="space-y-6">
       {name !== "produk" && <header className="pb-5 border-b border-[#e4ebef] dark:border-neutral-800">
         <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#327691] dark:text-[#8abbd0]">
-          Pengelolaan Usaha
+          <LocalizedText text={"Pengelolaan Usaha"} />
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1e293b] dark:text-neutral-100 tracking-tight mt-1">
           {config.title}
@@ -115,7 +116,7 @@ export async function ResourcePage({
         {name === "bisnis" && (
           <Link href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer"
             className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#255b70] underline-offset-4 hover:underline">
-            Lihat syarat sewa yang tayang
+            <LocalizedText text={"Lihat syarat sewa yang tayang"} />
           </Link>
         )}
       </header>}
@@ -135,11 +136,11 @@ export async function ResourcePage({
       )}
       <nav className="flex justify-between text-sm">
         {page > 1 ? (
-          <Link href={pageHref(page - 1)}>Halaman sebelumnya</Link>
+          <Link href={pageHref(page - 1)}><LocalizedText text={"Halaman sebelumnya"} /></Link>
         ) : (
           <span />
         )}
-        {hasMore && <Link href={pageHref(page + 1)}>Halaman berikutnya</Link>}
+        {hasMore && <Link href={pageHref(page + 1)}><LocalizedText text={"Halaman berikutnya"} /></Link>}
       </nav>
     </div>
   );

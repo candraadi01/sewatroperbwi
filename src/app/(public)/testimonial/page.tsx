@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ReviewCards } from "@/components/landing/Testimonials";
@@ -12,8 +13,8 @@ export default async function TestimonialPage() {
     <div className={`${styles.landing} ${styles.publicPageBackdrop} min-h-screen py-7 md:py-12`}>
       <div className={styles.container}>
         <div className={styles.sectionHeader}>
-          <div><h1 className={styles.pageHeading}>Semua ulasan pelanggan</h1><p>Pengalaman perjalanan yang sudah dipublikasikan.</p></div>
-          <Link href="/#testimonial" className={styles.secondary}><ArrowLeft size={16} /> Beranda</Link>
+          <div><h1 className={styles.pageHeading}><LocalizedText text={"Semua ulasan pelanggan"} /></h1><p><LocalizedText text={"Pengalaman perjalanan yang sudah dipublikasikan."} /></p></div>
+          <Link href="/#testimonial" className={styles.secondary}><ArrowLeft size={16} />{" "}<LocalizedText text={"Beranda"} /></Link>
         </div>
         <ReviewCards items={reviews} />
       </div>

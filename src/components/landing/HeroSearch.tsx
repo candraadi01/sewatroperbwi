@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -201,7 +202,7 @@ export function HeroSearch() {
                   </div>
                   {tanggalTrip && (
                     <span className="text-[9.5px] sm:text-[10px] font-extrabold text-emerald-300 bg-emerald-950/80 border border-emerald-400/50 px-1.5 py-0.5 rounded-full">
-                      Ready
+                      <LocalizedText text={"Ready"} />
                     </span>
                   )}
                 </div>

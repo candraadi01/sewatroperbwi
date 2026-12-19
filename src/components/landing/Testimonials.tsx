@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { ArrowRight, Quote, Star } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/context";
@@ -9,7 +10,7 @@ import { useCardReveal } from "./useCardReveal";
 
 export function ReviewCards({ items, featured = false }: { items: TestimonialItem[]; featured?: boolean }) {
   const list = useCardReveal<HTMLDivElement>(featured && items.length > 0);
-  if (!items.length) return <p className={styles.emptyContent}>Belum ada ulasan yang dipublikasikan.</p>;
+  if (!items.length) return <p className={styles.emptyContent}><LocalizedText text={"Belum ada ulasan yang dipublikasikan."} /></p>;
 
   return (
     <div ref={list} className={`${styles.reviewGrid}${featured ? " " + styles.featuredReviews : ""}`}>

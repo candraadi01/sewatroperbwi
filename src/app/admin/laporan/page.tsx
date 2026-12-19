@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { requireAdmin } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { formatIDR } from "@/lib/utils/currency";
@@ -27,7 +28,7 @@ export default async function Page() {
     .limit(500).overrideTypes<ReportEntry[], { merge: false }>();
   if (error)
     return (
-      <p className="notice-error">Laporan belum dapat dimuat dari database.</p>
+      <p className="notice-error"><LocalizedText text={"Laporan belum dapat dimuat dari database."} /></p>
     );
   const totals = {
     production: { paid: 0, refund: 0 },
@@ -43,10 +44,10 @@ export default async function Page() {
   return (
     <div className="space-y-7">
       <header>
-        <p className="eyebrow">Catatan keuangan</p>
-        <h1 className="heading-1 mt-3">Laporan pembayaran</h1>
+        <p className="eyebrow"><LocalizedText text={"Catatan keuangan"} /></p>
+        <h1 className="heading-1 mt-3"><LocalizedText text={"Laporan pembayaran"} /></h1>
         <p className="mt-3 text-neutral-500">
-          Ringkasan hingga 500 entri terbaru berdasarkan jenis pembayaran.
+          <LocalizedText text={"Ringkasan hingga 500 entri terbaru berdasarkan jenis pembayaran."} />
         </p>
       </header>
       <div className="grid sm:grid-cols-3 gap-4">
@@ -55,7 +56,7 @@ export default async function Page() {
             <p className="text-sm text-neutral-500">{modeLabels[mode]}</p>
             <p className="text-2xl font-semibold mt-3">{formatIDR(totals[mode].paid - totals[mode].refund)}</p>
             <p className="mt-2 text-xs text-neutral-500">
-              Masuk {formatIDR(totals[mode].paid)} &middot; Pengembalian {formatIDR(totals[mode].refund)}
+              <LocalizedText text={"Masuk"} />{" "}{formatIDR(totals[mode].paid)} &middot; Pengembalian {formatIDR(totals[mode].refund)}
             </p>
           </div>
         ))}
@@ -64,10 +65,10 @@ export default async function Page() {
         <table className="w-full text-sm text-left">
           <thead>
             <tr>
-              <th className="p-3">Waktu</th>
-              <th className="p-3">Jenis</th>
-              <th className="p-3">Mode</th>
-              <th className="p-3">Nominal</th>
+              <th className="p-3"><LocalizedText text={"Waktu"} /></th>
+              <th className="p-3"><LocalizedText text={"Jenis"} /></th>
+              <th className="p-3"><LocalizedText text={"Mode"} /></th>
+              <th className="p-3"><LocalizedText text={"Nominal"} /></th>
             </tr>
           </thead>
           <tbody>
@@ -78,7 +79,7 @@ export default async function Page() {
                     timeZone: "Asia/Jakarta",
                   })}
                 </td>
-                <td className="p-3">{r.entry_type === "payment" ? "Pembayaran" : "Pengembalian"}</td>
+                <td className="p-3"><LocalizedText text={r.entry_type === "payment" ? "Pembayaran" : "Pengembalian"} /></td>
                 <td className="p-3">{modeLabels[r.mode]}</td>
                 <td className="p-3 whitespace-nowrap">{formatIDR(r.amount)}</td>
               </tr>
@@ -87,7 +88,7 @@ export default async function Page() {
         </table>
         {rows.length === 0 && (
           <p className="text-neutral-500 py-5">
-            Belum ada pembayaran terverifikasi.
+            <LocalizedText text={"Belum ada pembayaran terverifikasi."} />
           </p>
         )}
       </section>

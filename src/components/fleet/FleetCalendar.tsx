@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedTextarea } from "@/lib/i18n/LocalizedText";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CalendarRange, Check, X } from "lucide-react";
 import { saveVehicleCalendar } from "@/app/fleet-actions";
@@ -51,31 +52,31 @@ export function FleetCalendar({ catalogId, portal, month, days, today, inline = 
     <h3 className="font-bold">{range ? "Atur rentang tanggal" : selected ? dayDate.format(new Date(`${selected}T00:00:00Z`)) : "Pilih tanggal"}</h3>
     <p className="text-sm text-slate-600 dark:text-neutral-300">{range ? "Terapkan satu status untuk beberapa hari." : selected ? status[day?.kind ?? "available"] : "Klik hari pada kalender atau pilih rentang tanggal."}</p>
     {!range && day?.note && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-sm dark:bg-neutral-800">{day.note}</p>}
-    {!range && selected && (selected < today || day?.kind === "booking") && <p className="text-xs font-medium text-slate-600 dark:text-neutral-300">{selected < today ? "Tanggal yang sudah lewat hanya bisa dilihat." : "Tanggal ini sudah dipesan dan terkunci."}</p>}
+    {!range && selected && (selected < today || day?.kind === "booking") && <p className="text-xs font-medium text-slate-600 dark:text-neutral-300"><LocalizedText text={selected < today ? "Tanggal yang sudah lewat hanya bisa dilihat." : "Tanggal ini sudah dipesan dan terkunci."} /></p>}
     {selected && selected >= today && (range || day?.kind !== "booking") && <>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-1 2xl:grid-cols-2">
-        <label className="min-w-0 text-xs font-semibold">Mulai<input className={field + " text-sm"} type="date" name="start" min={today} max="2099-12-31" defaultValue={selected} required onChange={(event) => {
+        <label className="min-w-0 text-xs font-semibold"><LocalizedText text={"Mulai"} /><input className={field + " text-sm"} type="date" name="start" min={today} max="2099-12-31" defaultValue={selected} required onChange={(event) => {
           const end = event.currentTarget.form?.elements.namedItem("end");
           if (!(end instanceof HTMLInputElement)) return;
           end.min = event.currentTarget.value || today;
           if (end.value < end.min) end.value = end.min;
         }} /></label>
-        <label className="min-w-0 text-xs font-semibold">Sampai<input className={field + " text-sm"} type="date" name="end" min={selected} max="2099-12-31" defaultValue={range ? last : selected} required /></label>
+        <label className="min-w-0 text-xs font-semibold"><LocalizedText text={"Sampai"} /><input className={field + " text-sm"} type="date" name="end" min={selected} max="2099-12-31" defaultValue={range ? last : selected} required /></label>
       </div>
-      <label className="block text-xs font-semibold">Ketersediaan<select className={field + " text-sm"} name="kind" defaultValue={range ? "available" : day?.kind ?? "available"}>
+      <label className="block text-xs font-semibold"><LocalizedText text={"Ketersediaan"} /><select className={field + " text-sm"} name="kind" defaultValue={range ? "available" : day?.kind ?? "available"}>
         {Object.entries(status).filter(([key])=>key!=="booking").map(([key,label])=><option key={key} value={key}>{label}</option>)}
       </select></label>
-      <label className="block text-xs font-semibold">Catatan penutupan <span className="font-normal">(opsional)</span>
-        <textarea className={field + " py-2 text-sm"} name="note" rows={2} maxLength={500} placeholder="Misalnya servis atau sewa di luar situs" defaultValue={range ? "" : day?.note ?? ""} />
+      <label className="block text-xs font-semibold"><LocalizedText text={"Catatan penutupan"} />{" "}<span className="font-normal"><LocalizedText text={"(opsional)"} /></span>
+        <LocalizedTextarea className={field + " py-2 text-sm"} name="note" rows={2} maxLength={500} placeholder="Misalnya servis atau sewa di luar situs" defaultValue={range ? "" : day?.note ?? ""} />
       </label>
-      <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#256278] px-4 text-sm font-bold text-white hover:bg-[#1b4d60]"><Check size={16} aria-hidden="true" /> Simpan jadwal</button>
+      <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#256278] px-4 text-sm font-bold text-white hover:bg-[#1b4d60]"><Check size={16} aria-hidden="true" />{" "}<LocalizedText text={"Simpan jadwal"} /></button>
     </>}
   </form>;
   return <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
     <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-4 dark:border-neutral-800 dark:bg-neutral-900" aria-label="Kalender katalog">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-600 dark:text-neutral-300">Centang tanggal satu per satu, lalu pilih status dan simpan.</p>
-        {editableFrom <= last && <button type="button" onClick={() => chooseDate(editableFrom, true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#256278] px-3 text-sm font-bold text-white hover:bg-[#1b4d60]"><CalendarRange size={16} aria-hidden="true" /> Atur rentang tanggal</button>}
+        <p className="text-xs text-slate-600 dark:text-neutral-300"><LocalizedText text={"Centang tanggal satu per satu, lalu pilih status dan simpan."} /></p>
+        {editableFrom <= last && <button type="button" onClick={() => chooseDate(editableFrom, true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#256278] px-3 text-sm font-bold text-white hover:bg-[#1b4d60]"><CalendarRange size={16} aria-hidden="true" />{" "}<LocalizedText text={"Atur rentang tanggal"} /></button>}
       </div>
       <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 border-b border-slate-100 pb-3 text-xs font-semibold dark:border-neutral-800">
         {Object.values(tones).map(({ label, dot, text }) => <span key={label} className={`inline-flex items-center gap-1.5 ${text}`}><span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />{label}</span>)}
@@ -98,10 +99,10 @@ export function FleetCalendar({ catalogId, portal, month, days, today, inline = 
         {inline && <input type="hidden" name="inline" value="1" />}<input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
         <input type="hidden" name="start" value={checked[0] ?? today} /><input type="hidden" name="end" value={checked[0] ?? today} />
         {checked.map(date => <input key={date} type="hidden" name="dates" value={date} />)}
-        <div className="flex flex-wrap items-center justify-between gap-2"><strong>{checked.length} tanggal dipilih</strong><button type="button" className="text-sm underline" onClick={() => setChecked([])}>Hapus pilihan</button></div>
-        <label className="block text-sm">Status tanggal terpilih<select name="kind" className={field}>{Object.entries(status).filter(([key])=>key!=="booking").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-        <label className="block text-sm">Catatan (opsional)<input name="note" maxLength={500} className={field} /></label>
-        <button disabled={!checked.length} className="min-h-11 w-full rounded-xl bg-[#256278] px-3 font-bold text-white disabled:opacity-50">Simpan tanggal terpilih</button>
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>{checked.length}{" "}<LocalizedText text={"tanggal dipilih"} /></strong><button type="button" className="text-sm underline" onClick={() => setChecked([])}><LocalizedText text={"Hapus pilihan"} /></button></div>
+        <label className="block text-sm"><LocalizedText text={"Status tanggal terpilih"} /><select name="kind" className={field}>{Object.entries(status).filter(([key])=>key!=="booking").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="block text-sm"><LocalizedText text={"Catatan (opsional)"} /><input name="note" maxLength={500} className={field} /></label>
+        <button disabled={!checked.length} className="min-h-11 w-full rounded-xl bg-[#256278] px-3 font-bold text-white disabled:opacity-50"><LocalizedText text={"Simpan tanggal terpilih"} /></button>
       </form>
     </section>
     <aside className="hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs xl:block dark:border-neutral-800 dark:bg-neutral-900">
@@ -109,7 +110,7 @@ export function FleetCalendar({ catalogId, portal, month, days, today, inline = 
       {options("desktop")}
     </aside>
     <dialog ref={panel} aria-label="Pengaturan tanggal katalog" className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[85dvh] w-full max-w-xl rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-slate-950 backdrop:bg-black/60 dark:bg-neutral-900 dark:text-white">
-      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-neutral-800"><p className="text-xs font-bold text-slate-600 dark:text-neutral-300">Ketersediaan armada</p><button type="button" onClick={() => panel.current?.close()} className="grid size-11 place-items-center rounded-xl border border-slate-200 dark:border-neutral-700" aria-label="Tutup pengaturan tanggal"><X size={19} aria-hidden="true" /></button></div>
+      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-neutral-800"><p className="text-xs font-bold text-slate-600 dark:text-neutral-300"><LocalizedText text={"Ketersediaan armada"} /></p><button type="button" onClick={() => panel.current?.close()} className="grid size-11 place-items-center rounded-xl border border-slate-200 dark:border-neutral-700" aria-label="Tutup pengaturan tanggal"><X size={19} aria-hidden="true" /></button></div>
       {options("mobile")}
     </dialog>
   </div>;

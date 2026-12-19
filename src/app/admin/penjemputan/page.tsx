@@ -1,4 +1,6 @@
+import { LocalizedText, LocalizedOption } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
+import { AreaForm } from "@/components/fleet/PickupAreaForm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -50,31 +52,6 @@ async function saveArea(productId: string, form: FormData) {
   redirect(url + "&result=saved");
 }
 
-type PickupArea = { id: string; name: string; description: string | null; additional_cost: number };
-
-function AreaForm({ area, action }: { area?: PickupArea; action: (form: FormData) => Promise<void> }) {
-  const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 dark:border-neutral-700";
-  return (
-    <form action={action} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900 sm:grid-cols-[minmax(0,1fr)_12rem]">
-      {area && <input type="hidden" name="id" value={area.id} />}
-      <label className="text-sm font-semibold">Nama area
-        <input name="name" required maxLength={100} defaultValue={area?.name} placeholder="Contoh: Pelabuhan Ketapang" className={inputClass} />
-      </label>
-      <label className="text-sm font-semibold">Tambahan per Jeep (Rp)
-        <input name="additional_cost" required type="number" min={0} max={100_000_000}
-          defaultValue={area?.additional_cost ?? 0} className={inputClass} />
-      </label>
-      <label className="text-sm font-semibold sm:col-span-2">Catatan (opsional)
-        <input name="description" maxLength={400} defaultValue={area?.description ?? ""} className={inputClass} />
-      </label>
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button name="operation" value="save" className="min-h-11 rounded-lg bg-[#2c6881] px-4 text-sm font-bold text-white">{area ? "Simpan" : "Tambah area"}</button>
-        {area && <button name="operation" value="remove" formNoValidate className="min-h-11 rounded-lg border border-rose-300 px-4 text-sm font-semibold text-rose-700 dark:text-rose-300">Hapus dari publikasi</button>}
-      </div>
-    </form>
-  );
-}
-
 export default async function PickupAreasPage({ searchParams }: {
   searchParams: Promise<{ productId?: string; vehicleId?: string; result?: string }>;
 }) {
@@ -93,22 +70,21 @@ export default async function PickupAreasPage({ searchParams }: {
   return (
     <div className="max-w-3xl space-y-4">
       <Link href="/admin/produk" className="inline-flex min-h-11 items-center text-sm font-semibold underline">Tour &amp; Armada</Link>
-      <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Area penjemputan</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl"><LocalizedText text={"Area penjemputan"} /></h1>
       <form className="flex flex-wrap items-end gap-2" action="/admin/penjemputan">
-        <label className="min-w-0 flex-1 text-sm font-semibold">Publikasi
-          <select name="productId" required defaultValue={selected?.id ?? ""} className="mt-1 block min-h-11 w-full rounded-lg border px-2">
-            <option value="" disabled>Pilih paket atau armada</option>
+        <label className="min-w-0 flex-1 text-sm font-semibold"><LocalizedText text={"Publikasi"} /><select name="productId" required defaultValue={selected?.id ?? ""} className="mt-1 block min-h-11 w-full rounded-lg border px-2">
+            <LocalizedOption value="" disabled label={"Pilih paket atau armada"} />
             {products?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <button className="min-h-11 rounded-lg bg-[#2c6881] px-3 text-sm font-bold text-white">Tampilkan</button>
+        <button className="min-h-11 rounded-lg bg-[#2c6881] px-3 text-sm font-bold text-white"><LocalizedText text={"Tampilkan"} /></button>
       </form>
-      {(error || productError || params.result === "error") && <p role="alert" className="notice-error">Area jemput belum dapat dimuat atau disimpan.</p>}
-      {params.result === "saved" && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">Perubahan tersimpan.</p>}
+      {(error || productError || params.result === "error") && <p role="alert" className="notice-error"><LocalizedText text={"Area jemput belum dapat dimuat atau disimpan."} /></p>}
+      {params.result === "saved" && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300"><LocalizedText text={"Perubahan tersimpan."} /></p>}
       {selected && !error && (
         <section className="space-y-3">
           <h2 className="text-lg font-bold">{selected.name}</h2>
-          <p className="text-sm text-slate-600 dark:text-neutral-300">Tarif ditambahkan per Jeep. Isi Rp 0 untuk penjemputan gratis.</p>
+          <p className="text-sm text-slate-600 dark:text-neutral-300"><LocalizedText text={"Tarif ditambahkan per Jeep. Isi Rp 0 untuk penjemputan gratis."} /></p>
           {data?.map((area) => <details key={area.id} className="rounded-xl border border-slate-200 p-3 dark:border-neutral-800">
             <summary className="cursor-pointer font-semibold">{area.name} · {area.additional_cost === 0 ? "Gratis" : "+Rp " + area.additional_cost.toLocaleString("id-ID")}</summary>
             <div className="mt-3"><AreaForm area={area} action={saveArea.bind(null, selected.id)} /></div>

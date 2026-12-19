@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n/context";
+import { interfacePhrase } from "@/lib/i18n/interface-phrases";
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import styles from "./cinematic.module.css";
@@ -19,6 +22,8 @@ export function HeroDatePicker({
   schedules,
   lookup,
 }: HeroDatePickerProps) {
+  const { language } = useLanguage();
+  const phrase = (text: string) => interfacePhrase(text, language) ?? text;
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<{ below: boolean; maxHeight: number }>();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -90,13 +95,13 @@ export function HeroDatePicker({
     scheduleMap.set(item.date, item);
   });
 
-  const monthNames = [
+  const monthNames = language !== "id" ? Array.from({length:12},(_,month)=>new Intl.DateTimeFormat(language,{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2026,month,1)))) : [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"
   ];
 
   // Hari dimulai dari Sunday (Su) sesuai foto 1
-  const dayLabels = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const dayLabels = language === "id" ? ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"] : Array.from({length:7},(_,day)=>new Intl.DateTimeFormat(language,{weekday:"short",timeZone:"UTC"}).format(new Date(Date.UTC(2026,0,4+day))));
 
   // Navigasi Bulan
   function prevMonth() {
@@ -193,7 +198,7 @@ export function HeroDatePicker({
   let isSelectedAvailable = true;
   if (value) {
     const d = new Date(value + "T00:00:00Z");
-    displayLabel = d.toLocaleDateString("id-ID", {
+    displayLabel = d.toLocaleDateString(language === "id" ? "id-ID" : language, {
       weekday: "short",
       day: "numeric",
       month: "short",
@@ -231,7 +236,7 @@ export function HeroDatePicker({
               : "text-white"
           } drop-shadow-sm`}
         >
-          {value ? displayLabel : "Pilih tanggal"}
+          {value ? displayLabel : phrase("Pilih tanggal")}
         </span>
 
         <ChevronDown
@@ -262,7 +267,7 @@ export function HeroDatePicker({
                 onClick={prevMonth}
                 disabled={month <= todayStr.slice(0, 7)}
                 className="grid size-10 place-items-center rounded-md hover:bg-[var(--raised)] text-[color:var(--mist)] hover:text-[color:var(--ink)] transition cursor-pointer disabled:opacity-35"
-                title="Bulan Sebelumnya"
+                title={phrase("Bulan Sebelumnya")}
               >
                 <ChevronLeft size={15} />
               </button>
@@ -271,7 +276,7 @@ export function HeroDatePicker({
                 onClick={nextMonth}
                 disabled={month >= maxDate.slice(0, 7)}
                 className="grid size-10 place-items-center rounded-md hover:bg-[var(--raised)] text-[color:var(--mist)] hover:text-[color:var(--ink)] transition cursor-pointer disabled:opacity-35"
-                title="Bulan Berikutnya"
+                title={phrase("Bulan Berikutnya")}
               >
                 <ChevronRight size={15} />
               </button>
@@ -286,7 +291,7 @@ export function HeroDatePicker({
               </div>
             ))}
           </div>
-          {lookup && (loadingSchedule || activeDays === null) && <p role="status" className="py-1 text-center text-xs text-[color:var(--mist)]">{loadingSchedule ? "Memuat jadwal…" : "Jadwal belum dimuat. Anda masih bisa mencari."}</p>}
+          {lookup && (loadingSchedule || activeDays === null) && <p role="status" className="py-1 text-center text-xs text-[color:var(--mist)]"><LocalizedText text={loadingSchedule ? "Memuat jadwal…" : "Jadwal belum dimuat. Anda masih bisa mencari."} /></p>}
 
           {/* Grid Tanggal Kalender Kompak */}
           <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
@@ -349,11 +354,11 @@ export function HeroDatePicker({
             <div className="flex items-center gap-2.5">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>Dapat dipilih</span>
+                <span>{phrase("Dapat dipilih")}</span>
               </span>
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-neutral-300" />
-                <span>Tutup</span>
+                <span>{phrase("Tutup")}</span>
               </span>
             </div>
 
@@ -363,7 +368,7 @@ export function HeroDatePicker({
                 onClick={handleClear}
                 className="hover:underline cursor-pointer"
               >
-                Reset
+                {phrase("Reset")}
               </button>
               <span className="text-[#8d969c]">·</span>
               <button
@@ -371,7 +376,7 @@ export function HeroDatePicker({
                 onClick={handleToday}
                 className="hover:underline cursor-pointer"
               >
-                Hari Ini
+                {phrase("Hari Ini")}
               </button>
             </div>
           </div>

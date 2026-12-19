@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, type FormEvent } from "react";
 import { ChevronDown, LockKeyhole } from "lucide-react";
 
@@ -47,7 +48,7 @@ export function ChangePasswordForm() {
   return <details className="group max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 font-bold sm:px-5 [&::-webkit-details-marker]:hidden">
       <LockKeyhole size={17} className="text-[#327691] dark:text-sky-300" aria-hidden="true" />
-      Ganti kata sandi
+      <LocalizedText text={"Ganti kata sandi"} />
       <ChevronDown size={16} className="ms-auto group-open:rotate-180" aria-hidden="true" />
     </summary>
     <form className="space-y-3 border-t border-slate-100 p-4 sm:p-5 dark:border-neutral-800" method="post" onSubmit={changePassword}>
@@ -57,10 +58,10 @@ export function ChangePasswordForm() {
             minLength={name === "currentPassword" ? 1 : 8} maxLength={name === "currentPassword" ? 512 : 72} className={input} />
         </label>)}
       </fieldset>
-      <p className="text-xs text-slate-600 dark:text-neutral-300">Gunakan minimal 8 karakter untuk kata sandi baru.</p>
+      <p className="text-xs text-slate-600 dark:text-neutral-300"><LocalizedText text={"Gunakan minimal 8 karakter untuk kata sandi baru."} /></p>
       {feedback && <p role={feedback.error ? "alert" : "status"} className={`text-sm ${feedback.error ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}`}>{feedback.text}</p>}
       <button type="submit" disabled={saving} className="min-h-11 w-full rounded-xl bg-[#296780] px-4 text-sm font-bold text-white hover:bg-[#23566c] disabled:opacity-50 sm:w-auto">
-        {saving ? "Menyimpan…" : "Simpan kata sandi"}
+        <LocalizedText text={saving ? "Menyimpan…" : "Simpan kata sandi"} />
       </button>
     </form>
   </details>;

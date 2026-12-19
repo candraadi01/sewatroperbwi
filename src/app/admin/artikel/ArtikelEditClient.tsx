@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput, LocalizedOption, LocalizedTextarea } from "@/lib/i18n/LocalizedText";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -101,7 +102,7 @@ function ImageBlock({ block, onChange }: {
   return (
     <div className="px-4 py-3 space-y-2">
       <div className="flex gap-2">
-        <input
+        <LocalizedInput
           type="url"
           value={block.content}
           onChange={e => onChange(block.id, { content: e.target.value })}
@@ -110,12 +111,12 @@ function ImageBlock({ block, onChange }: {
         />
         <label className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 border border-gray-300 rounded-lg text-xs font-medium text-gray-700 cursor-pointer hover:bg-gray-200">
           <Upload className="w-3.5 h-3.5" />
-          {uploading ? "..." : "Upload"}
+          <LocalizedText text={uploading ? "..." : "Upload"} />
           <input type="file" accept="image/*" className="hidden" disabled={uploading}
             onChange={e => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
         </label>
       </div>
-      <input
+      <LocalizedInput
         type="text"
         value={block.alt ?? ""}
         onChange={e => onChange(block.id, { alt: e.target.value })}
@@ -184,10 +185,10 @@ function BlockRow({ block, index, total, onChange, onMove, onDelete }: {
             onChange={e => onChange(block.id, { level: e.target.value as HeadingLevel })}
             className="text-xs font-medium text-gray-700 border border-gray-300 rounded-md px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-teal-500"
           >
-            <option value="H1">H1 (Judul Utama)</option>
-            <option value="H2">H2 (Subjudul Standar)</option>
-            <option value="H3">H3 (Sub-subjudul)</option>
-            <option value="H4">H4 (Subjudul Kecil)</option>
+            <LocalizedOption value="H1" label={"H1 (Judul Utama)"} />
+            <LocalizedOption value="H2" label={"H2 (Subjudul Standar)"} />
+            <LocalizedOption value="H3" label={"H3 (Sub-subjudul)"} />
+            <LocalizedOption value="H4" label={"H4 (Subjudul Kecil)"} />
           </select>
         )}
         <div className="flex-1" />
@@ -209,7 +210,7 @@ function BlockRow({ block, index, total, onChange, onMove, onDelete }: {
         <div className="flex items-center gap-1 px-3 py-1.5 border-b border-gray-100 bg-white text-xs text-gray-500">
           <button onClick={() => setLinkMode(o => !o)}
             className="flex items-center gap-1 px-2 py-1 rounded hover:bg-gray-100 text-teal-600 font-medium">
-            <Link2 className="w-3.5 h-3.5" /> Sisipkan Link
+            <Link2 className="w-3.5 h-3.5" />{" "}<LocalizedText text={"Sisipkan Link"} />
           </button>
           <button onClick={() => applyFormat("b")}
             className="px-2 py-1 rounded hover:bg-gray-100 font-bold text-gray-700">
@@ -220,18 +221,18 @@ function BlockRow({ block, index, total, onChange, onMove, onDelete }: {
             <Italic className="w-3.5 h-3.5" />
           </button>
           <div className="flex-1" />
-          <span className="text-gray-300 text-xs hidden lg:block">Blok kata lalu klik Sisipkan Link (Ctrl+K)</span>
+          <span className="text-gray-300 text-xs hidden lg:block"><LocalizedText text={"Blok kata lalu klik Sisipkan Link (Ctrl+K)"} /></span>
         </div>
       )}
 
       {/* Link input */}
       {isText && linkMode && (
         <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 border-b border-blue-200">
-          <input type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
+          <LocalizedInput type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
             placeholder="https://..."
             className="flex-1 text-xs border border-blue-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500" />
           <button onClick={applyLink}
-            className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">Terapkan</button>
+            className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"><LocalizedText text={"Terapkan"} /></button>
           <button onClick={() => setLinkMode(false)} className="p-1 text-gray-400 hover:text-gray-600">
             <X className="w-3.5 h-3.5" />
           </button>
@@ -299,7 +300,7 @@ function CoverPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: P
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-gray-900 text-sm flex items-center gap-2">
           <ImageIcon className="w-4 h-4 text-gray-500" />
-          Gambar Cover <span className="text-red-500">*</span>
+          <LocalizedText text={"Gambar Cover"} />{" "}<span className="text-red-500">*</span>
         </h3>
         <div className="flex gap-1">
           {(["upload", "url"] as const).map(tab => (
@@ -307,7 +308,7 @@ function CoverPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: P
               className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors ${
                 form.coverTab === tab ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"
               }`}>
-              {tab === "upload" ? "Upload File" : "Link URL"}
+              <LocalizedText text={tab === "upload" ? "Upload File" : "Link URL"} />
             </button>
           ))}
         </div>
@@ -316,7 +317,7 @@ function CoverPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: P
       {form.coverTab === "url" ? (
         <div className="space-y-2">
           <div className="flex gap-2">
-            <input type="url" value={form.coverUrlInput}
+            <LocalizedInput type="url" value={form.coverUrlInput}
               onChange={e => onChange({ coverUrlInput: e.target.value })}
               placeholder="https://images.unsplash.com/..."
               className="flex-1 text-xs border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
@@ -325,13 +326,13 @@ function CoverPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: P
               {urlApplied ? <Check className="w-3.5 h-3.5" /> : "Terapkan"}
             </button>
           </div>
-          <p className="text-xs text-gray-400">Tempel tautan langsung gambar (HTTPS) dari Unsplash, Cloudinary, atau CDN lain.</p>
+          <p className="text-xs text-gray-400"><LocalizedText text={"Tempel tautan langsung gambar (HTTPS) dari Unsplash, Cloudinary, atau CDN lain."} /></p>
         </div>
       ) : (
         <label className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-4 cursor-pointer hover:border-teal-400 hover:bg-teal-50 transition-colors">
           <Upload className="w-6 h-6 text-gray-400 mb-2" />
-          <span className="text-xs text-gray-500">{uploading ? "Mengunggah..." : "Klik atau seret file gambar ke sini"}</span>
-          <span className="text-xs text-gray-400 mt-1">JPEG, PNG, WebP · Maks. 3 MB</span>
+          <span className="text-xs text-gray-500"><LocalizedText text={uploading ? "Mengunggah..." : "Klik atau seret file gambar ke sini"} /></span>
+          <span className="text-xs text-gray-400 mt-1"><LocalizedText text={"JPEG, PNG, WebP · Maks. 3 MB"} /></span>
           <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploading}
             onChange={e => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
         </label>
@@ -346,19 +347,19 @@ function CoverPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: P
           <div className="flex items-center justify-between">
             <span className="text-xs text-gray-400 truncate max-w-[70%]">{form.coverUrl.slice(0, 40)}…</span>
             <button onClick={() => onChange({ coverUrl: "", coverUrlInput: "" })}
-              className="text-xs text-red-500 hover:text-red-700 font-medium">Hapus Cover</button>
+              className="text-xs text-red-500 hover:text-red-700 font-medium"><LocalizedText text={"Hapus Cover"} /></button>
           </div>
         </div>
       )}
 
       <div>
         <label className="block text-xs font-medium text-gray-700 mb-1">
-          Alt Teks Cover <span className="text-gray-400 font-normal">(SEO &amp; Aksesibilitas)</span>
+          <LocalizedText text={"Alt Teks Cover"} />{" "}<span className="text-gray-400 font-normal">(SEO &amp; Aksesibilitas)</span>
         </label>
-        <input type="text" value={form.coverAlt} onChange={e => onChange({ coverAlt: e.target.value })}
+        <LocalizedInput type="text" value={form.coverAlt} onChange={e => onChange({ coverAlt: e.target.value })}
           placeholder="Contoh: Jeep Trooper offroad di Banyuwangi"
           className="w-full text-xs border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
-        <p className="text-xs text-gray-400 mt-1">Deskripsi alternatif gambar untuk screen reader dan mesin pencari Google.</p>
+        <p className="text-xs text-gray-400 mt-1"><LocalizedText text={"Deskripsi alternatif gambar untuk screen reader dan mesin pencari Google."} /></p>
       </div>
     </div>
   );
@@ -370,15 +371,15 @@ function CoverPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: P
 function PublikasiPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: Partial<ArticleFormData>) => void }) {
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
-      <h3 className="font-semibold text-gray-900 text-sm">Publikasi</h3>
+      <h3 className="font-semibold text-gray-900 text-sm"><LocalizedText text={"Publikasi"} /></h3>
       <div>
-        <label className="block text-xs font-medium text-gray-700 mb-1">Status</label>
+        <label className="block text-xs font-medium text-gray-700 mb-1"><LocalizedText text={"Status"} /></label>
         <select value={form.status} onChange={e => onChange({ status: e.target.value as ArticleStatus })}
           className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500">
-          <option value="draft">Draft</option>
-          <option value="tayang">Tayang</option>
-          <option value="terjadwal">Terjadwal</option>
-          <option value="arsip">Arsip</option>
+          <LocalizedOption value="draft" label={"Draft"} />
+          <LocalizedOption value="tayang" label={"Tayang"} />
+          <LocalizedOption value="terjadwal" label={"Terjadwal"} />
+          <LocalizedOption value="arsip" label={"Arsip"} />
         </select>
       </div>
       {form.status === "terjadwal" && (
@@ -395,10 +396,10 @@ function PublikasiPanel({ form, onChange }: { form: ArticleFormData; onChange: (
           className="mt-0.5 accent-amber-500" />
         <div>
           <p className={`text-sm font-semibold ${form.featured ? "text-amber-800" : "text-gray-800"}`}>
-            Artikel utama (Featured)
+            <LocalizedText text={"Artikel utama (Featured)"} />
           </p>
           <p className={`text-xs mt-0.5 ${form.featured ? "text-amber-600" : "text-gray-400"}`}>
-            Tampil paling atas di halaman Wawasan
+            <LocalizedText text={"Tampil paling atas di halaman Wawasan"} />
           </p>
         </div>
       </label>
@@ -414,20 +415,20 @@ function PenulisPanel({ form, onChange }: { form: ArticleFormData; onChange: (u:
     <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
       <h3 className="font-semibold text-gray-900 text-sm">Penulis &amp; taksonomi</h3>
       <div>
-        <label className="block text-xs font-medium text-gray-700 mb-1">Nama penulis</label>
-        <input type="text" value={form.authorName} onChange={e => onChange({ authorName: e.target.value })}
+        <label className="block text-xs font-medium text-gray-700 mb-1"><LocalizedText text={"Nama penulis"} /></label>
+        <LocalizedInput type="text" value={form.authorName} onChange={e => onChange({ authorName: e.target.value })}
           placeholder="Tim Konten SEO"
           className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
       </div>
       <div>
-        <label className="block text-xs font-medium text-gray-700 mb-1">Peran penulis</label>
-        <input type="text" value={form.authorRole} onChange={e => onChange({ authorRole: e.target.value })}
+        <label className="block text-xs font-medium text-gray-700 mb-1"><LocalizedText text={"Peran penulis"} /></label>
+        <LocalizedInput type="text" value={form.authorRole} onChange={e => onChange({ authorRole: e.target.value })}
           placeholder="Editorial"
           className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
       </div>
       <div>
-        <label className="block text-xs font-medium text-gray-700 mb-1">Tag (pisahkan koma)</label>
-        <input type="text" value={form.tags} onChange={e => onChange({ tags: e.target.value })}
+        <label className="block text-xs font-medium text-gray-700 mb-1"><LocalizedText text={"Tag (pisahkan koma)"} /></label>
+        <LocalizedInput type="text" value={form.tags} onChange={e => onChange({ tags: e.target.value })}
           placeholder="Offroad, Wisata, Banyuwangi"
           className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
       </div>
@@ -465,7 +466,7 @@ function SEOPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: Par
           {/* SEO Title */}
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">
-              SEO title{" "}
+              <LocalizedText text={"SEO title"} />{" "}
               <span className={`font-normal ${seoTitleLen > 60 ? "text-red-500" : seoTitleLen > 40 ? "text-amber-500" : "text-gray-400"}`}>
                 ({seoTitleLen}/60)
               </span>
@@ -479,14 +480,14 @@ function SEOPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: Par
               className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
             {seoTitleLen > 60 && (
-              <p className="text-xs text-red-500 mt-1">⚠ Judul terlalu panjang, idealnya maksimal 60 karakter.</p>
+              <p className="text-xs text-red-500 mt-1"><LocalizedText text={"⚠ Judul terlalu panjang, idealnya maksimal 60 karakter."} /></p>
             )}
           </div>
 
           {/* Meta Description */}
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">
-              Meta description{" "}
+              <LocalizedText text={"Meta description"} />{" "}
               <span className={`font-normal ${metaDescLen > 160 ? "text-red-500" : metaDescLen > 120 ? "text-amber-500" : "text-gray-400"}`}>
                 ({metaDescLen}/160)
               </span>
@@ -500,14 +501,14 @@ function SEOPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: Par
               className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
             />
             {metaDescLen > 160 && (
-              <p className="text-xs text-red-500 mt-1">⚠ Deskripsi terlalu panjang, idealnya maksimal 160 karakter.</p>
+              <p className="text-xs text-red-500 mt-1"><LocalizedText text={"⚠ Deskripsi terlalu panjang, idealnya maksimal 160 karakter."} /></p>
             )}
           </div>
 
           {/* Canonical URL */}
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">
-              Canonical URL <span className="text-gray-400 font-normal">(opsional)</span>
+              <LocalizedText text={"Canonical URL"} />{" "}<span className="text-gray-400 font-normal"><LocalizedText text={"(opsional)"} /></span>
             </label>
             <input
               type="url"
@@ -520,7 +521,7 @@ function SEOPanel({ form, onChange }: { form: ArticleFormData; onChange: (u: Par
 
           {/* SERP Preview */}
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-            <p className="text-xs text-gray-500 font-medium mb-3">Pratinjau hasil pencarian Google:</p>
+            <p className="text-xs text-gray-500 font-medium mb-3"><LocalizedText text={"Pratinjau hasil pencarian Google:"} /></p>
             <div className="space-y-0.5">
               <p className="text-blue-700 text-base font-medium leading-tight hover:underline cursor-pointer line-clamp-1">
                 {seoTitle || "Judul artikel belum diisi"}
@@ -558,7 +559,7 @@ function AddBlockRow({ onAdd }: {
   return (
     <div className="pt-4 border-t border-gray-100">
       <div className="flex items-start gap-3 flex-wrap">
-        <span className="text-xs text-gray-400 font-medium pt-1.5 shrink-0">Tambah elemen baru:</span>
+        <span className="text-xs text-gray-400 font-medium pt-1.5 shrink-0"><LocalizedText text={"Tambah elemen baru:"} /></span>
         <div className="flex flex-wrap gap-2">
           {buttons.map(btn => (
             <button
@@ -723,7 +724,7 @@ export default function ArtikelEditClient({ articleId }: Props) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4">
         <p className="text-red-600">{fetchError}</p>
-        <Link href="/admin/artikel" className="text-teal-600 hover:underline">← Kembali ke daftar artikel</Link>
+        <Link href="/admin/artikel" className="text-teal-600 hover:underline"><LocalizedText text={"← Kembali ke daftar artikel"} /></Link>
       </div>
     );
   }
@@ -742,28 +743,28 @@ export default function ArtikelEditClient({ articleId }: Props) {
             </Link>
             <div>
               <p className="text-xs font-semibold text-teal-600 uppercase tracking-widest">
-                {isNew ? "BUAT ARTIKEL" : "EDIT ARTIKEL"}
+                <LocalizedText text={isNew ? "BUAT ARTIKEL" : "EDIT ARTIKEL"} />
               </p>
-              <p className="text-sm font-bold text-gray-900">Editorial workspace</p>
+              <p className="text-sm font-bold text-gray-900"><LocalizedText text={"Editorial workspace"} /></p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             {savedOk && (
               <span className="flex items-center gap-1.5 text-green-600 text-sm font-medium">
-                <Check className="w-4 h-4" /> Tersimpan
+                <Check className="w-4 h-4" />{" "}<LocalizedText text={"Tersimpan"} />
               </span>
             )}
             {saveError && <span className="text-red-600 text-sm max-w-xs truncate">{saveError}</span>}
             <Link href="/admin/artikel"
               className="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
-              Batal
+              <LocalizedText text={"Batal"} />
             </Link>
             <button onClick={handleSave} disabled={saving}
               className="flex items-center gap-2 px-5 py-2 bg-teal-600 text-white text-sm font-semibold rounded-lg hover:bg-teal-700 disabled:opacity-70 shadow-sm">
               {saving
                 ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 : <Save className="w-4 h-4" />}
-              {saving ? "Menyimpan..." : "Simpan"}
+              <LocalizedText text={saving ? "Menyimpan..." : "Simpan"} />
             </button>
           </div>
         </div>
@@ -777,25 +778,25 @@ export default function ArtikelEditClient({ articleId }: Props) {
           <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wide mb-1">
-                Judul Artikel <span className="text-red-500">*</span>
+                <LocalizedText text={"Judul Artikel"} />{" "}<span className="text-red-500">*</span>
               </label>
-              <textarea value={form.title} onChange={e => onChange({ title: e.target.value })} rows={2}
+              <LocalizedTextarea value={form.title} onChange={e => onChange({ title: e.target.value })} rows={2}
                 placeholder="Tulis judul menarik artikel Anda..."
                 className="w-full text-2xl font-extrabold text-gray-900 border-0 outline-none resize-none placeholder-gray-300 leading-snug" />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Slug URL</label>
-                <input type="text" value={form.slug}
+                <label className="block text-xs font-medium text-gray-700 mb-1"><LocalizedText text={"Slug URL"} /></label>
+                <LocalizedInput type="text" value={form.slug}
                   onChange={e => { setSlugManual(true); onChange({ slug: e.target.value }); }}
                   placeholder="judul-artikel-anda"
                   className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Kategori <span className="text-red-500">*</span>
+                  <LocalizedText text={"Kategori"} />{" "}<span className="text-red-500">*</span>
                 </label>
-                <input type="text" value={form.category} onChange={e => onChange({ category: e.target.value })}
+                <LocalizedInput type="text" value={form.category} onChange={e => onChange({ category: e.target.value })}
                   placeholder="Tips Wisata" list="kategori-list"
                   className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
                 <datalist id="kategori-list">
@@ -809,10 +810,10 @@ export default function ArtikelEditClient({ articleId }: Props) {
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Ringkasan <span className="text-red-500">*</span>{" "}
+                <LocalizedText text={"Ringkasan"} />{" "}<span className="text-red-500">*</span>{" "}
                 <span className="text-gray-400 font-normal">({form.excerpt.length}/220)</span>
               </label>
-              <textarea value={form.excerpt} onChange={e => onChange({ excerpt: e.target.value.slice(0, 220) })}
+              <LocalizedTextarea value={form.excerpt} onChange={e => onChange({ excerpt: e.target.value.slice(0, 220) })}
                 rows={3} maxLength={220}
                 placeholder="Tulis ringkasan singkat yang menarik pembaca..."
                 className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none" />
@@ -823,11 +824,11 @@ export default function ArtikelEditClient({ articleId }: Props) {
           <div className="bg-white border border-gray-200 rounded-xl p-6">
             <div className="mb-4">
               <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                Isi artikel <span className="text-red-500">*</span>
+                <LocalizedText text={"Isi artikel"} />{" "}<span className="text-red-500">*</span>
                 <Eye className="w-4 h-4 text-gray-400" />
               </h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                {wc} kata · sekitar {rt} menit baca
+                {wc}{" "}<LocalizedText text={"kata · sekitar"} />{" "}{rt}{" "}<LocalizedText text={"menit baca"} />
               </p>
             </div>
 
@@ -854,7 +855,7 @@ export default function ArtikelEditClient({ articleId }: Props) {
           {/* Danger zone (edit only) */}
           {!isNew && (
             <div className="bg-white border border-red-200 rounded-xl p-4">
-              <h3 className="text-sm font-semibold text-red-700 mb-2">Zona Berbahaya</h3>
+              <h3 className="text-sm font-semibold text-red-700 mb-2"><LocalizedText text={"Zona Berbahaya"} /></h3>
               <button
                 onClick={async () => {
                   if (!confirm("Hapus artikel ini? Tidak dapat dipulihkan.")) return;
@@ -863,7 +864,7 @@ export default function ArtikelEditClient({ articleId }: Props) {
                 }}
                 className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 border border-red-300 rounded-lg hover:bg-red-50"
               >
-                <Trash2 className="w-4 h-4" /> Hapus Artikel Ini
+                <Trash2 className="w-4 h-4" />{" "}<LocalizedText text={"Hapus Artikel Ini"} />
               </button>
             </div>
           )}

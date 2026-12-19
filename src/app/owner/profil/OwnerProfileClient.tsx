@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput, LocalizedOption } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { User, Phone, Mail, Building2, CheckCircle2, Shield, Loader2, AlertCircle, Globe, Code } from "lucide-react";
 import { ownerAccountNumberPattern, ownerBankNames } from "@/lib/owner-payout-account";
@@ -92,10 +93,10 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
               <p className="text-xs text-[#53636d] mt-0.5">{formData.email}</p>
               <div className="flex items-center gap-2 mt-2">
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                  Mitra Terverifikasi
+                  <LocalizedText text={"Mitra Terverifikasi"} />
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#e9f3f7] text-[#327691] text-[11px] font-bold">
-                  Owner
+                  <LocalizedText text={"Owner"} />
                 </span>
               </div>
             </div>
@@ -104,9 +105,9 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
           <div className="mt-6 space-y-4 text-xs">
             <div>
               <label className="block font-bold text-[#263b46] mb-1">
-                Nama Lengkap Pemilik
+                <LocalizedText text={"Nama Lengkap Pemilik"} />
               </label>
-              <input
+              <LocalizedInput
                 type="text"
                 required
                 value={formData.fullName}
@@ -119,9 +120,9 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-bold text-[#263b46] mb-1">
-                  Nama PO / Paguyuban Armada (Opsional)
+                  <LocalizedText text={"Nama PO / Paguyuban Armada (Opsional)"} />
                 </label>
-                <input
+                <LocalizedInput
                   type="text"
                   value={formData.poName}
                   onChange={(e) => setFormData({ ...formData, poName: e.target.value })}
@@ -132,7 +133,7 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
 
               <div>
                 <label className="block font-bold text-[#263b46] mb-1">
-                  Nomor WhatsApp & Hotline Kantor (cth: 62812345678)
+                  <LocalizedText text={"Nomor WhatsApp & Hotline Kantor (cth: 62812345678)"} />
                 </label>
                 <input
                   type="tel"
@@ -152,14 +153,14 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
           <div className="flex items-center gap-2 pb-4 border-b border-neutral-100">
             <Building2 size={20} className="text-[#327691]" />
             <h3 className="font-extrabold text-base text-[#263b46]">
-              Rekening Bank Default (Pencairan Saldo)
+              <LocalizedText text={"Rekening Bank Default (Pencairan Saldo)"} />
             </h3>
           </div>
 
           <div className="mt-5 space-y-4 text-xs">
             <div>
               <label htmlFor="owner-profile-bank" className="block font-bold text-[#263b46] mb-1">
-                Nama Bank Tujuan
+                <LocalizedText text={"Nama Bank Tujuan"} />
               </label>
               <select
                 id="owner-profile-bank"
@@ -168,7 +169,7 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
                 onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#ccd8de] text-sm text-[#263b46] focus:outline-none focus:border-[#327691] font-medium bg-white"
               >
-                <option value="">Pilih bank</option>
+                <LocalizedOption value="" label={"Pilih bank"} />
                 {initialData.bankName && !ownerBankNames.includes(initialData.bankName) && <option>{initialData.bankName}</option>}
                 {ownerBankNames.map((bank) => <option key={bank}>{bank}</option>)}
               </select>
@@ -177,9 +178,9 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="owner-profile-account-number" className="block font-bold text-[#263b46] mb-1">
-                  Nomor Rekening
+                  <LocalizedText text={"Nomor Rekening"} />
                 </label>
-                <input
+                <LocalizedInput
                   id="owner-profile-account-number"
                   type="text"
                   inputMode="numeric"
@@ -195,9 +196,9 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
 
               <div>
                 <label htmlFor="owner-profile-account-holder" className="block font-bold text-[#263b46] mb-1">
-                  Atas Nama Rekening (Sesuai Buku Tabungan)
+                  <LocalizedText text={"Atas Nama Rekening (Sesuai Buku Tabungan)"} />
                 </label>
-                <input
+                <LocalizedInput
                   id="owner-profile-account-holder"
                   type="text"
                   minLength={2}
@@ -219,10 +220,10 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
               <Globe size={20} className="text-[#327691]" />
               <div>
                 <h3 className="font-extrabold text-base text-[#263b46]">
-                  Informasi Kontak & Rekening Footer Website (Realtime)
+                  <LocalizedText text={"Informasi Kontak & Rekening Footer Website (Realtime)"} />
                 </h3>
                 <p className="text-xs text-[#697780] mt-0.5">
-                  Data yang diubah di sini langsung tampil secara realtime pada footer seluruh halaman website.
+                  <LocalizedText text={"Data yang diubah di sini langsung tampil secara realtime pada footer seluruh halaman website."} />
                 </p>
               </div>
             </div>
@@ -231,7 +232,7 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-[#263b46] mb-1">
-                    Rekening BRI Resmi Footer (cth: 000000)
+                    <LocalizedText text={"Rekening BRI Resmi Footer (cth: 000000)"} />
                   </label>
                   <input
                     type="text"
@@ -244,7 +245,7 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
 
                 <div>
                   <label className="block font-bold text-[#263b46] mb-1">
-                    Rekening BCA Resmi Footer (cth: 000000)
+                    <LocalizedText text={"Rekening BCA Resmi Footer (cth: 000000)"} />
                   </label>
                   <input
                     type="text"
@@ -259,9 +260,9 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-[#263b46] mb-1">
-                    Email Kontak Resmi (cth: info@kulinosewatroper.com)
+                    <LocalizedText text={"Email Kontak Resmi (cth: info@kulinosewatroper.com)"} />
                   </label>
-                  <input
+                  <LocalizedInput
                     type="email"
                     value={formData.businessEmail || ""}
                     onChange={(e) => setFormData({ ...formData, businessEmail: e.target.value })}
@@ -272,9 +273,9 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
 
                 <div>
                   <label className="block font-bold text-[#263b46] mb-1">
-                    Developer Credit Footer (cth: candra)
+                    <LocalizedText text={"Developer Credit Footer (cth: candra)"} />
                   </label>
-                  <input
+                  <LocalizedInput
                     type="text"
                     value={formData.developerCredit || ""}
                     onChange={(e) => setFormData({ ...formData, developerCredit: e.target.value })}
@@ -296,10 +297,10 @@ export function OwnerProfileClient({ initialData, canEditSiteSettings }: { initi
             {isSaving ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                <span>Menyimpan...</span>
+                <span><LocalizedText text={"Menyimpan..."} /></span>
               </>
             ) : (
-              <span>Simpan Perubahan</span>
+              <span><LocalizedText text={"Simpan Perubahan"} /></span>
             )}
           </button>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, useRef, useEffect } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -126,7 +127,7 @@ export function BuyerCalendarPicker({
           <span className="font-extrabold truncate">{displayFormatted}</span>
         </span>
         <span className="text-[11px] font-bold text-[color:var(--gold)] shrink-0 ml-1">
-          {isOpen ? "Tutup ✕" : "Ubah ▾"}
+          <LocalizedText text={isOpen ? "Tutup ✕" : "Ubah ▾"} />
         </span>
       </button>
 
@@ -157,10 +158,10 @@ export function BuyerCalendarPicker({
               <ChevronRight size={16} />
             </button>
           </div>
-          {scheduleMap === undefined && <p role="status" className="text-center text-xs text-[color:var(--mist)]">Memuat jadwal…</p>}
+          {scheduleMap === undefined && <p role="status" className="text-center text-xs text-[color:var(--mist)]"><LocalizedText text={"Memuat jadwal…"} /></p>}
           {scheduleMap === null && (
             <p role="status" className="text-center text-xs text-[color:var(--mist)]">
-              Jadwal gagal dimuat. <button type="button" onClick={onRetry} className="font-semibold underline">Coba lagi</button>
+              <LocalizedText text={"Jadwal gagal dimuat."} />{" "}<button type="button" onClick={onRetry} className="font-semibold underline"><LocalizedText text={"Coba lagi"} /></button>
             </p>
           )}
 
@@ -240,11 +241,11 @@ export function BuyerCalendarPicker({
           <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] font-bold px-1">
             <span className="flex items-center gap-1.5 text-emerald-700">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              Dapat dipilih
+              <LocalizedText text={"Dapat dipilih"} />
             </span>
             <span className="flex items-center gap-1.5 text-rose-700">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
-              Tutup
+              <LocalizedText text={"Tutup"} />
             </span>
           </div>
         </div>

@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -87,7 +88,7 @@ export function PortalNavbar({ user, portalType }: PortalNavbarProps) {
             <circle cx="55" cy="34" r="3.5" />
           </svg>
           <span className="font-bold text-xs sm:text-sm tracking-tight text-[#263b46] dark:text-neutral-100 truncate">
-            Sewa Trooper Banyuwangi
+            <LocalizedText text={"Sewa Trooper Banyuwangi"} />
           </span>
         </Link>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput, LocalizedTextarea } from "@/lib/i18n/LocalizedText";
 import { useState, type FormEvent } from "react";
 import { 
   CreditCard, 
@@ -141,8 +142,8 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
             <Clock size={24} />
           </div>
           <div>
-            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Perlu Ditinjau</p>
-            <p className="text-2xl font-bold text-neutral-900 mt-0.5">{totalPending} Permohonan</p>
+            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider"><LocalizedText text={"Perlu Ditinjau"} /></p>
+            <p className="text-2xl font-bold text-neutral-900 mt-0.5">{totalPending}{" "}<LocalizedText text={"Permohonan"} /></p>
           </div>
         </div>
 
@@ -151,8 +152,8 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
             <CheckCircle2 size={24} />
           </div>
           <div>
-            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Siap Ditransfer</p>
-            <p className="text-2xl font-bold text-neutral-900 mt-0.5">{totalApproved} Permohonan</p>
+            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider"><LocalizedText text={"Siap Ditransfer"} /></p>
+            <p className="text-2xl font-bold text-neutral-900 mt-0.5">{totalApproved}{" "}<LocalizedText text={"Permohonan"} /></p>
           </div>
         </div>
 
@@ -161,7 +162,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
             <ArrowUpRight size={24} />
           </div>
           <div>
-            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">{live ? "Total dana dicairkan" : "Total pencairan uji coba"}</p>
+            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider"><LocalizedText text={live ? "Total dana dicairkan" : "Total pencairan uji coba"} /></p>
             <p className="text-2xl font-bold text-emerald-700 mt-0.5">{formatIDR(totalTransferredAmount)}</p>
           </div>
         </div>
@@ -193,7 +194,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
 
         <div className="relative w-full sm:w-72">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
+          <LocalizedInput
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -209,12 +210,12 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="bg-[#f8fafc] text-[#53636d] uppercase tracking-wider text-[11px] border-b border-[#e4ebef]">
               <tr>
-                <th className="py-3 px-4 font-semibold">Pemilik Armada</th>
-                <th className="py-3 px-4 font-semibold">Tujuan Rekening</th>
-                <th className="py-3 px-4 font-semibold">Nominal</th>
-                <th className="py-3 px-4 font-semibold">Waktu Permohonan</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold text-right">Tindakan Admin</th>
+                <th className="py-3 px-4 font-semibold"><LocalizedText text={"Pemilik Armada"} /></th>
+                <th className="py-3 px-4 font-semibold"><LocalizedText text={"Tujuan Rekening"} /></th>
+                <th className="py-3 px-4 font-semibold"><LocalizedText text={"Nominal"} /></th>
+                <th className="py-3 px-4 font-semibold"><LocalizedText text={"Waktu Permohonan"} /></th>
+                <th className="py-3 px-4 font-semibold"><LocalizedText text={"Status"} /></th>
+                <th className="py-3 px-4 font-semibold text-right"><LocalizedText text={"Tindakan Admin"} /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e4ebef]">
@@ -222,7 +223,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-neutral-500">
                     <CreditCard size={32} className="mx-auto text-neutral-400 mb-2 opacity-50" />
-                    <p className="font-semibold">Tidak ada riwayat penarikan dana ditemukan.</p>
+                    <p className="font-semibold"><LocalizedText text={"Tidak ada riwayat penarikan dana ditemukan."} /></p>
                   </td>
                 </tr>
               ) : (
@@ -268,29 +269,29 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                     <td className="py-3 px-4">
                       {req.status === "pending" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold border border-amber-200">
-                          <Clock size={12} /> Menunggu
+                          <Clock size={12} />{" "}<LocalizedText text={"Menunggu"} />
                         </span>
                       )}
                       {req.status === "approved" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold border border-blue-200">
-                          <CheckCircle2 size={12} /> Disetujui
+                          <CheckCircle2 size={12} />{" "}<LocalizedText text={"Disetujui"} />
                         </span>
                       )}
                       {req.status === "transferred" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
-                          <CheckCircle2 size={12} /> {req.payment_environment === "production" ? "Ditransfer" : "Selesai"}
+                          <CheckCircle2 size={12} /> <LocalizedText text={req.payment_environment === "production" ? "Ditransfer" : "Selesai"} />
                         </span>
                       )}
                       {req.status === "rejected" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-bold border border-red-200">
-                          <XCircle size={12} /> Ditolak
+                          <XCircle size={12} />{" "}<LocalizedText text={"Ditolak"} />
                         </span>
                       )}
-                      {req.payment_environment !== "production" && <p className="mt-1 text-xs text-neutral-500">{req.payment_environment === "sandbox" ? "Uji coba" : "Perlu verifikasi"}</p>}
+                      {req.payment_environment !== "production" && <p className="mt-1 text-xs text-neutral-500"><LocalizedText text={req.payment_environment === "sandbox" ? "Uji coba" : "Perlu verifikasi"} /></p>}
 
                       {req.admin_notes && (
                         <p className="text-[10px] text-neutral-500 mt-1 max-w-[200px] truncate" title={req.admin_notes}>
-                          Catatan: {req.admin_notes}
+                          <LocalizedText text={"Catatan:"} />{" "}{req.admin_notes}
                         </p>
                       )}
                     </td>
@@ -305,14 +306,14 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                               disabled={actionLoading === req.id}
                               className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs"
                             >
-                              Setujui
+                              <LocalizedText text={"Setujui"} />
                             </button>
                             <button
                               onClick={() => handleOpenAction(req, "reject")}
                               disabled={actionLoading === req.id}
                               className="px-2.5 py-1 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
                             >
-                              Tolak
+                              <LocalizedText text={"Tolak"} />
                             </button>
                           </>
                         )}
@@ -323,16 +324,16 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                             disabled={actionLoading === req.id}
                             className="px-3 py-1 text-xs font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
                           >
-                            {live ? "Transfer Selesai" : "Selesaikan uji coba"}
+                            <LocalizedText text={live ? "Transfer Selesai" : "Selesaikan uji coba"} />
                           </button>
                         )}
 
                         {req.status === "transferred" && (
-                          <span className="text-xs text-emerald-600 font-medium">Selesai</span>
+                          <span className="text-xs text-emerald-600 font-medium"><LocalizedText text={"Selesai"} /></span>
                         )}
 
                         {req.status === "rejected" && (
-                          <span className="text-xs text-neutral-400">Dibatalkan</span>
+                          <span className="text-xs text-neutral-400"><LocalizedText text={"Dibatalkan"} /></span>
                         )}
                       </div>
                     </td>
@@ -363,11 +364,11 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
             </div>
 
             <form onSubmit={handleConfirmAction} className="space-y-4 text-xs sm:text-sm text-neutral-700">
-              {!live && <p>Pengajuan uji coba ini tidak memindahkan dana.</p>}
+              {!live && <p><LocalizedText text={"Pengajuan uji coba ini tidak memindahkan dana."} /></p>}
               <div className="bg-neutral-50 p-3 rounded-xl border border-neutral-200 space-y-1">
-                <p><span className="text-neutral-500">Pemilik:</span> <span className="font-bold">{selectedItem.owner_name}</span></p>
-                <p><span className="text-neutral-500">Nominal:</span> <span className="font-bold text-emerald-600">{formatIDR(selectedItem.amount)}</span></p>
-                <p><span className="text-neutral-500">Rekening:</span> <span className="font-mono">{selectedItem.bank_name} {selectedItem.account_number} ({selectedItem.account_holder})</span></p>
+                <p><span className="text-neutral-500"><LocalizedText text={"Pemilik:"} /></span> <span className="font-bold">{selectedItem.owner_name}</span></p>
+                <p><span className="text-neutral-500"><LocalizedText text={"Nominal:"} /></span> <span className="font-bold text-emerald-600">{formatIDR(selectedItem.amount)}</span></p>
+                <p><span className="text-neutral-500"><LocalizedText text={"Rekening:"} /></span> <span className="font-mono">{selectedItem.bank_name} {selectedItem.account_number} ({selectedItem.account_holder})</span></p>
               </div>
 
               {errorMessage && (
@@ -378,9 +379,9 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
 
               <div>
                 <label htmlFor="payout-admin-note" className="block text-xs font-semibold text-neutral-700 mb-1">
-                  {modalAction === "reject" ? "Alasan penolakan" : "Catatan untuk pemilik armada (opsional)"}
+                  <LocalizedText text={modalAction === "reject" ? "Alasan penolakan" : "Catatan untuk pemilik armada (opsional)"} />
                 </label>
-                <textarea
+                <LocalizedTextarea
                   id="payout-admin-note"
                   required={modalAction === "reject"}
                   value={noteInput}
@@ -393,8 +394,8 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
 
               {live && modalAction === "transfer" && (
                 <label className="block text-xs font-semibold text-neutral-700">
-                  Tautan bukti transfer
-                  <input
+                  <LocalizedText text={"Tautan bukti transfer"} />
+                  <LocalizedInput
                     type="url"
                     required
                     pattern="https://.+"
@@ -415,7 +416,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                   disabled={actionLoading !== null}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-neutral-600 hover:bg-neutral-100"
                 >
-                  Batal
+                  <LocalizedText text={"Batal"} />
                 </button>
                 <button
                   type="submit"
@@ -428,7 +429,7 @@ export function PayoutAdminClient({ initialRequests, live }: { initialRequests: 
                       : "bg-emerald-600 hover:bg-emerald-700"
                   }`}
                 >
-                  {actionLoading ? "Memproses..." : "Konfirmasi"}
+                  <LocalizedText text={actionLoading ? "Memproses..." : "Konfirmasi"} />
                 </button>
               </div>
             </form>

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useSyncExternalStore, useEffect } from "react";
+import React, { createContext, useContext, useSyncExternalStore, useEffect, useState } from "react";
+import { interfacePhrase } from "./interface-phrases";
+import { prepareLocalTranslation } from "./local-translator";
 import { Language, languages, translations, LanguageOption } from "./translations";
 
 interface LanguageContextType {
@@ -33,6 +35,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const language = useSyncExternalStore(subscribeLanguage, savedLanguage, defaultLanguage);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
+  const [supplement, setSupplement] = useState<{language: Language; values: Record<string,string>}>();
+  useEffect(() => {
+    if (language === "id") return;
+    let active = true;
+    void prepareLocalTranslation(language).then(async translator => {
+      if (!translator || !active) return;
+      const values: Record<string,string> = {};
+      for (const [key,text] of Object.entries(dictionaries.id)) {
+        if (!active) break;
+        if (dictionaries[language][key] || interfacePhrase(text,language)) continue;
+        try { values[key] = await translator.translate(text); } catch { continue; }
+      }
+      if (active) setSupplement({language,values});
+    });
+    return () => { active=false; };
+  }, [language]);
+
   const setLanguage = (lang: Language) => {
     localStorage.setItem("app_lang", lang);
     window.dispatchEvent(new Event("app-language-change"));
@@ -42,7 +61,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     languages.find((l) => l.code === language) || languages[languages.length - 1];
 
   const t = (key: string, fallback?: string): string => {
-    return dictionaries[language][key] || dictionaries.id[key] || fallback || key;
+    const source = dictionaries.id[key] || fallback || key;
+    return (language !== "id" ? interfacePhrase(source,language) : undefined) || dictionaries[language][key] || (supplement?.language === language ? supplement.values[key] : undefined) || source;
   };
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { Clock, Plus, X, Sparkles } from "lucide-react";
 
@@ -69,17 +70,17 @@ export function TimeListEditor({ name, initialValue = "08:00", compact = false }
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-slate-700 dark:text-neutral-200 flex items-center gap-1.5">
           <Clock size={14} className="text-[#327691]" />
-          <span>Daftar Jam Keberangkatan Aktif:</span>
+          <span><LocalizedText text={"Daftar Jam Keberangkatan Aktif:"} /></span>
         </span>
         <span className="text-[11px] font-semibold text-slate-500 bg-white dark:bg-neutral-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-neutral-700">
-          {times.length} Pilihan Tersedia
+          {times.length}{" "}<LocalizedText text={"Pilihan Tersedia"} />
         </span>
       </div>
 
       {/* Active Time Badges (Chips) */}
       <div className="flex flex-wrap gap-2 min-h-[42px] p-2.5 bg-white dark:bg-neutral-900 rounded-xl border border-slate-200 dark:border-neutral-700">
         {times.length === 0 ? (
-          <span className="text-xs text-slate-400 italic">Belum ada jam ditambahkan.</span>
+          <span className="text-xs text-slate-400 italic"><LocalizedText text={"Belum ada jam ditambahkan."} /></span>
         ) : (
           times.map((t) => (
             <div
@@ -117,7 +118,7 @@ export function TimeListEditor({ name, initialValue = "08:00", compact = false }
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#327691] px-3 text-xs font-bold text-white hover:bg-[#263b46]"
         >
           <Plus size={14} strokeWidth={2.5} />
-          <span>Tambah Jam</span>
+          <span><LocalizedText text={"Tambah Jam"} /></span>
         </button>
       </div>
 
@@ -131,7 +132,7 @@ export function TimeListEditor({ name, initialValue = "08:00", compact = false }
       {!compact && <div className="pt-2 border-t border-slate-200/80 dark:border-neutral-700/80">
         <span className="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
           <Sparkles size={11} className="text-[#327691]" />
-          Tambah Cepat Dari Preset Wisata:
+          <LocalizedText text={"Tambah Cepat Dari Preset Wisata:"} />
         </span>
         <div className="flex flex-wrap gap-1.5">
           {presets.map((p) => {
@@ -158,7 +159,7 @@ export function TimeListEditor({ name, initialValue = "08:00", compact = false }
       {/* Live Preview Dropdown untuk Buyer */}
       {!compact && <div className="pt-2.5 border-t border-slate-200/80 dark:border-neutral-700/80">
         <span className="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-          Tampilan Dropdown di Halaman Buyer:
+          <LocalizedText text={"Tampilan Dropdown di Halaman Buyer:"} />
         </span>
         <div className="relative">
           <select
@@ -173,7 +174,7 @@ export function TimeListEditor({ name, initialValue = "08:00", compact = false }
           </select>
         </div>
         <p className="text-[10px] text-slate-400 mt-1 italic">
-          *Calon penyewa (buyer) akan memilih jam dari daftar dropdown di atas saat memesan.
+          <LocalizedText text={"*Calon penyewa (buyer) akan memilih jam dari daftar dropdown di atas saat memesan."} />
         </p>
       </div>}
     </div>

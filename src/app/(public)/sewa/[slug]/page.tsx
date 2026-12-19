@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { readFleetColorSettings } from "@/lib/fleet-color-options";
 import { fleetColorTarget, getFleetColorSettings } from "@/lib/services/fleet-colors";
 import styles from "@/components/landing/cinematic.module.css";
@@ -63,20 +64,20 @@ export default async function Detail({
             className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[color:var(--gold)] hover:text-[color:var(--ink)] bg-[var(--raised)] hover:bg-[var(--raised)] px-3.5 py-1.5 rounded-full transition-colors"
           >
             <ArrowLeft size={14} strokeWidth={2.5} />
-            <span>Semua Paket</span>
+            <span><LocalizedText text={"Semua Paket"} /></span>
           </Link>
 
           <nav className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-[color:var(--mist)] overflow-hidden text-ellipsis whitespace-nowrap">
             <Link href="/" className="hover:text-[color:var(--ink)] transition">
-              Beranda
+              <LocalizedText text={"Beranda"} />
             </Link>
             <span>/</span>
             <Link href="/sewa" className="hover:text-[color:var(--ink)] transition">
-              Katalog Sewa
+              <LocalizedText text={"Katalog Sewa"} />
             </Link>
             <span>/</span>
             <span className="text-[color:var(--ink)] font-semibold truncate max-w-[200px] md:max-w-xs">
-              {p.name}
+              <LocalizedText text={p.name} />
             </span>
           </nav>
         </div>
@@ -88,15 +89,15 @@ export default async function Detail({
           <article className="min-w-0 space-y-6 sm:space-y-8">
             <header>
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[color:var(--ink)] tracking-tight leading-tight">
-                {p.name}
+                <LocalizedText text={p.name} />
               </h1>
               {p.short_description && p.short_description.trim() !== p.description?.trim() && (
-                <p className="mt-2 text-sm sm:text-base text-[color:var(--mist)] leading-relaxed">{p.short_description}</p>
+                <p className="mt-2 text-sm sm:text-base text-[color:var(--mist)] leading-relaxed"><LocalizedText text={p.short_description ?? ""} /></p>
               )}
               <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-[color:var(--ink)]">
                 <li className="inline-flex items-center gap-1.5"><Clock size={16} className="text-[color:var(--gold)]" />{p.duration_text || `${durationHours} jam`}</li>
-                <li className="inline-flex items-center gap-1.5"><Users size={16} className="text-[color:var(--gold)]" />Maks. {p.passenger_capacity} orang per Jeep</li>
-                <li className="inline-flex items-center gap-1.5"><Car size={16} className="text-[color:var(--gold)]" />{p.driver_included ? "Dengan sopir" : "Lepas kunci"}</li>
+                <li className="inline-flex items-center gap-1.5"><Users size={16} className="text-[color:var(--gold)]" /><LocalizedText text={"Maks."} />{" "}{p.passenger_capacity}{" "}<LocalizedText text={"orang per Jeep"} /></li>
+                <li className="inline-flex items-center gap-1.5"><Car size={16} className="text-[color:var(--gold)]" /><LocalizedText text={p.driver_included ? "Dengan sopir" : "Lepas kunci"} /></li>
               </ul>
               {p.destinations && p.destinations.length > 0 && (
                 <p className="mt-3 flex items-start gap-1.5 text-sm text-[color:var(--mist)]">
@@ -111,8 +112,8 @@ export default async function Detail({
             {(p.description || facilities.length > 0 || p.terms_content) && (
               <section className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]" aria-labelledby="package-info">
                 <div className="p-4 sm:p-6">
-                  <h2 id="package-info" className="text-lg font-extrabold tracking-tight text-[color:var(--ink)] sm:text-xl">Informasi paket</h2>
-                  {p.description && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[color:var(--mist)]">{p.description}</p>}
+                  <h2 id="package-info" className="text-lg font-extrabold tracking-tight text-[color:var(--ink)] sm:text-xl"><LocalizedText text={"Informasi paket"} /></h2>
+                  {p.description && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[color:var(--mist)]"><LocalizedText text={p.description ?? ""} /></p>}
                   {facilities.length > 0 && (
                     <div className="mt-4 grid gap-4 border-t border-[var(--line)] pt-4 sm:grid-cols-2">
                       {facilities.map(({ title, items, Icon }) => (
@@ -134,7 +135,7 @@ export default async function Detail({
                 {p.terms_content && (
                   <details className="group border-t border-[var(--line)]">
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-[color:var(--ink)] sm:px-6 [&::-webkit-details-marker]:hidden">
-                      Ketentuan sewa
+                      <LocalizedText text={"Ketentuan sewa"} />
                       <ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
                     </summary>
                     <p className="whitespace-pre-line px-4 pb-4 text-sm leading-relaxed text-[color:var(--mist)] sm:px-6">{p.terms_content}</p>

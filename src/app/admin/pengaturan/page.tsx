@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { ResourcePage } from "@/components/admin/ResourcePage";
 import {
@@ -140,11 +141,11 @@ export default function SettingsPage() {
       {/* Header Hub Pengaturan Terpusat */}
       <div className="pb-4 border-b border-[#e4ebef]">
         <span className="text-xs font-bold text-[#327691] tracking-wider uppercase">
-          Pusat Konfigurasi Sistem
+          <LocalizedText text={"Pusat Konfigurasi Sistem"} />
         </span>
-        <h1 className="heading-1 mt-1">Pengaturan Aplikasi & Usaha</h1>
+        <h1 className="heading-1 mt-1"><LocalizedText text={"Pengaturan Aplikasi & Usaha"} /></h1>
         <p className="text-sm text-neutral-500 mt-1">
-          Kelola seluruh konfigurasi usaha, aturan finansial, promo, area, dan navigasi dalam satu halaman terpusat.
+          <LocalizedText text={"Kelola seluruh konfigurasi usaha, aturan finansial, promo, area, dan navigasi dalam satu halaman terpusat."} />
         </p>
       </div>
 

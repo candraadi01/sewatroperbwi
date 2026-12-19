@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -184,7 +185,7 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
     return (
       <div className="container-app py-20 flex flex-col items-center justify-center text-center">
         <div className="w-10 h-10 border-3 border-[#327691] border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-sm font-semibold text-slate-600">Memuat formulir pengajuan sewa…</p>
+        <p className="text-sm font-semibold text-slate-600"><LocalizedText text={"Memuat formulir pengajuan sewa…"} /></p>
       </div>
     );
   }
@@ -195,22 +196,22 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
         <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-4">
           <AlertCircle size={32} />
         </div>
-        <h1 className="text-2xl font-black text-slate-900">{quote ? "Pilih area penjemputan" : "Pilih paket wisata"}</h1>
+        <h1 className="text-2xl font-black text-slate-900"><LocalizedText text={quote ? "Pilih area penjemputan" : "Pilih paket wisata"} /></h1>
         <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-          {quote ? "Kembali ke detail paket untuk memilih area jemput sebelum melanjutkan." : "Pilih paket dari katalog untuk memulai booking."}
+          <LocalizedText text={quote ? "Kembali ke detail paket untuk memilih area jemput sebelum melanjutkan." : "Pilih paket dari katalog untuk memulai booking."} />
         </p>
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href={quote?.product_slug ? "/sewa/" + encodeURIComponent(quote.product_slug) : "/sewa"}
             className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#327691] hover:bg-[#263b46] text-white text-sm font-bold shadow-md transition"
           >
-            {quote?.product_slug ? "Kembali ke paket" : "Buka katalog"} →
+            <LocalizedText text={quote?.product_slug ? "Kembali ke paket" : "Buka katalog"} /> →
           </Link>
           <Link
             href="/buyer/pesanan"
             className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition"
           >
-            Lihat Pesanan Saya
+            <LocalizedText text={"Lihat Pesanan Saya"} />
           </Link>
         </div>
       </div>
@@ -229,20 +230,20 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
     <div className="mx-auto max-w-6xl space-y-5 pb-5 sm:space-y-6">
       <header>
         <Link href="/sewa" className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#255b70] hover:underline">
-          <ArrowLeft size={16} aria-hidden="true" /> Kembali ke katalog
+          <ArrowLeft size={16} aria-hidden="true" />{" "}<LocalizedText text={"Kembali ke katalog"} />
         </Link>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Ajukan booking</h1>
-        <p className="mt-1 text-sm text-slate-600">Periksa rincian trip dan lengkapi kontak pemesan.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"><LocalizedText text={"Ajukan booking"} /></h1>
+        <p className="mt-1 text-sm text-slate-600"><LocalizedText text={"Periksa rincian trip dan lengkapi kontak pemesan."} /></p>
       </header>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-6">
         <aside aria-labelledby="checkout-summary" className={card + " overflow-hidden xl:sticky xl:top-24 xl:col-start-2"}>
           <div className="border-b border-[#dbe9ed] bg-[#eaf4f6] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <h2 id="checkout-summary" className="text-sm font-semibold text-[#255b70]">Ringkasan trip</h2>
-              <Link href={planUrl} className="inline-flex min-h-9 items-center text-sm font-bold text-[#255b70] underline-offset-4 hover:underline">Ubah trip</Link>
+              <h2 id="checkout-summary" className="text-sm font-semibold text-[#255b70]"><LocalizedText text={"Ringkasan trip"} /></h2>
+              <Link href={planUrl} className="inline-flex min-h-9 items-center text-sm font-bold text-[#255b70] underline-offset-4 hover:underline"><LocalizedText text={"Ubah trip"} /></Link>
             </div>
-            <p className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900">{quote.product_name}</p>
+            <p className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900"><LocalizedText text={quote.product_name} /></p>
           </div>
           <div className="space-y-4 p-4 sm:p-5">
             <ul className="space-y-2.5 text-sm text-slate-700">
@@ -252,8 +253,8 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
               </li>
               <li className="flex items-start gap-2.5">
                 <Car size={16} className="mt-0.5 shrink-0 text-[#327691]" aria-hidden="true" />
-                <span>{quote.num_units} Jeep · {quote.num_passengers} peserta
-                  {quote.preferredColor && <span className="block text-slate-600">Pilihan warna {getFleetColorDisplay(quote.preferredColor).label}</span>}
+                <span>{quote.num_units}{" "}<LocalizedText text={"Jeep ·"} />{" "}{quote.num_passengers}{" "}<LocalizedText text={"peserta"} />
+                  {quote.preferredColor && <span className="block text-slate-600"><LocalizedText text={"Pilihan warna"} />{" "}{getFleetColorDisplay(quote.preferredColor).label}</span>}
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -270,17 +271,17 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
                 </div>
               ))}
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-slate-200 pt-3">
-                <dt className="font-bold text-slate-800">Total biaya</dt>
+                <dt className="font-bold text-slate-800"><LocalizedText text={"Total biaya"} /></dt>
                 <dd className="text-xl font-extrabold text-[#254a59]">{formatIDR(quote.total_amount)}</dd>
               </div>
               {hasDp && <div className="flex flex-wrap justify-between gap-x-3 text-slate-700">
-                <dt>DP setelah disetujui</dt>
+                <dt><LocalizedText text={"DP setelah disetujui"} /></dt>
                 <dd className="font-bold">{formatIDR(quote.dp_amount)}</dd>
               </div>}
             </dl>
             <p className="flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-sm leading-relaxed text-slate-700">
               <ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#255b70]" aria-hidden="true" />
-              Pembayaran dibuka setelah pengajuan disetujui.
+              <LocalizedText text={"Pembayaran dibuka setelah pengajuan disetujui."} />
             </p>
           </div>
         </aside>
@@ -288,21 +289,21 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
         <form method="post" onSubmit={submit} className={card + " xl:col-start-1 xl:row-start-1"}>
           <section aria-labelledby="checkout-contact" className="space-y-4 p-4 sm:p-6">
             <h2 id="checkout-contact" className="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
-              <User size={18} className="text-[#327691]" aria-hidden="true" /> Kontak pemesan
+              <User size={18} className="text-[#327691]" aria-hidden="true" />{" "}<LocalizedText text={"Kontak pemesan"} />
             </h2>
             <label className="block text-sm font-semibold text-slate-800">
-              Nama lengkap
+              <LocalizedText text={"Nama lengkap"} />
               <input name="name" className={input} required minLength={2} maxLength={100} autoComplete="name"
                 value={draft.name ?? ""} onChange={(e) => updateDraft("name", e.target.value)} />
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="min-w-0 text-sm font-semibold text-slate-800">
-                Nomor WhatsApp
-                <input name="phone" className={input} type="tel" required maxLength={18} autoComplete="tel"
+                <LocalizedText text={"Nomor WhatsApp"} />
+                <LocalizedInput name="phone" className={input} type="tel" required maxLength={18} autoComplete="tel"
                   placeholder="08xxxxxxxxxx" value={draft.phone ?? ""} onChange={(e) => updateDraft("phone", e.target.value)} />
               </label>
               <label className="min-w-0 text-sm font-semibold text-slate-800">
-                Email
+                <LocalizedText text={"Email"} />
                 <input name="email" className={input} type="email" required maxLength={255} autoComplete="email"
                   value={draft.email ?? ""} onChange={(e) => updateDraft("email", e.target.value)} />
               </label>
@@ -311,17 +312,17 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
 
           <section aria-labelledby="checkout-pickup" className="space-y-4 border-t border-slate-200 p-4 sm:p-6">
             <h2 id="checkout-pickup" className="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
-              <MapPin size={18} className="text-[#327691]" aria-hidden="true" /> Penjemputan
+              <MapPin size={18} className="text-[#327691]" aria-hidden="true" />{" "}<LocalizedText text={"Penjemputan"} />
             </h2>
             <label className="block text-sm font-semibold text-slate-800">
-              Titik jemput
-              <input name="pickupAddress" className={input} aria-describedby="checkout-pickup-hint" maxLength={500}
+              <LocalizedText text={"Titik jemput"} />
+              <LocalizedInput name="pickupAddress" className={input} aria-describedby="checkout-pickup-hint" maxLength={500}
                 placeholder="Nama hotel, stasiun, atau alamat" value={draft.pickupAddress ?? ""}
                 onChange={(e) => updateDraft("pickupAddress", e.target.value)} />
             </label>
-            <p id="checkout-pickup-hint" className="-mt-2 text-sm text-slate-600">Tulis titik temu di area {quote.pickup_zone.name}.</p>
+            <p id="checkout-pickup-hint" className="-mt-2 text-sm text-slate-600"><LocalizedText text={"Tulis titik temu di area"} />{" "}{quote.pickup_zone.name}.</p>
             <label className="block text-sm font-semibold text-slate-800">
-              Catatan <span className="font-normal text-slate-600">(opsional)</span>
+              <LocalizedText text={"Catatan"} />{" "}<span className="font-normal text-slate-600"><LocalizedText text={"(opsional)"} /></span>
               <textarea name="notes" className={input} maxLength={1000} rows={2} value={draft.notes ?? ""}
                 onChange={(e) => updateDraft("notes", e.target.value)} />
             </label>
@@ -332,7 +333,7 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
               <input key={terms.version} id="checkout-terms" name="terms" type="checkbox" required
                 aria-label="Saya menyetujui Syarat dan Ketentuan sewa" className="size-4 shrink-0 accent-[#255b70]" />
               <p>
-                <label htmlFor="checkout-terms" className="cursor-pointer">Saya menyetujui</label>{" "}
+                <label htmlFor="checkout-terms" className="cursor-pointer"><LocalizedText text={"Saya menyetujui"} /></label>{" "}
                 <button type="button" aria-expanded={termsOpen} aria-controls="checkout-terms-content"
                   onClick={() => setTermsOpen(!termsOpen)} className="font-bold text-[#255b70] underline underline-offset-2">
                   Syarat &amp; Ketentuan sewa
@@ -342,21 +343,21 @@ export function BuyerCheckoutForm({ quoteId, user, contact, terms }: {
             <div id="checkout-terms-content" hidden={!termsOpen} className="rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-sm leading-relaxed text-slate-700">
               <p className="whitespace-pre-wrap break-words">{terms.text.trim() || "Ketentuan sewa sedang disiapkan pengelola."}</p>
               <Link href="/kebijakan-pembatalan" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center py-1 font-semibold text-[#255b70] underline">
-                Kebijakan pembatalan (tab baru)
+                <LocalizedText text={"Kebijakan pembatalan (tab baru)"} />
               </Link>
             </div>
             {error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
               <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
             </p>}
-            {quote.is_sample_pricing && <p className="text-sm text-slate-700">Pengajuan belum tersedia sampai tarif paket ditetapkan.</p>}
+            {quote.is_sample_pricing && <p className="text-sm text-slate-700"><LocalizedText text={"Pengajuan belum tersedia sampai tarif paket ditetapkan."} /></p>}
             <button type="submit" disabled={busy || quote.is_sample_pricing}
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 py-2 text-sm font-extrabold text-white hover:bg-[#255b70] disabled:opacity-55">
-              {busy ? "Mengirim pengajuan…" : "Kirim pengajuan"}
+              <LocalizedText text={busy ? "Mengirim pengajuan…" : "Kirim pengajuan"} />
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
             {contact && <a href={contact} target="_blank" rel="noopener noreferrer"
               className="flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-[#255b70] hover:underline">
-              <MessageCircle size={16} aria-hidden="true" /> Tanya lewat WhatsApp
+              <MessageCircle size={16} aria-hidden="true" />{" "}<LocalizedText text={"Tanya lewat WhatsApp"} />
             </a>}
           </section>
         </form>

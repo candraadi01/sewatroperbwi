@@ -50,7 +50,7 @@ export const translations = {
     benefit_3_copy: "Kawah, savana, hutan, dan pantai",
     benefit_4_title: "Bantuan pemesanan",
     benefit_4_copy: "Koordinasi langsung dengan Admin",
-    section_fleet_title: "Paket Wisata Jeep Trooper",
+    section_fleet_title: "Sewa Jeep Trooper Banyuwangi",
     section_fleet_desc: "Jelajahi kawah, savana, dan pantai Banyuwangi dengan Jeep Trooper 4×4. Pilih paket sesuai rute dan durasi perjalanan Anda.",
     section_fleet_all: "Lihat semua paket",
     no_packages: "Belum ada paket yang bisa ditampilkan saat ini.",

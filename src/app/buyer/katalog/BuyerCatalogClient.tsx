@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedOption, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState, useMemo, useEffect } from "react";
 import {
   Search,
@@ -127,7 +128,7 @@ export function BuyerCatalogClient({
           Katalog Tour &amp; Sewa Jeep
         </span>
         <h1 className="text-2xl sm:text-3xl font-black text-[#192127] tracking-tight">
-          Katalog Jeep Trooper
+          <LocalizedText text={"Katalog Jeep Trooper"} />
         </h1>
         <p className="mt-1.5 text-xs sm:text-sm text-[#52606b] max-w-3xl leading-relaxed">
           Temukan armada &amp; paket jeep trooper 4x4 terbaik di Banyuwangi untuk liburan impian Anda. Cari, bandingkan spesifikasi, dan langsung booking.
@@ -142,7 +143,7 @@ export function BuyerCatalogClient({
             <MapPin size={20} className="text-[#8a510b] dark:text-[#f4bd42] shrink-0" />
             <div className="min-w-0 flex-1">
               <label className="block text-[11px] font-bold text-[#73848e] dark:text-neutral-400 uppercase tracking-wider mb-0.5">
-                Destinasi
+                <LocalizedText text={"Destinasi"} />
               </label>
               <select
                 value={selectedDestination}
@@ -163,7 +164,7 @@ export function BuyerCatalogClient({
             <CalendarDays size={20} className="text-[#8a510b] dark:text-[#f4bd42] shrink-0" />
             <div className="min-w-0 flex-1">
               <label className="block text-[11px] font-bold text-[#73848e] dark:text-neutral-400 uppercase tracking-wider mb-0.5">
-                Tanggal Sewa
+                <LocalizedText text={"Tanggal Sewa"} />
               </label>
               <input
                 type="date"
@@ -190,14 +191,14 @@ export function BuyerCatalogClient({
             <Users size={20} className="text-[#8a510b] dark:text-[#f4bd42] shrink-0" />
             <div className="min-w-0 flex-1">
               <label className="block text-[11px] font-bold text-[#73848e] dark:text-neutral-400 uppercase tracking-wider mb-0.5">
-                Jumlah Peserta
+                <LocalizedText text={"Jumlah Peserta"} />
               </label>
               <select
                 value={selectedPassengers}
                 onChange={(e) => setSelectedPassengers(e.target.value ? Number(e.target.value) : "")}
                 className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#192127] dark:text-neutral-100 focus:outline-hidden cursor-pointer"
               >
-                <option value="">Semua Jumlah Peserta</option>
+                <LocalizedOption value="" label={"Semua Jumlah Peserta"} />
                 {Array.from({ length: 8 }, (_, i) => i + 1).map((num) => (
                   <option key={num} value={num} className="dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200">
                     {num === 8 ? "8+" : num} peserta
@@ -214,7 +215,7 @@ export function BuyerCatalogClient({
                 size={16}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8e9da5] dark:text-neutral-500 pointer-events-none"
               />
-              <input
+              <LocalizedInput
                 type="text"
                 placeholder="Cari armada..."
                 value={searchQuery}
@@ -236,7 +237,7 @@ export function BuyerCatalogClient({
               className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-xl bg-[#f4bd42] hover:bg-[#ffd276] text-[#151510] font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer shrink-0"
             >
               <Search size={15} />
-              <span>Cari</span>
+              <span><LocalizedText text={"Cari"} /></span>
             </button>
           </div>
         </div>
@@ -244,15 +245,15 @@ export function BuyerCatalogClient({
         {/* Baris Tambahan: Urutkan */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#f0f4f6] dark:border-neutral-800 text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-[#52606b] dark:text-neutral-400">Urutkan:</span>
+            <span className="font-bold text-[#52606b] dark:text-neutral-400"><LocalizedText text={"Urutkan:"} /></span>
             <select
               value={selectedSort}
               onChange={(e) => setSelectedSort(e.target.value as "popular" | "price_asc" | "price_desc")}
               className="px-2.5 py-1.5 rounded-lg border border-[#dbe0e4] dark:border-neutral-700 bg-white dark:bg-neutral-900 font-bold text-[#192127] dark:text-neutral-100 focus:outline-hidden cursor-pointer"
             >
-              <option value="popular">Paling Populer</option>
-              <option value="price_asc">Harga Terendah</option>
-              <option value="price_desc">Harga Tertinggi</option>
+              <LocalizedOption value="popular" label={"Paling Populer"} />
+              <LocalizedOption value="price_asc" label={"Harga Terendah"} />
+              <LocalizedOption value="price_desc" label={"Harga Tertinggi"} />
             </select>
           </div>
 
@@ -263,7 +264,7 @@ export function BuyerCatalogClient({
               className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-rose-400 hover:underline cursor-pointer"
             >
               <RotateCcw size={12} />
-              <span>Reset Semua Filter</span>
+              <span><LocalizedText text={"Reset Semua Filter"} /></span>
             </button>
           )}
         </div>
@@ -273,7 +274,7 @@ export function BuyerCatalogClient({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <p className="text-xs sm:text-sm font-bold text-[#52606b]">
-            Menampilkan <strong className="text-[#8a510b]">{filteredProducts.length}</strong> armada &amp; paket Jeep Trooper
+            <LocalizedText text={"Menampilkan"} />{" "}<strong className="text-[#8a510b]">{filteredProducts.length}</strong> armada &amp; paket Jeep Trooper
           </p>
           {hasActiveFilter && (
             <button
@@ -282,7 +283,7 @@ export function BuyerCatalogClient({
               className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:underline cursor-pointer ml-2"
             >
               <RotateCcw size={12} />
-              <span>Reset Filter</span>
+              <span><LocalizedText text={"Reset Filter"} /></span>
             </button>
           )}
         </div>
@@ -294,7 +295,7 @@ export function BuyerCatalogClient({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#dbe0e4] bg-white hover:bg-[#faefd9] text-xs font-bold text-[#8a510b] shadow-2xs transition cursor-pointer"
         >
           <Map size={14} />
-          <span>{showMap ? "Sembunyikan Peta" : "Tampilkan Peta"}</span>
+          <span><LocalizedText text={showMap ? "Sembunyikan Peta" : "Tampilkan Peta"} /></span>
         </button>
       </div>
 
@@ -331,17 +332,17 @@ export function BuyerCatalogClient({
             <Car size={26} />
           </div>
           <h3 className="font-extrabold text-base text-[#192127]">
-            Tidak Ada Armada atau Paket yang Cocok
+            <LocalizedText text={"Tidak Ada Armada atau Paket yang Cocok"} />
           </h3>
           <p className="text-xs text-[#52606b] mt-1 max-w-sm mx-auto">
-            Coba ubah kata kunci pencarian atau pilih destinasi lain untuk menemukan pilihan Jeep Trooper.
+            <LocalizedText text={"Coba ubah kata kunci pencarian atau pilih destinasi lain untuk menemukan pilihan Jeep Trooper."} />
           </p>
           <button
             type="button"
             onClick={handleResetFilters}
             className="mt-4 px-4 py-2 rounded-xl bg-[#f4bd42] text-[#151510] text-xs font-extrabold hover:bg-[#ffd276] transition cursor-pointer"
           >
-            Tampilkan Semua Armada
+            <LocalizedText text={"Tampilkan Semua Armada"} />
           </button>
         </div>
       )}

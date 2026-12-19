@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
@@ -91,7 +92,7 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
         </div>
         {article.featured && (
           <div className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full">
-            ★ Utama
+            <LocalizedText text={"★ Utama"} />
           </div>
         )}
       </div>
@@ -124,7 +125,7 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
           </span>
           <span className="flex items-center gap-1">
             <Clock className="w-3 h-3" />
-            {article.readTime} mnt
+            {article.readTime}{" "}<LocalizedText text={"mnt"} />
           </span>
         </div>
 
@@ -135,7 +136,7 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
             className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            Edit
+            <LocalizedText text={"Edit"} />
           </Link>
           {article.status === "tayang" && <Link
             href={`/artikel/${article.slug}`}
@@ -144,14 +145,14 @@ function ArticleCard({ article, onDelete }: { article: Article; onDelete: (id: s
             className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
           >
             <Globe className="w-3.5 h-3.5" />
-            Web
+            <LocalizedText text={"Web"} />
           </Link>}
           <button
             onClick={() => onDelete(article.id, article.title)}
             className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Hapus
+            <LocalizedText text={"Hapus"} />
           </button>
         </div>
       </div>
@@ -170,14 +171,14 @@ function EmptyState({ filter, q }: { filter: FilterStatus; q: string }) {
         {q ? `Tidak ada artikel yang cocok dengan "${q}"` : `Belum ada artikel ${filter !== "semua" ? `berstatus ${filter}` : ""}`}
       </p>
       {filter === "semua" && !q && (
-        <p className="text-gray-400 text-sm mt-1">Mulai tulis artikel pertama Anda</p>
+        <p className="text-gray-400 text-sm mt-1"><LocalizedText text={"Mulai tulis artikel pertama Anda"} /></p>
       )}
       <Link
         href="/admin/artikel/baru"
         className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700"
       >
         <PlusCircle className="w-4 h-4" />
-        Buat Artikel
+        <LocalizedText text={"Buat Artikel"} />
       </Link>
     </div>
   );
@@ -277,11 +278,11 @@ export default function ArtikelCMSClient() {
         <div className="mb-6 flex flex-col items-start gap-3 sm:mb-8 sm:flex-row sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-teal-600 uppercase tracking-widest mb-1">
-              CONTENT WORKSPACE
+              <LocalizedText text={"CONTENT WORKSPACE"} />
             </p>
-            <h1 className="text-3xl font-extrabold text-gray-900">Article CMS</h1>
+            <h1 className="text-3xl font-extrabold text-gray-900"><LocalizedText text={"Article CMS"} /></h1>
             <p className="text-gray-500 mt-1 text-sm">
-              Tulis, jadwalkan, optimalkan SEO, dan kelola artikel wisata dari satu tempat.
+              <LocalizedText text={"Tulis, jadwalkan, optimalkan SEO, dan kelola artikel wisata dari satu tempat."} />
             </p>
           </div>
           <Link
@@ -289,7 +290,7 @@ export default function ArtikelCMSClient() {
             className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
           >
             <PlusCircle className="size-4 shrink-0" aria-hidden="true" />
-            Buat Artikel
+            <LocalizedText text={"Buat Artikel"} />
           </Link>
         </div>
 
@@ -321,12 +322,12 @@ export default function ArtikelCMSClient() {
         {/* Library header + search */}
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Pustaka artikel</h2>
-            <p className="text-sm text-gray-500">{counts[filter]} artikel ditemukan</p>
+            <h2 className="text-lg font-bold text-gray-900"><LocalizedText text={"Pustaka artikel"} /></h2>
+            <p className="text-sm text-gray-500">{counts[filter]}{" "}<LocalizedText text={"artikel ditemukan"} /></p>
           </div>
           <div className="relative w-full sm:w-64 sm:shrink-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-            <input
+            <LocalizedInput
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}

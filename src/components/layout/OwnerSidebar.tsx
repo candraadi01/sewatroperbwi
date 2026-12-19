@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { PortalBottomNav } from "./PortalBottomNav";
 import Link from "next/link";
@@ -75,7 +76,7 @@ export function OwnerSidebar({ user }: { user?: OwnerUser }) {
         aria-label="Navigasi Pemilik"
       >
         <p className="px-3 mb-2.5 text-[11px] font-bold text-[#8e9da5] dark:text-neutral-500 uppercase tracking-wider">
-          Menu Utama Mitra
+          <LocalizedText text={"Menu Utama Mitra"} />
         </p>
         <ul className="space-y-1">
           {ownerNavItems.map((item) => {
@@ -115,7 +116,7 @@ export function OwnerSidebar({ user }: { user?: OwnerUser }) {
           className="flex items-center justify-center gap-2 w-full py-3 px-4 bg-[#327691] hover:bg-[#2c6881] text-white font-bold text-sm rounded-2xl shadow-xs transition cursor-pointer"
         >
           <Search size={16} />
-          <span>Jelajahi Tour & Sewa</span>
+          <span><LocalizedText text={"Jelajahi Tour & Sewa"} /></span>
         </Link>
 
         <form action="/auth/signout" method="POST">
@@ -124,7 +125,7 @@ export function OwnerSidebar({ user }: { user?: OwnerUser }) {
             className="flex items-center justify-center gap-2 w-full py-3 px-4 bg-[#fff1f2] dark:bg-rose-950/20 hover:bg-[#ffe4e6] dark:hover:bg-rose-950/40 text-[#e11d48] dark:text-rose-400 font-bold text-sm rounded-2xl border border-rose-200 dark:border-rose-900/50 transition cursor-pointer"
           >
             <LogOut size={16} />
-            <span>Keluar</span>
+            <span><LocalizedText text={"Keluar"} /></span>
           </button>
         </form>
       </div>

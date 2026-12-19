@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Urbanist, Inter } from "next/font/google";
 import "./globals.css";
@@ -78,7 +79,7 @@ export default function RootLayout({
         <LanguageProvider>
           {/* Skip link for keyboard navigation */}
           <a href="#main-content" className="skip-link">
-            Langsung ke konten utama
+            <LocalizedText text={"Langsung ke konten utama"} />
           </a>
           {children}
         </LanguageProvider>

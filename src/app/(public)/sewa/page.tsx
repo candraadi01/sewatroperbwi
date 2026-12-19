@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import styles from "@/components/landing/cinematic.module.css";
 import Link from "next/link";
 import { getProducts } from "@/lib/services/catalog";
@@ -92,13 +93,13 @@ export default async function Catalog({
         {/* Header Section */}
         <div className="max-w-3xl">
           <span className="inline-block px-3 py-1 bg-[var(--gold-wash)] text-[color:var(--gold)] rounded-full text-xs font-bold uppercase tracking-wider mb-2">
-            Katalog Tour & Sewa Jeep
+            <LocalizedText text={"Katalog Tour & Sewa Jeep"} />
           </span>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[color:var(--ink)] tracking-tight">
-            Pilihan Paket Tour & Rental Jeep Trooper Banyuwangi
+            <LocalizedText text={"Pilihan Paket Tour & Rental Jeep Trooper Banyuwangi"} />
           </h1>
           <p className="mt-3 text-[color:var(--mist)] text-xs sm:text-sm md:text-base leading-relaxed">
-            Pilih paket sesuai rute, durasi, dan kapasitas perjalanan Anda.
+            <LocalizedText text={"Pilih paket sesuai rute, durasi, dan kapasitas perjalanan Anda."} />
           </p>
 
         </div>
@@ -113,28 +114,28 @@ export default async function Catalog({
             initialPassengers={peserta ? String(peserta) : ""}
           />
         </div>
-        {params.date && !date && <p role="alert" className="mt-3 text-sm">Pilih tanggal keberangkatan yang berlaku.</p>}
+        {params.date && !date && <p role="alert" className="mt-3 text-sm"><LocalizedText text={"Pilih tanggal keberangkatan yang berlaku."} /></p>}
 
         {/* Filter Count & Reset */}
         <div className="my-6 flex flex-wrap justify-between items-center gap-3 text-xs text-[color:var(--mist)]">
           <div className="flex items-center gap-2 flex-wrap">
-            {peserta > 0 && <span className="rounded-md bg-[var(--raised)] px-2 py-1">{peserta} peserta</span>}
+            {peserta > 0 && <span className="rounded-md bg-[var(--raised)] px-2 py-1">{peserta}{" "}<LocalizedText text={"peserta"} /></span>}
             <p className="font-semibold text-[color:var(--ink)]">
-              Ditemukan <span className="text-[color:var(--gold)] font-bold">{products.length}</span> pilihan paket tour Jeep
+              <LocalizedText text={"Ditemukan"} />{" "}<span className="text-[color:var(--gold)] font-bold">{products.length}</span>{" "}<LocalizedText text={"pilihan paket tour Jeep"} />
             </p>
             {kategori && (
               <span className="px-2 py-0.5 bg-[var(--gold-wash)] text-[color:var(--gold)] rounded-md font-medium text-[11px]">
-                Kategori: {kategori}
+                <LocalizedText text={"Kategori:"} />{" "}{kategori}
               </span>
             )}
             {destinasi && (
               <span className="px-2 py-0.5 bg-[#15342b] text-emerald-300 rounded-md font-medium text-[11px]">
-              Destinasi: {destinations.find(({ queryParam }) => queryParam === destinasi)?.name ?? destinasi}
+              <LocalizedText text={"Destinasi:"} />{" "}{destinations.find(({ queryParam }) => queryParam === destinasi)?.name ?? destinasi}
               </span>
             )}
             {durasi && (
               <span className="px-2 py-0.5 bg-[#3a2e19] text-amber-200 rounded-md font-medium text-[11px]">
-                Durasi: {durasi}
+                <LocalizedText text={"Durasi:"} />{" "}{durasi}
               </span>
             )}
             {q && (
@@ -145,7 +146,7 @@ export default async function Catalog({
           </div>
           {isSearchFiltered && (
             <Link href="/sewa" className="text-[color:var(--gold)] hover:underline font-bold flex items-center gap-1">
-              ✕ Tampilkan Semua Paket
+              <LocalizedText text={"✕ Tampilkan Semua Paket"} />
             </Link>
           )}
         </div>
@@ -158,10 +159,10 @@ export default async function Catalog({
         ) : (
           <div className="bg-[var(--surface)] rounded-2xl p-12 text-center border border-[var(--line)]">
             <h2 className="text-lg font-bold text-[color:var(--ink)]">
-              {unavailable ? "Ketersediaan belum dapat diperiksa. Coba lagi sebentar." : date && candidates.length ? "Belum ada jadwal yang bisa diajukan pada tanggal ini." : "Belum ada paket yang sesuai dengan pencarian."}
+              <LocalizedText text={unavailable ? "Ketersediaan belum dapat diperiksa. Coba lagi sebentar." : date && candidates.length ? "Belum ada jadwal yang bisa diajukan pada tanggal ini." : "Belum ada paket yang sesuai dengan pencarian."} />
             </h2>
             <p className="mt-2 text-xs text-[color:var(--mist)]">
-              {date && candidates.length ? "Coba pilihan tanggal lain." : "Coba ubah destinasi, jumlah peserta, atau filter lainnya."}
+              <LocalizedText text={date && candidates.length ? "Coba pilihan tanggal lain." : "Coba ubah destinasi, jumlah peserta, atau filter lainnya."} />
             </p>
             {alternativeDates.length > 0 && <div className="mt-4 flex flex-wrap justify-center gap-2">
               {alternativeDates.map((day) => {
@@ -177,7 +178,7 @@ export default async function Catalog({
               href="/sewa"
               className="mt-4 inline-block px-4 py-2 bg-[var(--gold)] text-[color:var(--on-gold)] text-xs font-bold rounded-xl hover:bg-[var(--gold-hover)] transition"
             >
-              Lihat Semua Paket
+              <LocalizedText text={"Lihat Semua Paket"} />
             </Link>
           </div>
         )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -129,7 +130,7 @@ export function OrderActions({
                 : "bg-[#327691] hover:bg-[#263b46] text-white"
             }`}
           >
-            <span>✓ Setujui</span>
+            <span><LocalizedText text={"✓ Setujui"} /></span>
           </button>
           <button
             type="button"
@@ -140,7 +141,7 @@ export function OrderActions({
                 : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
             }`}
           >
-            <span>✕ Tolak</span>
+            <span><LocalizedText text={"✕ Tolak"} /></span>
           </button>
         </div>
 
@@ -151,9 +152,9 @@ export function OrderActions({
           >
             <div>
               <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-200 uppercase tracking-wider mb-1">
-                Catatan untuk Buyer (Opsional)
+                <LocalizedText text={"Catatan untuk Buyer (Opsional)"} />
               </label>
-              <input
+              <LocalizedInput
                 name="note"
                 maxLength={1000}
                 placeholder="Armada ready & driver siap tepat waktu."
@@ -163,7 +164,7 @@ export function OrderActions({
 
             <div>
               <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-200 uppercase tracking-wider mb-1">
-                Batas Waktu Pembayaran (Jam)
+                <LocalizedText text={"Batas Waktu Pembayaran (Jam)"} />
               </label>
               <input
                 name="expiresHours"
@@ -190,10 +191,10 @@ export function OrderActions({
               {busy ? (
                 <>
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Menyetujui…</span>
+                  <span><LocalizedText text={"Menyetujui…"} /></span>
                 </>
               ) : (
-                <span>Setujui pesanan</span>
+                <span><LocalizedText text={"Setujui pesanan"} /></span>
               )}
             </button>
           </form>
@@ -206,9 +207,9 @@ export function OrderActions({
           >
             <div>
               <label className="block text-[11px] font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider mb-1">
-                Alasan Penolakan (Wajib)
+                <LocalizedText text={"Alasan Penolakan (Wajib)"} />
               </label>
-              <input
+              <LocalizedInput
                 name="reason"
                 required
                 maxLength={1000}
@@ -228,7 +229,7 @@ export function OrderActions({
               disabled={busy}
               className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-xs transition cursor-pointer disabled:opacity-50 min-h-[44px] flex items-center justify-center gap-1.5"
             >
-              {busy ? "Menolak…" : "Konfirmasi Penolakan"}
+              <LocalizedText text={busy ? "Menolak…" : "Konfirmasi Penolakan"} />
             </button>
           </form>
         )}
@@ -245,7 +246,7 @@ export function OrderActions({
           onClick={() => setMode(mode === "reject" ? "status" : "reject")}
           type="button"
         >
-          Batalkan persetujuan
+          <LocalizedText text={"Batalkan persetujuan"} />
         </button>
         {mode === "reject" && (
           <form
@@ -253,7 +254,7 @@ export function OrderActions({
             className="space-y-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg p-3"
           >
             <label className="admin-field">
-              Alasan pembatalan
+              <LocalizedText text={"Alasan pembatalan"} />
               <input name="reason" required maxLength={1000} />
             </label>
             {error && (
@@ -265,7 +266,7 @@ export function OrderActions({
               className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium w-full hover:bg-red-700 transition-colors cursor-pointer"
               disabled={busy}
             >
-              {busy ? "Membatalkan…" : "Konfirmasi Pembatalan"}
+              <LocalizedText text={busy ? "Membatalkan…" : "Konfirmasi Pembatalan"} />
             </button>
           </form>
         )}
@@ -280,7 +281,7 @@ export function OrderActions({
     <div className="space-y-3">
       <form onSubmit={change} className="space-y-3">
         <label className="admin-field">
-          Tindakan
+          <LocalizedText text={"Tindakan"} />
           <select name="status">
             {next[status].map((n) => (
               <option key={n.value} value={n.value}>
@@ -290,7 +291,7 @@ export function OrderActions({
           </select>
         </label>
         <label className="admin-field">
-          Alasan / catatan untuk riwayat buyer
+          <LocalizedText text={"Alasan / catatan untuk riwayat buyer"} />
           <input name="reason" maxLength={1000} required />
         </label>
         {error && (
@@ -299,7 +300,7 @@ export function OrderActions({
           </p>
         )}
         <button className="action-link cursor-pointer" disabled={busy}>
-          {busy ? "Menyimpan…" : "Simpan status"}
+          <LocalizedText text={busy ? "Menyimpan…" : "Simpan status"} />
         </button>
       </form>
     </div>

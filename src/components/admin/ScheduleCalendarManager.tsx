@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState, useEffect, useEffectEvent, type FormEvent } from "react";
 import { TimeListEditor } from "./TimeListEditor";
 import {
@@ -318,15 +319,15 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
 
   return (
     <div className="space-y-4 font-sans">
-      <h2 className="text-lg font-bold">Kalender {packageName}</h2>
+      <h2 className="text-lg font-bold"><LocalizedText text={"Kalender"} />{" "}{packageName}</h2>
       <details className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900 sm:p-4">
-        <summary className="min-h-9 cursor-pointer text-sm font-semibold">Atur beberapa tanggal sekaligus</summary>
+        <summary className="min-h-9 cursor-pointer text-sm font-semibold"><LocalizedText text={"Atur beberapa tanggal sekaligus"} /></summary>
       <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-[#e4ebef] dark:border-neutral-800 p-3 sm:p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-neutral-200 flex items-center gap-1.5">
               <Zap size={14} className="text-[#327691]" />
-              Aksi Cepat Penjadwalan:
+              <LocalizedText text={"Aksi Cepat Penjadwalan:"} />
             </span>
           </div>
 
@@ -345,7 +346,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               }`}
             >
               {isMultiSelectMode ? <CheckSquare size={13} /> : <Square size={13} />}
-              <span>{isMultiSelectMode ? "Pilih Banyak: ON" : "Pilih Banyak"}</span>
+              <span><LocalizedText text={isMultiSelectMode ? "Pilih Banyak: ON" : "Pilih Banyak"} /></span>
             </button>
 
             {/* Toggle Rentang Tanggal */}
@@ -355,7 +356,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-neutral-800 border border-slate-200 text-slate-700 dark:text-neutral-200 text-xs font-bold transition cursor-pointer"
             >
               <SlidersHorizontal size={13} className="text-[#327691]" />
-              <span>Rentang Tanggal</span>
+              <span><LocalizedText text={"Rentang Tanggal"} /></span>
             </button>
           </div>
         </div>
@@ -369,7 +370,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
           >
             <Lock size={11} />
-            <span>Tutup Semua Weekend</span>
+            <span><LocalizedText text={"Tutup Semua Weekend"} /></span>
           </button>
 
           <button
@@ -379,7 +380,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
           >
             <Unlock size={11} />
-            <span>Buka Semua Weekend</span>
+            <span><LocalizedText text={"Buka Semua Weekend"} /></span>
           </button>
 
           <button
@@ -389,7 +390,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[#245265] text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
           >
             <CheckCircle2 size={11} />
-            <span>Buka pengajuan sebulan</span>
+            <span><LocalizedText text={"Buka pengajuan sebulan"} /></span>
           </button>
         </div>
 
@@ -399,7 +400,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 items-end">
               <div>
                 <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
-                  Dari Tanggal:
+                  <LocalizedText text={"Dari Tanggal:"} />
                 </label>
                 <input
                   type="date"
@@ -411,7 +412,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
 
               <div>
                 <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
-                  Sampai Tanggal:
+                  <LocalizedText text={"Sampai Tanggal:"} />
                 </label>
                 <input
                   type="date"
@@ -423,9 +424,9 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
 
               <div className="sm:col-span-2">
                 <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
-                  Alasan Penutupan (Jika Ditutup):
+                  <LocalizedText text={"Alasan Penutupan (Jika Ditutup):"} />
                 </label>
-                <input
+                <LocalizedInput
                   type="text"
                   value={batchReason}
                   onChange={(e) => setBatchReason(e.target.value)}
@@ -443,7 +444,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5"
               >
                 <Lock size={12} />
-                <span>Tutup Rentang Ini</span>
+                <span><LocalizedText text={"Tutup Rentang Ini"} /></span>
               </button>
               <button
                 type="button"
@@ -452,7 +453,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5"
               >
                 <Unlock size={12} />
-                <span>Buka Rentang Ini</span>
+                <span><LocalizedText text={"Buka Rentang Ini"} /></span>
               </button>
             </div>
           </div>
@@ -467,7 +468,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               {selectedDates.length}
             </span>
             <span className="text-xs font-bold">
-              {selectedDates.length} Tanggal Dipilih
+              {selectedDates.length}{" "}<LocalizedText text={"Tanggal Dipilih"} />
             </span>
           </div>
 
@@ -479,7 +480,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition"
             >
               <Lock size={12} />
-              <span>Tutup Semua Terpilih</span>
+              <span><LocalizedText text={"Tutup Semua Terpilih"} /></span>
             </button>
 
             <button
@@ -489,7 +490,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition"
             >
               <Unlock size={12} />
-              <span>Buka Semua Terpilih</span>
+              <span><LocalizedText text={"Buka Semua Terpilih"} /></span>
             </button>
 
             <button
@@ -497,7 +498,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               onClick={() => setSelectedDates([])}
               className="px-2.5 py-1.5 rounded-xl bg-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-600"
             >
-              Batal
+              <LocalizedText text={"Batal"} />
             </button>
           </div>
         </div>
@@ -596,17 +597,17 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 onClick={goToday}
                 className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#e9f3f7] hover:bg-[#d5e9f1] text-[#327691] border border-[#cbe1ec] transition cursor-pointer"
               >
-                Hari Ini
+                <LocalizedText text={"Hari Ini"} />
               </button>
 
               <div className="hidden sm:flex items-center gap-2 text-[10.5px] font-bold">
                 <span className="flex items-center gap-1 text-emerald-700">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Buka
+                  <LocalizedText text={"Buka"} />
                 </span>
                 <span className="flex items-center gap-1 text-rose-600">
                   <span className="w-2 h-2 rounded-full bg-rose-500" />
-                  Tutup
+                  <LocalizedText text={"Tutup"} />
                 </span>
               </div>
             </div>
@@ -677,7 +678,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                           isChecked ? "bg-[#327691] text-white" : "border border-slate-300 bg-white"
                         }`}
                       >
-                        {isChecked ? "✓" : ""}
+                        <LocalizedText text={isChecked ? "✓" : ""} />
                       </span>
                     ) : !item ? null : isAvailable ? (
                       <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 shadow-2xs" />
@@ -693,7 +694,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                     {!item ? null : isAvailable ? (
                       <div>
                         <span className="text-[9px] sm:text-[10px] font-black text-emerald-700 block leading-tight">
-                          Buka
+                          <LocalizedText text={"Buka"} />
                         </span>
                         <span className="text-[8.5px] sm:text-[9px] font-semibold text-slate-400 hidden sm:block">
                           {max ? booked + "/" + max : booked + " unit"}
@@ -702,7 +703,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                     ) : (
                       <div>
                         <span className="text-[9px] sm:text-[10px] font-black text-rose-700 block leading-tight truncate">
-                          {item.blackoutId ? "Tutup" : "Penuh"}
+                          <LocalizedText text={item.blackoutId ? "Tutup" : "Penuh"} />
                         </span>
                       </div>
                     )}
@@ -728,15 +729,15 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
               })}
             </h3>
             <span className="font-mono text-[11px] text-slate-400 block">
-              Tanggal: {selectedDate}
+              <LocalizedText text={"Tanggal:"} />{" "}{selectedDate}
             </span>
           </div>
 
-          {scheduleData[selectedDate]?.globalBlackout && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Tanggal ini ditutup untuk semua paket. Perubahan pada paket ini tidak membatalkan penutupan tersebut.</p>}
+          {scheduleData[selectedDate]?.globalBlackout && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900"><LocalizedText text={"Tanggal ini ditutup untuk semua paket. Perubahan pada paket ini tidak membatalkan penutupan tersebut."} /></p>}
           {/* Toggle Buka / Tutup */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-800 dark:text-neutral-200 block">
-              Status Ketersediaan Tanggal Ini
+              <LocalizedText text={"Status Ketersediaan Tanggal Ini"} />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -749,7 +750,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 }`}
               >
                 <Unlock size={13} />
-                <span>Buka pengajuan</span>
+                <span><LocalizedText text={"Buka pengajuan"} /></span>
               </button>
 
               <button
@@ -762,7 +763,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 }`}
               >
                 <Lock size={13} />
-                <span>Tutup (Off)</span>
+                <span><LocalizedText text={"Tutup (Off)"} /></span>
               </button>
             </div>
           </div>
@@ -771,9 +772,9 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
           {!selectedStatus && (
             <div className="space-y-1 animate-fadeIn">
               <label className="text-[11px] font-bold text-slate-700 block">
-                Alasan Penutupan:
+                <LocalizedText text={"Alasan Penutupan:"} />
               </label>
-              <input
+              <LocalizedInput
                 type="text"
                 value={selectedReason}
                 onChange={(e) => setSelectedReason(e.target.value)}
@@ -787,13 +788,13 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-bold text-slate-700">
-                Batas kuota paket (unit)
+                <LocalizedText text={"Batas kuota paket (unit)"} />
               </label>
-              <span className="text-[10px] text-slate-500">Opsional</span>
+              <span className="text-[10px] text-slate-500"><LocalizedText text={"Opsional"} /></span>
             </div>
             <div className="flex items-center gap-2">
               <Car size={15} className="text-[#327691]" />
-              <input
+              <LocalizedInput
                 type="number"
                 min={1}
                 max={50}
@@ -814,11 +815,11 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             className="w-full py-2.5 rounded-xl bg-[#327691] hover:bg-[#263b46] text-white text-xs sm:text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {saving ? (
-              <span>Menyimpan...</span>
+              <span><LocalizedText text={"Menyimpan..."} /></span>
             ) : (
               <>
                 <Save size={14} />
-                <span>Simpan jadwal paket</span>
+                <span><LocalizedText text={"Simpan jadwal paket"} /></span>
               </>
             )}
           </button>
@@ -828,7 +829,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
             <form onSubmit={handleSaveDepartureTime} className="space-y-2.5 border-t border-slate-100 pt-3">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex items-center gap-1">
                 <Clock size={13} className="text-[#327691]" />
-                Jam Keberangkatan Katalog:
+                <LocalizedText text={"Jam Keberangkatan Katalog:"} />
               </span>
               <TimeListEditor name="departureTimes" initialValue={defaultStartTime || "08:00"} compact />
               <button
@@ -837,7 +838,7 @@ export function ScheduleCalendarManager({ packageId: selectedCatalogId, packageN
                 className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-800 px-3 text-sm font-bold text-white hover:bg-slate-900 disabled:opacity-50"
               >
                 <Check size={13} />
-                <span>Simpan Jam Katalog</span>
+                <span><LocalizedText text={"Simpan Jam Katalog"} /></span>
               </button>
             </form>
           )}

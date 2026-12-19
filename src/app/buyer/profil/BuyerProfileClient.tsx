@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -126,10 +127,10 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
       {/* Header */}
       <div className="pb-4 border-b border-[#e4ebef] dark:border-neutral-800">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[#263b46] dark:text-neutral-100 tracking-tight">
-          {admin ? "Profil Admin" : "Profil Akun Pelanggan"}
+          <LocalizedText text={admin ? "Profil Admin" : "Profil Akun Pelanggan"} />
         </h1>
         <p className="text-xs sm:text-sm text-[#73848e] dark:text-neutral-400 mt-1">
-          {admin ? "Kelola nama, nomor kontak, dan foto profil Anda." : "Kelola data diri, nomor kontak penjemputan, dan foto profil Anda."}
+          <LocalizedText text={admin ? "Kelola nama, nomor kontak, dan foto profil Anda." : "Kelola data diri, nomor kontak penjemputan, dan foto profil Anda."} />
         </p>
       </div>
 
@@ -153,7 +154,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
         {/* Section 1: Foto Profil & Avatar */}
         <div>
           <label className="block text-xs font-bold text-[#263b46] dark:text-neutral-300 uppercase tracking-wider mb-3">
-            Foto Profil
+            <LocalizedText text={"Foto Profil"} />
           </label>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
@@ -206,7 +207,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
                   className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-neutral-200 text-xs font-bold border border-slate-200 dark:border-neutral-700 transition cursor-pointer flex items-center gap-1.5"
                 >
                   <Camera size={14} className="text-[#327691]" />
-                  <span>Pilih Foto Baru</span>
+                  <span><LocalizedText text={"Pilih Foto Baru"} /></span>
                 </button>
 
                 {avatarUrl && (
@@ -216,7 +217,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
                     className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-bold border border-rose-200 dark:border-rose-900 transition cursor-pointer flex items-center gap-1.5"
                   >
                     <Trash2 size={13} />
-                    <span>Hapus Foto</span>
+                    <span><LocalizedText text={"Hapus Foto"} /></span>
                   </button>
                 )}
               </div>
@@ -224,7 +225,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
               {/* Preset Avatar Cepat */}
               <div>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-neutral-400 block mb-1.5">
-                  Atau pilih avatar petualang:
+                  <LocalizedText text={"Atau pilih avatar petualang:"} />
                 </span>
                 <div className="flex items-center gap-2 flex-wrap">
                   {PRESET_AVATARS.map((p) => (
@@ -249,11 +250,11 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
           {/* Nama Lengkap */}
           <div>
             <label htmlFor="profile-fullName" className="block text-xs font-bold text-[#263b46] dark:text-neutral-300 uppercase tracking-wider mb-1.5">
-              Nama Lengkap *
+              <LocalizedText text={"Nama Lengkap *"} />
             </label>
             <div className="relative">
               <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b9ba5]" />
-              <input
+              <LocalizedInput
                 id="profile-fullName"
                 type="text"
                 required
@@ -266,18 +267,18 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
               />
             </div>
             <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1">
-              Nama ini akan dicantumkan pada pesanan dan nota pembayaran.
+              <LocalizedText text={"Nama ini akan dicantumkan pada pesanan dan nota pembayaran."} />
             </p>
           </div>
 
           {/* Nomor WhatsApp */}
           <div>
             <label htmlFor="profile-phone" className="block text-xs font-bold text-[#263b46] dark:text-neutral-300 uppercase tracking-wider mb-1.5">
-              Nomor WhatsApp / HP
+              <LocalizedText text={"Nomor WhatsApp / HP"} />
             </label>
             <div className="relative">
               <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b9ba5]" />
-              <input
+              <LocalizedInput
                 id="profile-phone"
                 type="tel"
                 maxLength={20}
@@ -288,7 +289,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
               />
             </div>
             <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1">
-              Nomor aktif digunakan driver untuk konfirmasi penjemputan dan koordinasi trip.
+              <LocalizedText text={"Nomor aktif digunakan driver untuk konfirmasi penjemputan dan koordinasi trip."} />
             </p>
           </div>
 
@@ -296,10 +297,10 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="profile-email" className="block text-xs font-bold text-[#263b46] dark:text-neutral-300 uppercase tracking-wider">
-                Alamat Email Akun
+                <LocalizedText text={"Alamat Email Akun"} />
               </label>
               <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                Email Utama
+                <LocalizedText text={"Email Utama"} />
               </span>
             </div>
             <div className="relative">
@@ -313,7 +314,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
               />
             </div>
             <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1">
-              Email akun terdaftar secara aman dan digunakan untuk pengiriman invoice serta tiket trip.
+              <LocalizedText text={"Email akun terdaftar secara aman dan digunakan untuk pengiriman invoice serta tiket trip."} />
             </p>
           </div>
         </div>
@@ -321,7 +322,7 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
         {/* Section 3: Tombol Simpan Perubahan */}
         <div className="pt-4 border-t border-slate-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs text-slate-400 dark:text-neutral-500 order-2 sm:order-1">
-            Perubahan data diri akan otomatis tersinkronisasi ke seluruh layanan.
+            <LocalizedText text={"Perubahan data diri akan otomatis tersinkronisasi ke seluruh layanan."} />
           </p>
 
           <button
@@ -332,12 +333,12 @@ export function BuyerProfileClient({ user, admin = false }: BuyerProfileClientPr
             {saving ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                <span>Menyimpan...</span>
+                <span><LocalizedText text={"Menyimpan..."} /></span>
               </>
             ) : (
               <>
                 <Save size={15} />
-                <span>Simpan Perubahan</span>
+                <span><LocalizedText text={"Simpan Perubahan"} /></span>
               </>
             )}
           </button>

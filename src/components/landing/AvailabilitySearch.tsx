@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, MapPin, Search, Users } from "lucide-react";
+import { interfacePhrase } from "@/lib/i18n/interface-phrases";
 import { useLanguage } from "@/lib/i18n/context";
 import type { DestinationItem } from "@/lib/services/destinations";
 import { HeroDatePicker } from "./HeroDatePicker";
@@ -52,7 +53,7 @@ export function AvailabilitySearch({
               {initialDestination && !destinations.some(({ queryParam }) => queryParam === initialDestination) && (
                 <option value={initialDestination}>{initialDestination}</option>
               )}
-              {destinations.map(({ id, queryParam, name }) => <option value={queryParam} key={id}>{name}</option>)}
+              {destinations.map(({ id, queryParam, name }) => <option value={queryParam} key={id}>{interfacePhrase(name,language) ?? name}</option>)}
             </select>
           </label>
         </div>
@@ -66,7 +67,7 @@ export function AvailabilitySearch({
         <div className={styles.searchField}>
           <Users size={20} aria-hidden="true" />
           <label>
-            <span>{language === "id" ? "Jumlah peserta" : "Party size"}</span>
+            <span>{interfacePhrase("Jumlah peserta", language) ?? "Jumlah peserta"}</span>
             <select value={passengers} onChange={(event) => setPassengers(event.target.value)}>
               <option value="">{t("search_select_count", "Pilih jumlah")}</option>
               {initialPassengers && !passengerOptions.includes(Number(initialPassengers)) &&
@@ -77,9 +78,9 @@ export function AvailabilitySearch({
             </select>
           </label>
         </div>
-        <button type="submit" className={styles.primary}><Search size={18} aria-hidden="true" /> {language === "id" ? "Cek ketersediaan" : t("search_submit", "Cari trip")}</button>
+        <button type="submit" className={styles.primary}><Search size={18} aria-hidden="true" /> {interfacePhrase("Cek ketersediaan", language) ?? "Cek ketersediaan"}</button>
       </form>
-      {searchError && <p role="alert" className="mt-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-950">{language === "id" ? "Pilih tanggal dan jumlah peserta." : "Select a date and party size."}</p>}
+      {searchError && <p role="alert" className="mt-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-950">{interfacePhrase("Pilih tanggal dan jumlah peserta.", language) ?? "Pilih tanggal dan jumlah peserta."}</p>}
     </>
   );
 }

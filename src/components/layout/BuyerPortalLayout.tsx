@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -125,7 +126,7 @@ export function BuyerPortalLayout({
         aria-label="Navigasi Pelanggan"
       >
         <p className="px-3 mb-2.5 text-[11px] font-bold text-[#8e9da5] dark:text-neutral-500 uppercase tracking-wider">
-          Menu Utama
+          <LocalizedText text={"Menu Utama"} />
         </p>
         <ul className="space-y-1">
           {menuItems.map((item) => {
@@ -161,7 +162,7 @@ export function BuyerPortalLayout({
         {(user.roles?.includes("admin") || user.roles?.includes("owner")) && (
           <div className="pt-4 mt-3 border-t border-[#f0f4f6] dark:border-neutral-800">
             <p className="px-3 mb-2 text-[11px] font-bold text-[#8e9da5] dark:text-neutral-500 uppercase tracking-wider">
-              Akses Pengelola
+              <LocalizedText text={"Akses Pengelola"} />
             </p>
             <ul className="space-y-1">
               {user.roles.includes("admin") && (
@@ -173,7 +174,7 @@ export function BuyerPortalLayout({
                       onClick={() => setMobileOpen(false)}
                     >
                       <Shield size={16} className="text-[#327691]" />
-                      <span>Dashboard Admin</span>
+                      <span><LocalizedText text={"Dashboard Admin"} /></span>
                     </Link>
                   </li>
                   <li>
@@ -183,7 +184,7 @@ export function BuyerPortalLayout({
                       onClick={() => setMobileOpen(false)}
                     >
                       <ShoppingBag size={16} className="text-[#327691]" />
-                      <span>Kelola Pesanan (Admin)</span>
+                      <span><LocalizedText text={"Kelola Pesanan (Admin)"} /></span>
                     </Link>
                   </li>
                 </>
@@ -197,7 +198,7 @@ export function BuyerPortalLayout({
                       onClick={() => setMobileOpen(false)}
                     >
                       <Car size={16} className="text-[#327691]" />
-                      <span>Portal Pemilik</span>
+                      <span><LocalizedText text={"Portal Pemilik"} /></span>
                     </Link>
                   </li>
                   <li>
@@ -207,7 +208,7 @@ export function BuyerPortalLayout({
                       onClick={() => setMobileOpen(false)}
                     >
                       <ShoppingBag size={16} className="text-[#327691]" />
-                      <span>Transaksi Armada</span>
+                      <span><LocalizedText text={"Transaksi Armada"} /></span>
                     </Link>
                   </li>
                 </>
@@ -225,7 +226,7 @@ export function BuyerPortalLayout({
           onClick={() => setMobileOpen(false)}
         >
           <Globe size={15} />
-          <span>Ke Beranda Website</span>
+          <span><LocalizedText text={"Ke Beranda Website"} /></span>
         </Link>
 
         <button

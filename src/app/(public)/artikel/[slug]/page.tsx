@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -51,7 +52,7 @@ export default async function Page({
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#327691] hover:underline"
           >
             <ArrowLeft size={16} />
-            <span>Kembali ke Semua Artikel</span>
+            <span><LocalizedText text={"Kembali ke Semua Artikel"} /></span>
           </Link>
         </div>
 
@@ -152,7 +153,7 @@ export default async function Page({
                 );
               })
             ) : (
-              <p className="text-neutral-500 italic">Konten artikel sedang disiapkan.</p>
+              <p className="text-neutral-500 italic"><LocalizedText text={"Konten artikel sedang disiapkan."} /></p>
             )}
           </div>
 
@@ -160,13 +161,13 @@ export default async function Page({
           <div className="mt-10 p-6 sm:p-8 rounded-2xl bg-[#f4f9fb] border border-[#d2e4ec] flex flex-col sm:flex-row items-center justify-between gap-5">
             <div>
               <span className="text-xs font-bold text-[#327691] uppercase tracking-wider">
-                Rencanakan Petualangan Anda
+                <LocalizedText text={"Rencanakan Petualangan Anda"} />
               </span>
               <h3 className="text-base sm:text-lg font-black text-[#263b46] mt-0.5">
-                Ingin Mengunjungi Destinasi Ini dengan Jeep Trooper?
+                <LocalizedText text={"Ingin Mengunjungi Destinasi Ini dengan Jeep Trooper?"} />
               </h3>
               <p className="text-xs text-[#53636d] mt-1 max-w-lg">
-                Pilih paket tour lengkap atau sewa harian dengan driver lokal berpengalaman rute Banyuwangi.
+                <LocalizedText text={"Pilih paket tour lengkap atau sewa harian dengan driver lokal berpengalaman rute Banyuwangi."} />
               </p>
             </div>
             <Link
@@ -174,7 +175,7 @@ export default async function Page({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#327691] hover:bg-[#2c6881] text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0"
             >
               <Compass size={16} />
-              <span>Lihat Paket Tour</span>
+              <span><LocalizedText text={"Lihat Paket Tour"} /></span>
             </Link>
           </div>
         </article>
@@ -183,7 +184,7 @@ export default async function Page({
         {relatedArticles.length > 0 && (
           <div className="mt-12 space-y-5">
             <h2 className="text-lg sm:text-xl font-extrabold text-[#263b46]">
-              Artikel Lainnya dari Kami
+              <LocalizedText text={"Artikel Lainnya dari Kami"} />
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {relatedArticles.map((rel) => (

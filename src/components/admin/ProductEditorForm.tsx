@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput, LocalizedOption, LocalizedTextarea } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -99,7 +100,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 rounded-md transition"
               >
                 <Eye size={12} />
-                <span>Lihat paket</span>
+                <span><LocalizedText text={"Lihat paket"} /></span>
                 <ExternalLink size={10} />
               </a>
             )}
@@ -124,11 +125,11 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
           <Image src={coverUrl || "/images/landing/tour-trooper-baluran-savana.jpg"} alt="" fill sizes="80px" className="object-cover" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#327691] dark:text-sky-300">Pratinjau katalog</p>
+          <p className="text-xs font-semibold text-[#327691] dark:text-sky-300"><LocalizedText text={"Pratinjau katalog"} /></p>
           <p className="line-clamp-2 font-bold text-slate-900 dark:text-neutral-100">{name || "Nama paket"}</p>
           {routeName.trim() && <p className="flex items-start gap-1.5 break-words text-xs text-slate-600 dark:text-neutral-300"><MapPin size={14} className="shrink-0 text-amber-700" aria-hidden="true" />{routeName.trim()}</p>}
           <p className="text-sm font-semibold text-slate-700 dark:text-neutral-200">{price > 0 ? formatIDR(price) + " / Jeep" : "Tarif belum diisi"}</p>
-          {bestSeller && <span className="inline-block rounded bg-red-700 px-2 py-0.5 text-xs font-bold text-white">Best Seller</span>}
+          {bestSeller && <span className="inline-block rounded bg-red-700 px-2 py-0.5 text-xs font-bold text-white"><LocalizedText text={"Best Seller"} /></span>}
         </div>
       </div>
 
@@ -181,12 +182,12 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
         <div data-editor-tab="info" hidden={activeTab !== "info"} className="space-y-4">
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm"><input type="checkbox" name="is_owner_approved" defaultChecked={Boolean(selected.is_owner_approved)} /> Harga dan layanan disetujui</label>
+              <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm"><input type="checkbox" name="is_owner_approved" defaultChecked={Boolean(selected.is_owner_approved)} />{" "}<LocalizedText text={"Harga dan layanan disetujui"} /></label>
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Nama Paket Wisata / Sewa Jeep <span className="text-rose-500">*</span>
+                  <LocalizedText text={"Nama Paket Wisata / Sewa Jeep"} />{" "}<span className="text-rose-500">*</span>
                 </label>
-                <input
+                <LocalizedInput
                   type="text"
                   name="name"
                   value={name}
@@ -196,19 +197,19 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 dark:text-neutral-100 outline-none focus:border-[#327691] focus:ring-1 focus:ring-[#327691] transition"
                 />
                 <span className="text-[11px] text-slate-500">
-                  Judul besar utama di halaman katalog dan pemesanan.
+                  <LocalizedText text={"Judul besar utama di halaman katalog dan pemesanan."} />
                 </span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Alamat Halaman / Slug URL <span className="text-rose-500">*</span>
+                  <LocalizedText text={"Alamat Halaman / Slug URL"} />{" "}<span className="text-rose-500">*</span>
                 </label>
                 <div className="flex items-center">
                   <span className="text-xs font-mono bg-slate-100 dark:bg-neutral-800 border border-r-0 border-slate-300 dark:border-neutral-700 px-3 py-2.5 rounded-l-xl text-slate-500">
-                    /sewa/
+                    <LocalizedText text={"/sewa/"} />
                   </span>
-                  <input
+                  <LocalizedInput
                     type="text"
                     name="slug"
                     value={slug}
@@ -218,42 +219,42 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                     className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-r-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                   />
                 </div>
-                <span className="text-[11px] text-slate-400">Hanya huruf kecil, angka, dan tanda minus (-).</span>
+                <span className="text-[11px] text-slate-400"><LocalizedText text={"Hanya huruf kecil, angka, dan tanda minus (-)."} /></span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Status Publikasi Produk
+                  <LocalizedText text={"Status Publikasi Produk"} />
                 </label>
                 <select
                   name="status"
                   defaultValue={String(selected.status || "draft")}
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 >
-                  <option value="active">Aktif</option>
-                  <option value="draft">Draf</option>
-                  <option value="inactive">Nonaktif</option>
-                  <option value="archived">Diarsipkan</option>
+                  <LocalizedOption value="active" label={"Aktif"} />
+                  <LocalizedOption value="draft" label={"Draf"} />
+                  <LocalizedOption value="inactive" label={"Nonaktif"} />
+                  <LocalizedOption value="archived" label={"Diarsipkan"} />
                 </select>
 
               </div>
 
               <label className="flex min-h-11 items-center gap-3 self-start rounded-xl border border-slate-200 px-3 text-sm font-semibold dark:border-neutral-700">
                 <input type="checkbox" name="is_best_seller" checked={bestSeller} onChange={(event) => setBestSeller(event.target.checked)} className="size-5" />
-                Tampilkan pita Best Seller
+                <LocalizedText text={"Tampilkan pita Best Seller"} />
               </label>
               {Boolean(selected.id) && <div className="md:col-span-2">
                 <Link href={`/admin/warna-armada?kind=${selected.fleet_vehicle_id ? "armada" : "paket"}&id=${encodeURIComponent(String(selected.fleet_vehicle_id ?? selected.id))}`} className={settingsLinkClass}>
-                  <Palette size={16} aria-hidden="true" /> Atur warna Jeep
+                  <Palette size={16} aria-hidden="true" />{" "}<LocalizedText text={"Atur warna Jeep"} />
                 </Link>
               </div>}
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Foto Produk Utama (Cover Image)
+                  <LocalizedText text={"Foto Produk Utama (Cover Image)"} />
                 </label>
                 <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-                  <input
+                  <LocalizedInput
                     type="text"
                     name="cover_image_url"
                     value={coverUrl}
@@ -276,9 +277,9 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Ringkasan / Tagline Singkat
+                  <LocalizedText text={"Ringkasan / Tagline Singkat"} />
                 </label>
-                <textarea
+                <LocalizedTextarea
                   name="short_description"
                   value={shortDesc}
                   onChange={(e) => setShortDesc(e.target.value)}
@@ -296,7 +297,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Tarif Sewa Utama Per Kendaraan (Rp) <span className="text-rose-500">*</span>
+                  <LocalizedText text={"Tarif Sewa Utama Per Kendaraan (Rp)"} />{" "}<span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center font-bold text-xs text-slate-400">
@@ -314,13 +315,13 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   />
                 </div>
                 <span className="text-[11px] font-bold text-[#327691]">
-                  Format Rupiah: {formatIDR(price)}
+                  <LocalizedText text={"Format Rupiah:"} />{" "}{formatIDR(price)}
                 </span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Kapasitas Penumpang (Per 1 Mobil Jeep) <span className="text-rose-500">*</span>
+                  <LocalizedText text={"Kapasitas Penumpang (Per 1 Mobil Jeep)"} />{" "}<span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -335,13 +336,13 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   />
                 </div>
                 <span className="text-[11px] text-slate-500">
-                  Standar kenyamanan Jeep Trooper: 4 hingga 6 orang penumpang.
+                  <LocalizedText text={"Standar kenyamanan Jeep Trooper: 4 hingga 6 orang penumpang."} />
                 </span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Durasi Layanan (Menit)
+                  <LocalizedText text={"Durasi Layanan (Menit)"} />
                 </label>
                 <input
                   type="number"
@@ -353,13 +354,13 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
                 <span className="text-[11px] text-slate-500">
-                  {durationMin} Menit = <strong>{Math.round(durationMin / 60)} Jam Layanan</strong> (Ditampilkan di badge durasi).
+                  {durationMin}{" "}<LocalizedText text={"Menit ="} />{" "}<strong>{Math.round(durationMin / 60)}{" "}<LocalizedText text={"Jam Layanan"} /></strong>{" "}<LocalizedText text={"(Ditampilkan di badge durasi)."} />
                 </span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Layanan Sopir / Driver Lapangan
+                  <LocalizedText text={"Layanan Sopir / Driver Lapangan"} />
                 </label>
                 <div className="flex items-center gap-3 pt-2">
                   <input
@@ -371,7 +372,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                     className="w-5 h-5 rounded-md text-[#327691] focus:ring-[#327691] cursor-pointer"
                   />
                   <label htmlFor="driver_included_check" className="text-xs font-bold text-slate-700 dark:text-neutral-300 cursor-pointer">
-                    Termasuk Driver / Sopir Berpengalaman
+                    <LocalizedText text={"Termasuk Driver / Sopir Berpengalaman"} />
                   </label>
                 </div>
                 <span className="text-[11px] text-slate-400">
@@ -388,7 +389,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
             <div className="space-y-2" hidden={Boolean(selected.id)}>
               <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
                 <Clock size={14} className="text-[#327691]" />
-                Jam berangkat (WIB)
+                <LocalizedText text={"Jam berangkat (WIB)"} />
               </label>
               {!selected.id ? <TimeListEditor
                 name="default_start_time"
@@ -403,9 +404,9 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5 md:col-span-2">
                 <label htmlFor="trip-route" className="block text-sm font-semibold">
-                  <span className="flex items-center gap-2"><MapPin size={16} aria-hidden="true" /> Lokasi yang tampil di kartu paket</span>
+                  <span className="flex items-center gap-2"><MapPin size={16} aria-hidden="true" />{" "}<LocalizedText text={"Lokasi yang tampil di kartu paket"} /></span>
                 </label>
-                <input
+                <LocalizedInput
                   type="text"
                   id="trip-route"
                   name="route_name"
@@ -415,12 +416,12 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   placeholder="Contoh: Taman Nasional Baluran"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-neutral-100 outline-none focus:border-[#327691] transition"
                 />
-                <p className="text-xs text-slate-600 dark:text-neutral-300">Teks ini tampil di samping ikon pin, misalnya di beranda.</p>
+                <p className="text-xs text-slate-600 dark:text-neutral-300"><LocalizedText text={"Teks ini tampil di samping ikon pin, misalnya di beranda."} /></p>
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="trip-lead-time" className="block text-sm font-semibold">
-                  Minimal pesan sebelum trip (jam)
+                  <LocalizedText text={"Minimal pesan sebelum trip (jam)"} />
                 </label>
                 <input
                   type="number"
@@ -434,10 +435,10 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               </div>
             </div>
 
-            {selected.id ? <PickupAreasLink productId={String(selected.id)} /> : <p className="text-sm text-slate-600 dark:text-neutral-400">Simpan paket untuk mengatur area jemput dan tarif.</p>}
+            {selected.id ? <PickupAreasLink productId={String(selected.id)} /> : <p className="text-sm text-slate-600 dark:text-neutral-400"><LocalizedText text={"Simpan paket untuk mengatur area jemput dan tarif."} /></p>}
             <details className="rounded-xl border border-slate-200 px-3 dark:border-neutral-700" onToggle={(event) => setMapOpen(event.currentTarget.open)}>
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
-                <MapPin size={15} aria-hidden="true" /> Lokasi di peta katalog
+                <MapPin size={15} aria-hidden="true" />{" "}<LocalizedText text={"Lokasi di peta katalog"} />
               </summary>
               {activeTab === "route" && mapOpen && <CoordinateMapPicker
                 latitude={latitude || String(fallbackCoord.lat)}
@@ -459,9 +460,9 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Sparkles size={13} className="text-emerald-600" />
-                  Termasuk
+                  <LocalizedText text={"Termasuk"} />
                 </label>
-                <textarea
+                <LocalizedTextarea
                   name="included_facilities"
                   rows={5}
                   defaultValue={
@@ -472,15 +473,15 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   placeholder="Contoh per baris:&#10;Kendaraan Jeep Trooper 4x4&#10;Driver berpengalaman&#10;BBM selama trip"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-emerald-300 dark:border-emerald-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-neutral-100 outline-none focus:border-emerald-600 transition leading-relaxed font-medium"
                 />
-                <span className="text-[11px] text-slate-500">Satu item per baris.</span>
+                <span className="text-[11px] text-slate-500"><LocalizedText text={"Satu item per baris."} /></span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-slate-700 dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <X size={13} className="text-slate-500" />
-                  Di luar harga
+                  <LocalizedText text={"Di luar harga"} />
                 </label>
-                <textarea
+                <LocalizedTextarea
                   name="excluded_facilities"
                   rows={5}
                   defaultValue={
@@ -491,14 +492,14 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
                   placeholder="Contoh per baris:&#10;Tiket masuk wisata&#10;Makan dan pengeluaran pribadi"
                   className="w-full bg-[#f8fafc] dark:bg-neutral-800 border border-slate-300 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-neutral-100 outline-none focus:border-slate-500 transition leading-relaxed font-medium"
                 />
-                <span className="text-[11px] text-slate-500">Satu item per baris.</span>
+                <span className="text-[11px] text-slate-500"><LocalizedText text={"Satu item per baris."} /></span>
               </div>
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Deskripsi paket
+                  <LocalizedText text={"Deskripsi paket"} />
                 </label>
-                <textarea
+                <LocalizedTextarea
                   name="description"
                   rows={4}
                   defaultValue={String(selected.description || "")}
@@ -509,9 +510,9 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
 
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider">
-                  Ketentuan paket
+                  <LocalizedText text={"Ketentuan paket"} />
                 </label>
-                <textarea
+                <LocalizedTextarea
                   name="terms_content"
                   rows={3}
                   defaultValue={String(selected.terms_content ?? "")}
@@ -539,7 +540,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               onClick={onClose}
               className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition cursor-pointer"
             >
-              Batal
+              <LocalizedText text={"Batal"} />
             </button>
             <button
               type="submit"
@@ -547,7 +548,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-7 py-2.5 rounded-xl bg-[#327691] hover:bg-[#263b46] active:bg-[#1b2a32] text-white font-extrabold text-xs sm:text-sm shadow-md transition cursor-pointer disabled:opacity-50"
             >
               <Check size={16} strokeWidth={2.5} />
-              <span>{busy ? "Menyimpan Data..." : "Simpan paket"}</span>
+              <span><LocalizedText text={busy ? "Menyimpan Data..." : "Simpan paket"} /></span>
             </button>
           </div>
         </div>}
@@ -557,7 +558,7 @@ export function ProductEditorForm(props: ProductEditorFormProps) {
           {selected.status === "active" && selected.is_owner_approved === true && selected.is_sample_data === false ? (
             <ScheduleCalendarManager packageId={String(selected.id)} packageName={String(selected.name)}
               defaultStartTime={departureTimes} onDepartureSaved={setDepartureTimes} />
-          ) : <p className="text-sm text-slate-600 dark:text-neutral-300">Aktifkan paket dan setujui harga serta layanan untuk mengatur jadwal.</p>}
+          ) : <p className="text-sm text-slate-600 dark:text-neutral-300"><LocalizedText text={"Aktifkan paket dan setujui harga serta layanan untuk mengatur jadwal."} /></p>}
         </div>
       )}
     </section>

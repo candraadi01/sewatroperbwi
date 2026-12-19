@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/lib/i18n/context";
 import { ChevronUp, ChevronDown } from "lucide-react";
+import { prepareLocalTranslation } from "@/lib/i18n/local-translator";
 import { FlagIcon } from "./FlagIcon";
 
 export function LanguageSelector({ inline = false, aboveBookingBar = false }: { inline?: boolean; aboveBookingBar?: boolean }) {
@@ -44,6 +45,7 @@ export function LanguageSelector({ inline = false, aboveBookingBar = false }: { 
                 lang={lang.code}
                 aria-pressed={isSelected}
                 onClick={() => {
+                  void prepareLocalTranslation(lang.code);
                   setLanguage(lang.code);
                   setOpen(false);
                 }}

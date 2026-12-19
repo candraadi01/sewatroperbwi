@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Car, Clock, CreditCard, Package, ShoppingBag, Wallet } from "lucide-react";
 import { cn } from "@/components/ui";
@@ -50,10 +51,10 @@ export default async function AdminDashboardPage() {
   return (
     <div className="space-y-5 text-[#263b46] dark:text-neutral-100 sm:space-y-7">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Dashboard Admin</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl"><LocalizedText text={"Dashboard Admin"} /></h1>
         <Link href="/admin/pesanan" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#2c6881] px-3 text-sm font-bold text-white hover:bg-[#23566c]">
           <ShoppingBag size={16} aria-hidden="true" />
-          Kelola pesanan
+          <LocalizedText text={"Kelola pesanan"} />
         </Link>
       </header>
 
@@ -77,9 +78,9 @@ export default async function AdminDashboardPage() {
 
       <section aria-labelledby="admin-recent-orders" className="rounded-2xl border border-[#e4ebef] bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
         <header className="flex flex-wrap items-center justify-between gap-x-3 px-3.5 py-1.5 sm:px-5">
-          <h2 id="admin-recent-orders" className="font-extrabold sm:text-lg">Pesanan terbaru</h2>
+          <h2 id="admin-recent-orders" className="font-extrabold sm:text-lg"><LocalizedText text={"Pesanan terbaru"} /></h2>
           <Link href="/admin/pesanan" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[#2c6881] hover:underline dark:text-[#8abbd0]">
-            Lihat semua <ArrowRight size={14} aria-hidden="true" />
+            <LocalizedText text={"Lihat semua"} />{" "}<ArrowRight size={14} aria-hidden="true" />
           </Link>
         </header>
 
@@ -128,13 +129,13 @@ export default async function AdminDashboardPage() {
           </ul>
         ) : (
           <p className="border-t border-[#e4ebef] px-4 py-8 text-center text-sm text-[#53636d] dark:border-neutral-800 dark:text-neutral-400">
-            Belum ada pesanan.
+            <LocalizedText text={"Belum ada pesanan."} />
           </p>
         )}
       </section>
 
       <section aria-labelledby="admin-catalog-links">
-        <h2 id="admin-catalog-links" className="mb-3 font-extrabold sm:text-lg">Kelola katalog</h2>
+        <h2 id="admin-catalog-links" className="mb-3 font-extrabold sm:text-lg"><LocalizedText text={"Kelola katalog"} /></h2>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
           {catalogLinks.map(({ href, title, description, icon: Icon, tone }) => (
             <Link key={href} href={href} className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#e4ebef] bg-white p-3.5 shadow-xs transition-colors hover:border-[#327691] focus-visible:outline-2 focus-visible:outline-[#327691] sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">

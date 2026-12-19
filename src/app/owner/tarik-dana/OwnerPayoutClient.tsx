@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput, LocalizedOption } from "@/lib/i18n/LocalizedText";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ownerAccountNumberPattern, ownerBankNames } from "@/lib/owner-payout-account";
@@ -128,7 +129,7 @@ export function OwnerPayoutClient({
       <section aria-labelledby="payout-form" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-3 dark:border-neutral-800">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><Wallet size={20} aria-hidden="true" /></span>
-          <div><h2 id="payout-form" className="text-base font-extrabold">Ajukan pencairan</h2><p className="text-xs text-slate-600 dark:text-neutral-300">Minimal {formatIDR(MINIMUM)}</p></div>
+          <div><h2 id="payout-form" className="text-base font-extrabold"><LocalizedText text={"Ajukan pencairan"} /></h2><p className="text-xs text-slate-600 dark:text-neutral-300"><LocalizedText text={"Minimal"} />{" "}{formatIDR(MINIMUM)}</p></div>
         </div>
 
         {successMessage && (
@@ -145,12 +146,12 @@ export function OwnerPayoutClient({
           </div>
         )}
 
-        {!canWithdraw && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">Saldo belum mencapai nominal minimum.</p>}
+        {!canWithdraw && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 dark:bg-neutral-800 dark:text-neutral-200"><LocalizedText text={"Saldo belum mencapai nominal minimum."} /></p>}
         <form method="post" onSubmit={handleSubmit} className="mt-4 space-y-3">
           <fieldset disabled={!canWithdraw || isSubmitting} className="grid min-w-0 gap-3 disabled:opacity-65 sm:grid-cols-2">
           <div className="min-w-0 sm:col-span-2">
-            <label htmlFor="payout-amount" className="block text-xs font-bold">Nominal penarikan (Rp)</label>
-            <input
+            <label htmlFor="payout-amount" className="block text-xs font-bold"><LocalizedText text={"Nominal penarikan (Rp)"} /></label>
+            <LocalizedInput
               id="payout-amount"
               type="number"
               inputMode="numeric"
@@ -170,21 +171,21 @@ export function OwnerPayoutClient({
             </div>}
           </div>
 
-          <label className="min-w-0 text-xs font-bold sm:col-span-2">Bank tujuan
+          <label className="min-w-0 text-xs font-bold sm:col-span-2"><LocalizedText text={"Bank tujuan"} />
             <select
               required
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
               className={field}
             >
-              <option value="">Pilih bank</option>
+              <LocalizedOption value="" label={"Pilih bank"} />
               {!ownerBankNames.includes(prefill.bankName) && prefill.bankName && <option>{prefill.bankName}</option>}
               {ownerBankNames.map((bank) => <option key={bank}>{bank}</option>)}
             </select>
           </label>
 
-          <label className="min-w-0 text-xs font-bold">Nomor rekening
-            <input
+          <label className="min-w-0 text-xs font-bold"><LocalizedText text={"Nomor rekening"} />
+            <LocalizedInput
               type="text"
               inputMode="numeric"
               pattern={ownerAccountNumberPattern}
@@ -198,8 +199,8 @@ export function OwnerPayoutClient({
             />
           </label>
 
-          <label className="min-w-0 text-xs font-bold">Nama pemilik rekening
-            <input
+          <label className="min-w-0 text-xs font-bold"><LocalizedText text={"Nama pemilik rekening"} />
+            <LocalizedInput
               type="text"
               minLength={2}
               maxLength={100}
@@ -220,10 +221,10 @@ export function OwnerPayoutClient({
             {isSubmitting ? (
               <>
                 <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />
-                <span>Mengirim pengajuan</span>
+                <span><LocalizedText text={"Mengirim pengajuan"} /></span>
               </>
             ) : (
-              <><ArrowUpRight size={16} aria-hidden="true" /> Ajukan pencairan</>
+              <><ArrowUpRight size={16} aria-hidden="true" />{" "}<LocalizedText text={"Ajukan pencairan"} /></>
             )}
           </button>
         </form>
@@ -232,10 +233,10 @@ export function OwnerPayoutClient({
       <section aria-labelledby="payout-history" className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex items-center gap-3 border-b border-slate-100 px-3.5 py-3 sm:px-5 dark:border-neutral-800">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><ReceiptText size={20} aria-hidden="true" /></span>
-          <h2 id="payout-history" className="text-base font-extrabold">Riwayat pencairan</h2>
+          <h2 id="payout-history" className="text-base font-extrabold"><LocalizedText text={"Riwayat pencairan"} /></h2>
         </div>
-        {historyUnavailable && <p role="alert" className="p-4 text-sm text-rose-800 dark:text-rose-300">Riwayat pencairan belum dapat dimuat.</p>}
-        {!historyUnavailable && !requests.length && <p className="p-5 text-sm text-slate-600 dark:text-neutral-300">Belum ada pengajuan pencairan.</p>}
+        {historyUnavailable && <p role="alert" className="p-4 text-sm text-rose-800 dark:text-rose-300"><LocalizedText text={"Riwayat pencairan belum dapat dimuat."} /></p>}
+        {!historyUnavailable && !requests.length && <p className="p-5 text-sm text-slate-600 dark:text-neutral-300"><LocalizedText text={"Belum ada pengajuan pencairan."} /></p>}
         {!!requests.length && <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
           {requests.map((item) => {
             const legacy = item.payment_environment === null;
@@ -248,7 +249,7 @@ export function OwnerPayoutClient({
               </div>
               <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-neutral-300"><Building2 size={14} className="shrink-0" aria-hidden="true" /><p className="min-w-0 wrap-break-word"><strong>{item.bank_name}</strong> · •••• {item.account_number.slice(-4)}<br />{item.account_holder}</p></div>
               {!legacy && !trial && item.admin_notes && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-xs text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">{item.admin_notes}</p>}
-              {!legacy && !trial && item.transfer_proof_url && <a href={item.transfer_proof_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-[#255f74] hover:bg-slate-50 dark:border-neutral-700 dark:text-sky-200 dark:hover:bg-neutral-800">Bukti transfer <ArrowUpRight size={13} aria-hidden="true" /></a>}
+              {!legacy && !trial && item.transfer_proof_url && <a href={item.transfer_proof_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-[#255f74] hover:bg-slate-50 dark:border-neutral-700 dark:text-sky-200 dark:hover:bg-neutral-800"><LocalizedText text={"Bukti transfer"} />{" "}<ArrowUpRight size={13} aria-hidden="true" /></a>}
               {trial && item.status === "rejected" && item.admin_notes && <p className="wrap-break-word rounded-lg bg-slate-50 p-2 text-xs text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">{item.admin_notes}</p>}
             </li>;
           })}

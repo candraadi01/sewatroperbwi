@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -108,7 +109,7 @@ export function LoginForm({ admin, testAccounts }: {
   return (
     <>
       <h1 className="mb-5 text-3xl font-extrabold tracking-tight">
-        {adminMode ? "Masuk Admin" : selected === "owner" ? "Masuk Portal Owner" : "Masuk Buyer"}
+        <LocalizedText text={adminMode ? "Masuk Admin" : selected === "owner" ? "Masuk Portal Owner" : "Masuk Buyer"} />
       </h1>
       {!adminMode && returnTo === "/" && (
         <div role="group" aria-label="Pilih portal" className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-[#f1f3ef] p-1">
@@ -116,24 +117,24 @@ export function LoginForm({ admin, testAccounts }: {
             <button key={option} type="button" aria-pressed={portal === option} disabled={!!pending}
               onClick={() => { setPortal(option); setError(""); setNotice(""); }}
               className="min-h-11 rounded-lg text-sm font-bold text-[#53606a] aria-pressed:bg-white aria-pressed:text-[#192127] aria-pressed:shadow-sm">
-              {option === "buyer" ? "Buyer" : "Owner"}
+              <LocalizedText text={option === "buyer" ? "Buyer" : "Owner"} />
             </button>
           ))}
         </div>
       )}
-      {selected === "owner" && <p className="mb-4 text-sm text-[#53606a]">Gunakan akun yang sudah memiliki akses Owner.</p>}
+      {selected === "owner" && <p className="mb-4 text-sm text-[#53606a]"><LocalizedText text={"Gunakan akun yang sudah memiliki akses Owner."} /></p>}
       {error && <div role="alert" className="mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
         <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div>
           <p>{error}</p>
           {selected === "buyer" && error === invalidCredentialsMessage && (
-            <p className="mt-2">Belum punya akun? <Link href={registerHref} className="font-bold underline">Daftar sebagai Buyer</Link></p>
+            <p className="mt-2"><LocalizedText text={"Belum punya akun?"} />{" "}<Link href={registerHref} className="font-bold underline"><LocalizedText text={"Daftar sebagai Buyer"} /></Link></p>
           )}
         </div>
       </div>}
       {notice && <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
       {visibleTestAccounts.length > 0 && <details className="mb-4 rounded-lg border border-[#e3cf9f] bg-[#fff9ec] px-3">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Akun demo lokal</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold"><LocalizedText text={"Akun demo lokal"} /></summary>
         <div className="pb-3">
           {visibleTestAccounts.map((account) => (
             <button
@@ -154,28 +155,28 @@ export function LoginForm({ admin, testAccounts }: {
       </details>}
       {!adminMode && <>
       <button type="button" disabled={!!pending} onClick={() => void signIn()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#cfd6d9] px-3 text-sm font-bold hover:bg-[#f3f4f2] disabled:opacity-60">
-        <span aria-hidden="true" className="text-base font-black text-[#3469cd]">G</span> {pending === "google" ? "Membuka Google…" : "Masuk dengan Google"}
+        <span aria-hidden="true" className="text-base font-black text-[#3469cd]">G</span> <LocalizedText text={pending === "google" ? "Membuka Google…" : "Masuk dengan Google"} />
       </button>
-      <p className="my-4 text-center text-xs text-[#53606a]">atau masuk dengan email</p>
+      <p className="my-4 text-center text-xs text-[#53606a]"><LocalizedText text={"atau masuk dengan email"} /></p>
       </>}
       <form onSubmit={signIn} className="space-y-4">
-        <label className="block text-sm font-semibold">Email
+        <label className="block text-sm font-semibold"><LocalizedText text={"Email"} />
           <input className={inputClass} type="email" name="username" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
-        {method === "password" && <label className="block text-sm font-semibold">Kata sandi
+        {method === "password" && <label className="block text-sm font-semibold"><LocalizedText text={"Kata sandi"} />
           <span className="relative block">
             <input ref={passwordInput} className={`${inputClass} pr-12`} type={visible ? "text" : "password"} name="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
             <button type="button" aria-label={visible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} onClick={() => setVisible(!visible)} className="absolute bottom-0 right-0 grid size-11 place-items-center text-[#53606a]">{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
           </span>
         </label>}
-        <button disabled={!!pending} className="min-h-11 w-full rounded-lg bg-[#f4bd42] px-3 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] disabled:opacity-60">{pending === "email" ? "Memproses…" : method === "password" ? "Masuk" : "Kirim link masuk"}</button>
-        {!adminMode && <button type="button" disabled={!!pending} onClick={() => { setMethod(method === "password" ? "link" : "password"); setError(""); setNotice(""); }} className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#805211] hover:underline"><Mail size={15} />{method === "password" ? "Masuk lewat link email" : "Gunakan kata sandi"}</button>}
+        <button disabled={!!pending} className="min-h-11 w-full rounded-lg bg-[#f4bd42] px-3 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] disabled:opacity-60"><LocalizedText text={pending === "email" ? "Memproses…" : method === "password" ? "Masuk" : "Kirim link masuk"} /></button>
+        {!adminMode && <button type="button" disabled={!!pending} onClick={() => { setMethod(method === "password" ? "link" : "password"); setError(""); setNotice(""); }} className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#805211] hover:underline"><Mail size={15} /><LocalizedText text={method === "password" ? "Masuk lewat link email" : "Gunakan kata sandi"} /></button>}
       </form>
       <div className="mt-4 flex flex-wrap justify-between gap-3 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">
-        {selected === "buyer" && <p>Belum punya akun? <Link href={registerHref} className="font-bold text-[#805211] hover:underline">Daftar</Link></p>}
-        {selected === "owner" && returnTo !== "/" && <Link href="/auth/login" className="font-semibold hover:underline">Pilih portal lain</Link>}
+        {selected === "buyer" && <p><LocalizedText text={"Belum punya akun?"} />{" "}<Link href={registerHref} className="font-bold text-[#805211] hover:underline"><LocalizedText text={"Daftar"} /></Link></p>}
+        {selected === "owner" && returnTo !== "/" && <Link href="/auth/login" className="font-semibold hover:underline"><LocalizedText text={"Pilih portal lain"} /></Link>}
         <Link href={adminMode ? "/auth/login" : "/auth/admin"} className="ml-auto font-semibold hover:underline">
-          {adminMode ? "Masuk Buyer atau Owner" : "Akses Admin"}
+          <LocalizedText text={adminMode ? "Masuk Buyer atau Owner" : "Akses Admin"} />
         </Link>
       </div>
     </>

@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -38,17 +39,17 @@ export async function LoginScreen({ admin = false, searchParams }: {
         <Link href="/" aria-label="Sewa Trooper Banyuwangi" className="w-fit"><TrooperBrand /></Link>
         <div className="hidden max-w-lg self-center pb-[6vh] lg:block">
           <p className="text-[clamp(2rem,4vw,4rem)] leading-[1.05] font-extrabold tracking-tight text-balance">
-            Jelajahi Banyuwangi dengan <span className="text-[#f6ca63]">Jeep Trooper.</span>
+            <LocalizedText text={"Jelajahi Banyuwangi dengan"} />{" "}<span className="text-[#f6ca63]"><LocalizedText text={"Jeep Trooper."} /></span>
           </p>
         </div>
       </aside>
       <div className="flex justify-center px-5 py-7 sm:px-9 sm:py-12 lg:items-center">
         <div className="w-full max-w-md">
           <Link href="/" className="mb-5 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[#805211] hover:underline">
-            <ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda
+            <ArrowLeft size={16} aria-hidden="true" />{" "}<LocalizedText text={"Kembali ke beranda"} />
           </Link>
           <div className="rounded-2xl border border-[#dedfda] bg-white p-5 shadow-sm sm:p-8">
-            <Suspense fallback={<p role="status">Memuat formulir…</p>}>
+            <Suspense fallback={<p role="status"><LocalizedText text={"Memuat formulir…"} /></p>}>
               <LoginForm admin={admin} testAccounts={testAccounts} />
             </Suspense>
           </div>

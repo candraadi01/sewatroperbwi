@@ -1,3 +1,4 @@
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -70,15 +71,15 @@ export default async function FleetColorAdminPage({ searchParams }: {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <Link href={target.kind === "armada" ? "/admin/armada" : "/admin/produk"} className="inline-flex min-h-11 items-center text-sm font-semibold underline">Kembali ke daftar</Link>
-      <h1 className="heading-1">Pilihan warna</h1>
-      <p className="text-sm">{subject.label} · Centang warna yang boleh diminta Buyer.</p>
-      {params.result === "saved" && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Pilihan warna tersimpan.</p>}
-      {(!settings || params.result === "error") && <p role="alert" className="notice-error">Pengaturan warna belum dapat {!settings ? "dimuat" : "disimpan"}.</p>}
-      {params.result === "invalid" && <p role="alert" className="notice-error">Gunakan nama warna unik hingga 30 karakter. Maksimal {maxCustomFleetColors} warna tambahan.</p>}
+      <Link href={target.kind === "armada" ? "/admin/armada" : "/admin/produk"} className="inline-flex min-h-11 items-center text-sm font-semibold underline"><LocalizedText text={"Kembali ke daftar"} /></Link>
+      <h1 className="heading-1"><LocalizedText text={"Pilihan warna"} /></h1>
+      <p className="text-sm">{subject.label}{" "}<LocalizedText text={"· Centang warna yang boleh diminta Buyer."} /></p>
+      {params.result === "saved" && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300"><LocalizedText text={"Pilihan warna tersimpan."} /></p>}
+      {(!settings || params.result === "error") && <p role="alert" className="notice-error"><LocalizedText text={"Pengaturan warna belum dapat"} />{" "}<LocalizedText text={!settings ? "dimuat" : "disimpan"} />.</p>}
+      {params.result === "invalid" && <p role="alert" className="notice-error"><LocalizedText text={"Gunakan nama warna unik hingga 30 karakter. Maksimal"} />{" "}{maxCustomFleetColors}{" "}<LocalizedText text={"warna tambahan."} /></p>}
       {settings && <form action={saveColors.bind(null, target)} className="space-y-4">
         <fieldset className="grid grid-cols-2 gap-3">
-          <legend className="sr-only">Warna yang tersedia</legend>
+          <legend className="sr-only"><LocalizedText text={"Warna yang tersedia"} /></legend>
           {settings.options.map((color) => (
             <label key={color.name} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold">
               <input type="checkbox" name="colors" value={color.name} defaultChecked={settings.available.includes(color.name)} />
@@ -89,16 +90,16 @@ export default async function FleetColorAdminPage({ searchParams }: {
         </fieldset>
         {settings.custom.length < maxCustomFleetColors && (
           <fieldset className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-xl border border-slate-300 p-3 text-sm dark:border-neutral-700">
-            <legend className="px-1 font-semibold">Tambah warna</legend>
-            <label className="grid gap-1">Nama warna
-              <input name="newColor" maxLength={30} placeholder="Contoh: Biru tua" className="min-h-11 w-full rounded-lg border px-2" />
+            <legend className="px-1 font-semibold"><LocalizedText text={"Tambah warna"} /></legend>
+            <label className="grid gap-1"><LocalizedText text={"Nama warna"} />
+              <LocalizedInput name="newColor" maxLength={30} placeholder="Contoh: Biru tua" className="min-h-11 w-full rounded-lg border px-2" />
             </label>
-            <label className="grid gap-1">Contoh
+            <label className="grid gap-1"><LocalizedText text={"Contoh"} />
               <input type="color" name="swatch" defaultValue="#327691" className="h-11 w-14 rounded-lg border p-1" />
             </label>
           </fieldset>
         )}
-        <button className="min-h-11 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950">Simpan pilihan</button>
+        <button className="min-h-11 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950"><LocalizedText text={"Simpan pilihan"} /></button>
       </form>}
     </div>
   );

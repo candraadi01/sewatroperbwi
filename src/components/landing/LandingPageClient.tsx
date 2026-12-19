@@ -83,9 +83,9 @@ export function LandingPageClient({
       }))
     : defaultBenefits;
 
-  const fleetHeading = language === "id" && featuredTitle && featuredTitle !== "Paket Wisata Populer"
+  const fleetHeading = language === "id" && featuredTitle && featuredTitle !== "Paket Wisata Populer" && featuredTitle !== "Paket Wisata Jeep Trooper"
     ? featuredTitle
-    : t("section_fleet_title", "Paket Wisata Jeep Trooper");
+    : t("section_fleet_title", "Sewa Jeep Trooper Banyuwangi");
 
   const fleetDesc = language === "id" && featuredSubtitle && featuredSubtitle !== "Destinasi favorit wisatawan dengan rute terencana dan sopir berpengalaman."
     ? featuredSubtitle

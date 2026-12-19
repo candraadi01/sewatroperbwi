@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { Car, ShieldCheck, BadgePercent, Clock } from "lucide-react";
 
 export function WhyChooseUs() {
@@ -32,10 +33,10 @@ export function WhyChooseUs() {
         {/* Header Section: Selaras dengan Tema Brand (#327691 & #263b46) */}
         <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14 md:mb-16">
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#263b46] dark:text-neutral-100 tracking-tight leading-snug">
-            Mengapa Pilih Sewa Trooper Banyuwangi Kami?
+            <LocalizedText text={"Mengapa Pilih Sewa Trooper Banyuwangi Kami?"} />
           </h2>
           <p className="mt-3 text-xs sm:text-sm md:text-base text-[#53636d] dark:text-neutral-400 font-normal leading-relaxed max-w-2xl mx-auto">
-            Kami adalah penyedia layanan rental Jeep Trooper Banyuwangi terpercaya dengan pengalaman bertahun-tahun
+            <LocalizedText text={"Kami adalah penyedia layanan rental Jeep Trooper Banyuwangi terpercaya dengan pengalaman bertahun-tahun"} />
           </p>
         </div>
 

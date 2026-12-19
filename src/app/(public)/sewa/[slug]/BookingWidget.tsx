@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { type FleetColor } from "@/lib/fleet-color-options";
@@ -333,13 +334,13 @@ export function BookingWidget(props: {
       className={`${styles.bookingMotion} w-full min-w-0 scroll-mt-34 lg:sticky lg:top-34 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xl`}
     >
         <div className="rounded-t-2xl bg-[#182229] text-white p-4 sm:p-6">
-          <p className="text-xs font-semibold text-slate-300">Estimasi sewa</p>
+          <p className="text-xs font-semibold text-slate-300"><LocalizedText text={"Estimasi sewa"} /></p>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-2xl sm:text-3xl font-black text-white tracking-tight">
               {formatIDR(baseDisplayPrice)}
             </span>
             <span className="text-xs text-slate-300 font-medium">
-              / {units} Jeep
+              / {units}{" "}<LocalizedText text={"Jeep"} />
             </span>
           </div>
         </div>
@@ -347,7 +348,7 @@ export function BookingWidget(props: {
         {/* Card Body: Form Pemesanan Rapi */}
         <div className="p-4 sm:p-6 space-y-4">
           <h3 className="text-sm font-extrabold text-[color:var(--ink)] uppercase tracking-wider flex items-center gap-1.5">
-            <span>Rencanakan Jadwal Trip</span>
+            <span><LocalizedText text={"Rencanakan Jadwal Trip"} /></span>
           </h3>
 
           {/* Grid Tanggal & Jam */}
@@ -355,7 +356,7 @@ export function BookingWidget(props: {
             <div>
               <label className="block text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1 flex items-center gap-1">
                 <Calendar size={13} className="text-[color:var(--gold)]" />
-                Tanggal Trip
+                <LocalizedText text={"Tanggal Trip"} />
               </label>
               <BuyerCalendarPicker
                 value={date}
@@ -372,7 +373,7 @@ export function BookingWidget(props: {
             <div>
               <label className="block text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1 flex items-center gap-1">
                 <Clock size={13} className="text-[color:var(--gold)]" />
-                Jam Keberangkatan
+                <LocalizedText text={"Jam Keberangkatan"} />
               </label>
               <div className="relative">
                 <select
@@ -396,36 +397,36 @@ export function BookingWidget(props: {
           {/* Notifikasi Khusus Jika Tanggal Terpilih Ternyata Ditutup / Penuh */}
           {selectedMonthSchedule === null && (
             <p role="alert" className="text-sm text-amber-800">
-              Jadwal belum dapat diperiksa. <button type="button" onClick={retrySchedule} className="font-semibold underline">Coba lagi</button>
+              <LocalizedText text={"Jadwal belum dapat diperiksa."} />{" "}<button type="button" onClick={retrySchedule} className="font-semibold underline"><LocalizedText text={"Coba lagi"} /></button>
             </p>
           )}
-          {selectedMonthSchedule && !currentSchedule && <p role="status" className="text-sm text-amber-800">Pilih tanggal lain yang tersedia.</p>}
-          {currentSchedule?.needsConfirmation && <p className="text-sm">Admin akan memeriksa ketersediaan kendaraan setelah pengajuan.</p>}
+          {selectedMonthSchedule && !currentSchedule && <p role="status" className="text-sm text-amber-800"><LocalizedText text={"Pilih tanggal lain yang tersedia."} /></p>}
+          {currentSchedule?.needsConfirmation && <p className="text-sm"><LocalizedText text={"Admin akan memeriksa ketersediaan kendaraan setelah pengajuan."} /></p>}
           {isDateClosed ? (
             <div className="p-3 rounded-xl bg-[#3b2227] border border-rose-700/80 text-rose-300 text-xs space-y-1 animate-fadeIn">
               <div className="flex items-center gap-1.5 font-bold text-rose-300">
                 <span className="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
-                <span>Jadwal Ditutup Pada Tanggal Ini</span>
+                <span><LocalizedText text={"Jadwal Ditutup Pada Tanggal Ini"} /></span>
               </div>
               <p className="text-[11.5px] text-rose-300 leading-snug">
                 {closedReason ? (
-                  <>Alasan pengelola: <strong>{closedReason}</strong></>
+                  <><LocalizedText text={"Alasan pengelola:"} />{" "}<strong>{closedReason}</strong></>
                 ) : (
                   "Armada untuk paket ini sedang tidak beroperasi pada tanggal terpilih."
                 )}
               </p>
               <p className="text-[11px] text-rose-300 font-semibold pt-0.5">
-                👉 Silakan klik kalender di atas untuk memilih tanggal lain yang bertitik hijau (tersedia).
+                <LocalizedText text={"👉 Silakan klik kalender di atas untuk memilih tanggal lain yang bertitik hijau (tersedia)."} />
               </p>
             </div>
           ) : isUnitsExceeded ? (
             <div className="p-3 rounded-xl bg-[#3a2e19] border border-amber-700/80 text-amber-200 text-xs space-y-1 animate-fadeIn">
               <div className="flex items-center gap-1.5 font-bold">
                 <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
-                <span>Kuota Armada Tidak Cukup</span>
+                <span><LocalizedText text={"Kuota Armada Tidak Cukup"} /></span>
               </div>
               <p className="text-[11.5px] text-amber-200 leading-snug">
-                Sisa armada siap jalan: <strong>{remainingUnits} Jeep</strong> (Anda memilih {units} Jeep).
+                <LocalizedText text={"Sisa armada siap jalan:"} />{" "}<strong>{remainingUnits}{" "}<LocalizedText text={"Jeep"} /></strong>{" "}<LocalizedText text={"(Anda memilih"} />{" "}{units}{" "}<LocalizedText text={"Jeep)."} />
               </p>
             </div>
           ) : null}
@@ -436,7 +437,7 @@ export function BookingWidget(props: {
             <div className="bg-[var(--raised)] p-3 rounded-xl border border-[var(--line)]">
               <span className="block text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1.5 flex items-center gap-1">
                 <Car size={13} className="text-[color:var(--gold)]" />
-                Jumlah Unit
+                <LocalizedText text={"Jumlah Unit"} />
               </span>
               <div className="flex items-center justify-between">
                 <button
@@ -455,7 +456,7 @@ export function BookingWidget(props: {
                   <Minus size={13} />
                 </button>
                 <span className="text-sm font-black text-[color:var(--ink)]">
-                  {units} <span className="text-xs font-normal text-[color:var(--mist)]">Jeep</span>
+                  {units} <span className="text-xs font-normal text-[color:var(--mist)]"><LocalizedText text={"Jeep"} /></span>
                 </span>
                 <button
                   type="button"
@@ -476,7 +477,7 @@ export function BookingWidget(props: {
             <div className="bg-[var(--raised)] p-3 rounded-xl border border-[var(--line)]">
               <span className="block text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1.5 flex items-center gap-1">
                 <Users size={13} className="text-[color:var(--gold)]" />
-                Jumlah Tamu
+                <LocalizedText text={"Jumlah Tamu"} />
               </span>
               <div className="flex items-center justify-between">
                 <button
@@ -489,7 +490,7 @@ export function BookingWidget(props: {
                   <Minus size={13} />
                 </button>
                 <span className="text-sm font-black text-[color:var(--ink)]">
-                  {passengers} <span className="text-xs font-normal text-[color:var(--mist)]">Orang</span>
+                  {passengers} <span className="text-xs font-normal text-[color:var(--mist)]"><LocalizedText text={"Orang"} /></span>
                 </span>
                 <button
                   type="button"
@@ -507,11 +508,11 @@ export function BookingWidget(props: {
           </div>
 
           <p className="text-[11px] text-[color:var(--mist)] italic">
-            *Kapasitas maksimal armada adalah {product.passenger_capacity} peserta per unit Jeep.
+            <LocalizedText text={"*Kapasitas maksimal armada adalah"} />{" "}{product.passenger_capacity}{" "}<LocalizedText text={"peserta per unit Jeep."} />
           </p>
 
           {selectableColors.length > 0 && !isDateClosed && !isUnitsExceeded && <fieldset className="min-w-0 space-y-2">
-            <legend className="text-xs font-bold uppercase tracking-wide text-[color:var(--mist)]">Warna Jeep</legend>
+            <legend className="text-xs font-bold uppercase tracking-wide text-[color:var(--mist)]"><LocalizedText text={"Warna Jeep"} /></legend>
             <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
               {selectableColors.map(({ name: color, label, swatch }) => {
                 const selected = preferredColor === color;
@@ -526,7 +527,7 @@ export function BookingWidget(props: {
             </div>
             <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-[color:var(--mist)]">
               <input type="radio" name="fleet-color" value="" checked={!preferredColor || !props.availableColors.includes(preferredColor) || isDateClosed || !!isUnitsExceeded} onChange={() => setPreferredColor("")} />
-              Tidak ada preferensi
+              <LocalizedText text={"Tidak ada preferensi"} />
             </label>
           </fieldset>}
 
@@ -534,7 +535,7 @@ export function BookingWidget(props: {
           <div>
             <label htmlFor="pickup-zone" className="text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1 flex items-center gap-1">
               <MapPin size={13} className="text-[color:var(--gold)]" />
-              Area Penjemputan <span aria-hidden="true">*</span>
+              <LocalizedText text={"Area Penjemputan"} />{" "}<span aria-hidden="true">*</span>
             </label>
             <select
               id="pickup-zone"
@@ -559,16 +560,16 @@ export function BookingWidget(props: {
                   <div className="flex items-center justify-between text-xs py-1.5 px-3 rounded-lg bg-[#1b303c] border border-sky-700/60 text-sky-200">
                     <span className="flex items-center gap-1.5 font-medium">
                       <MapPin size={12} className="text-[color:var(--gold)] shrink-0" />
-                      <span>Biaya jemput luar area ({formatIDR(selectedSurcharge)})</span>
+                      <span><LocalizedText text={"Biaya jemput luar area ("} />{formatIDR(selectedSurcharge)})</span>
                     </span>
                     <span className="font-extrabold text-[color:var(--gold)] text-[11px] uppercase tracking-wide bg-[var(--raised)] px-2 py-0.5 rounded-md border border-sky-700/70 shadow-2xs">
-                      Otomatis Masuk Total
+                      <LocalizedText text={"Otomatis Masuk Total"} />
                     </span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5 text-xs py-1.5 px-3 rounded-lg bg-[#15342b] border border-emerald-700 text-emerald-300 font-medium">
                     <Check size={13} className="text-emerald-300 shrink-0" />
-                    <span>Area ini bebas biaya jemput (termasuk gratis dalam paket).</span>
+                    <span><LocalizedText text={"Area ini bebas biaya jemput (termasuk gratis dalam paket)."} /></span>
                   </div>
                 )}
               </div>
@@ -578,9 +579,9 @@ export function BookingWidget(props: {
           {/* Detail Alamat Jemput */}
           <div>
             <label className="block text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1">
-              Lokasi / Titik Temu Jemput
+              <LocalizedText text={"Lokasi / Titik Temu Jemput"} />
             </label>
-            <input
+            <LocalizedInput
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               maxLength={500}
@@ -598,16 +599,16 @@ export function BookingWidget(props: {
                 className="text-xs font-bold text-[color:var(--gold)] hover:text-[color:var(--ink)] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Tag size={12} />
-                Punya Kode Promo / Voucher?
+                <LocalizedText text={"Punya Kode Promo / Voucher?"} />
               </button>
             ) : (
               <div>
                 <label className="block text-[11px] font-bold text-[color:var(--mist)] uppercase tracking-wider mb-1 flex items-center gap-1">
                   <Tag size={13} className="text-[color:var(--gold)]" />
-                  Kode Promo
+                  <LocalizedText text={"Kode Promo"} />
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <LocalizedInput
                     value={promo}
                     onChange={(e) => setPromo(e.target.value.toUpperCase())}
                     maxLength={50}
@@ -623,7 +624,7 @@ export function BookingWidget(props: {
                       }}
                       className="text-xs text-rose-300 font-bold px-2 py-1 hover:underline"
                     >
-                      Batal
+                      <LocalizedText text={"Batal"} />
                     </button>
                   )}
                 </div>
@@ -637,7 +638,7 @@ export function BookingWidget(props: {
               <div className="py-4 text-center">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-[color:var(--mist)]">
                   <span className="w-3.5 h-3.5 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
-                    <span>Menghitung estimasi biaya…</span>
+                    <span><LocalizedText text={"Menghitung estimasi biaya…"} /></span>
                 </div>
               </div>
             ) : error ? (
@@ -660,14 +661,14 @@ export function BookingWidget(props: {
                   </div>
 
                   <div className="pt-2 border-t border-[var(--line)] flex justify-between items-baseline gap-2">
-                    <span className="text-sm font-bold text-[color:var(--mist)]">Total biaya</span>
+                    <span className="text-sm font-bold text-[color:var(--mist)]"><LocalizedText text={"Total biaya"} /></span>
                     <span className="text-xl sm:text-2xl font-black text-[color:var(--ink)]">
                       {formatIDR(quote.total_amount)}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-xs text-[color:var(--gold)]">
-                    <span className="font-semibold">Estimasi DP</span>
+                    <span className="font-semibold"><LocalizedText text={"Estimasi DP"} /></span>
                     <span className="font-bold">
                       {formatIDR(quote.dp_amount)}
                     </span>

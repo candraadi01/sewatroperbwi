@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, useRef } from "react";
 import { CreditCard, Loader2, AlertCircle } from "lucide-react";
 import { formatIDR } from "@/lib/utils/currency";
@@ -80,10 +81,10 @@ export function PaymentButton({
   return (
     <>
       <div className="w-full space-y-3.5">
-        {sandbox && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">Gunakan metode pembayaran uji coba. Tidak ada dana yang ditagihkan.</p>}
+        {sandbox && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"><LocalizedText text={"Gunakan metode pembayaran uji coba. Tidak ada dana yang ditagihkan."} /></p>}
         {canChoose && (
           <fieldset className="grid grid-cols-2 gap-2">
-            <legend className="mb-2 text-sm font-semibold">Metode pembayaran</legend>
+            <legend className="mb-2 text-sm font-semibold"><LocalizedText text={"Metode pembayaran"} /></legend>
             {[
               { value: "dp" as const, title: "Uang muka (DP)", amount: effectiveDp },
               { value: "full" as const, title: "Bayar lunas", amount: effectiveTotal },
@@ -100,8 +101,8 @@ export function PaymentButton({
         )}
         {effectiveTotal > currentPayAmount && choice === "dp" && (
           <p className="rounded-xl bg-[#edf6f9] px-3 py-2.5 text-xs leading-relaxed text-[#255b70]">
-            Setelah DP terverifikasi, sisa {formatIDR(effectiveTotal - currentPayAmount)} dapat dilunasi melalui halaman pesanan.
-            {balanceDeadlineLabel && <> Pelunasan paling lambat <strong>{balanceDeadlineLabel}</strong>.</>}
+            <LocalizedText text={"Setelah DP terverifikasi, sisa"} />{" "}{formatIDR(effectiveTotal - currentPayAmount)}{" "}<LocalizedText text={"dapat dilunasi melalui halaman pesanan."} />
+            {balanceDeadlineLabel && <>{" "}<LocalizedText text={"Pelunasan paling lambat"} />{" "}<strong>{balanceDeadlineLabel}</strong>.</>}
           </p>
         )}
 
@@ -113,7 +114,7 @@ export function PaymentButton({
           {busy ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin text-white" />
-              <span>Menyiapkan pembayaran...</span>
+              <span><LocalizedText text={"Menyiapkan pembayaran..."} /></span>
             </>
           ) : (
             <>

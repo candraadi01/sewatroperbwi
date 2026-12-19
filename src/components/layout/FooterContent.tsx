@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { ArrowUpRight, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/context";
@@ -54,7 +55,7 @@ export function FooterContent({ address, email, phone, whatsapp, hours }: {
           </div>
         </div>
         <div className="flex flex-wrap justify-between gap-x-5 gap-y-2 pt-4 text-xs text-[var(--mist)]">
-          <p>© {new Date().getFullYear()} Sewa Trooper Banyuwangi</p>
+          <p>© {new Date().getFullYear()}{" "}<LocalizedText text={"Sewa Trooper Banyuwangi"} /></p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             <Link className="hover:text-white" href="/syarat-ketentuan">{terms}</Link>
             <Link className="hover:text-white" href="/kebijakan-privasi">{privacy}</Link>

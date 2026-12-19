@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useEffect, useRef, useState } from "react";
 
 export function BookingSuccessCheckmark({
@@ -145,7 +146,7 @@ export function BookingSuccessCheckmark({
         {isCenter && popped && (
           <div className="absolute top-full mt-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-center pointer-events-none animate-in fade-in zoom-in-95 duration-300">
             <span className="text-xs sm:text-sm font-black text-slate-900 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-lg border border-slate-200/90 inline-block">
-              ✓ Booking Berhasil Diajukan!
+              <LocalizedText text={"✓ Booking Berhasil Diajukan!"} />
             </span>
           </div>
         )}

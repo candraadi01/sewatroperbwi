@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { usePortalTheme } from "./PortalThemeContext";
 import { Sun, Moon } from "lucide-react";
 
@@ -25,7 +26,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         ) : (
           <Sun size={15} className="text-amber-500 shrink-0" />
         )}
-        <span className="select-none">{isDark ? "Mode Gelap" : "Mode Terang"}</span>
+        <span className="select-none"><LocalizedText text={isDark ? "Mode Gelap" : "Mode Terang"} /></span>
       </div>
 
       <span

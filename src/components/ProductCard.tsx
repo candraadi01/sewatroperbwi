@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, MapPin, Clock, Check, Users, Pencil } from "lucide-react";
@@ -60,7 +61,7 @@ export function ProductCard({
 
   if (compact) return (
     <article className={`${styles.compactCard} ${styles.compactProduct}`}>
-      {showRibbon && <span className={styles.bestSellerRibbon}><span><b>Best Seller</b></span></span>}
+      {showRibbon && <span className={styles.bestSellerRibbon}><span><b><LocalizedText text={"Best Seller"} /></b></span></span>}
       <div className={styles.compactPhoto}>
         {!onEdit && <Link href={productUrl} className="absolute inset-0 z-10" aria-label={p.name} />}
         <Image src={mainImage} alt="" fill sizes="(max-width: 600px) 34vw, (max-width: 1000px) 45vw, 28vw"
@@ -69,9 +70,9 @@ export function ProductCard({
           <span className={styles.photoBadge}>{badgeText}</span>}
       </div>
       <div className={styles.compactBody}>
-        <h3>{onEdit ? p.name : <Link href={productUrl}>{p.name}</Link>}</h3>
+        <h3>{onEdit ? p.name : <Link href={productUrl}><LocalizedText text={p.name} /></Link>}</h3>
         <div className={styles.compactMeta}>
-          {cardLocation && <span><MapPin size={14} aria-hidden="true" />{cardLocation}</span>}
+          {cardLocation && <span><MapPin size={14} aria-hidden="true" /><LocalizedText text={cardLocation} /></span>}
           <span><Clock size={14} aria-hidden="true" />{durationDisplay}</span>
         </div>
         <div className={styles.compactActions}>
@@ -80,7 +81,7 @@ export function ProductCard({
             <strong>{listedPrice > 0 ? <span className={styles.compactPrice}>{formatIDR(listedPrice)}<span className={styles.compactPriceUnit}>{t("per_jeep", " / Jeep")}</span></span> : t("price_check", "Cek tarif")}</strong>
           </div>
           {onEdit ? <button type="button" className={styles.primary} onClick={onEdit} aria-label={`Edit paket ${p.name}`}>
-            <Pencil size={14} aria-hidden="true" /> Edit paket
+            <Pencil size={14} aria-hidden="true" />{" "}<LocalizedText text={"Edit paket"} />
           </button> : <Link className={styles.primary} href={productUrl} aria-label={`Lihat ${p.name}`}>
             {isClosed || readOnly ? (language === "id" ? "Detail" : t("buyer_btn_detail", "Detail")) : (language === "id" ? "Booking" : t("tour_book_btn", "Booking"))} <ArrowRight size={14} />
           </Link>}
@@ -108,7 +109,7 @@ export function ProductCard({
         {isClosed && (
           <div className="absolute top-3 left-3 z-30">
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-600/95 backdrop-blur-xs text-white text-[11px] font-black uppercase tracking-wider shadow-lg">
-              ⛔ Jadwal Ditutup
+              <LocalizedText text={"⛔ Jadwal Ditutup"} />
             </span>
           </div>
         )}
@@ -160,7 +161,7 @@ export function ProductCard({
                 transform="rotate(-45 31.5 31.5)"
                 style={{ textShadow: "0 1px 2px rgba(0,0,0,0.8)" }}
               >
-                BEST SELLER
+                <LocalizedText text={"BEST SELLER"} />
               </text>
             </svg>
           </div>
@@ -186,7 +187,7 @@ export function ProductCard({
               <Check size={16} strokeWidth={3} />
             </span>
             <span className="bg-[var(--raised,#263b46)] hover:bg-[#1a2931] text-white px-4 py-2 text-xs font-bold tracking-wide flex items-center transition-colors">
-              Lihat Detail
+              <LocalizedText text={"Lihat Detail"} />
             </span>
           </div>
         </Link>
@@ -198,7 +199,7 @@ export function ProductCard({
           {/* Judul Paket Wisata — Brand Coastal Theme */}
           <Link href={productUrl}>
             <h3 className="font-bold text-sm sm:text-base text-[color:var(--ink,#263b46)] hover:text-[color:var(--gold,#327691)] leading-snug transition-colors line-clamp-2 min-h-[40px] sm:min-h-[44px]">
-              {p.name}
+              <LocalizedText text={p.name} />
             </h3>
           </Link>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
@@ -96,10 +97,10 @@ export function BuyerPesananClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#e4ebef] dark:border-neutral-800">
         <div>
           <span className="text-xs font-bold text-[#327691] dark:text-[#8abbd0] tracking-wider uppercase">
-            PANEL PEMESAN
+            <LocalizedText text={"PANEL PEMESAN"} />
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1e293b] dark:text-neutral-100 mt-1 tracking-tight">
-            Pesanan Saya
+            <LocalizedText text={"Pesanan Saya"} />
           </h1>
         </div>
         <Link
@@ -107,7 +108,7 @@ export function BuyerPesananClient({
           className="hidden sm:inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#327691] hover:bg-[#2c6881] text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0"
         >
           <Globe size={15} />
-          <span>Ke Beranda Website</span>
+          <span><LocalizedText text={"Ke Beranda Website"} /></span>
         </Link>
       </div>
 
@@ -124,7 +125,7 @@ export function BuyerPesananClient({
                   : "bg-white dark:bg-neutral-800 text-[#64748b] dark:text-neutral-300 hover:bg-[#f1f5f9] border border-[#e4ebef] dark:border-neutral-700"
               }`}
             >
-              <span>Semua</span>
+              <span><LocalizedText text={"Semua"} /></span>
               <span className={`px-2 py-0.2 rounded-full text-[10px] ${
                 activeTab === "semua" ? "bg-white/20 text-white" : "bg-[#e2e8f0] dark:bg-neutral-700 text-[#1e293b] dark:text-neutral-200"
               }`}>
@@ -141,7 +142,7 @@ export function BuyerPesananClient({
               }`}
             >
               <CheckCircle2 size={13} />
-              <span>Kendaraan Terkonfirmasi</span>
+              <span><LocalizedText text={"Kendaraan Terkonfirmasi"} /></span>
               <span className={`px-2 py-0.2 rounded-full text-[10px] ${
                 activeTab === "terkonfirmasi" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-900"
               }`}>
@@ -158,7 +159,7 @@ export function BuyerPesananClient({
               }`}
             >
               <Sparkles size={13} />
-              <span>Siap Dibayar</span>
+              <span><LocalizedText text={"Siap Dibayar"} /></span>
               <span className={`px-2 py-0.2 rounded-full text-[10px] ${
                 activeTab === "siap_bayar" ? "bg-white/20 text-white" : "bg-amber-100 text-amber-900"
               }`}>
@@ -175,7 +176,7 @@ export function BuyerPesananClient({
               }`}
             >
               <Clock size={13} />
-              <span>Menunggu Konfirmasi</span>
+              <span><LocalizedText text={"Menunggu Konfirmasi"} /></span>
               <span className={`px-2 py-0.2 rounded-full text-[10px] ${
                 activeTab === "menunggu" ? "bg-white/20 text-white" : "bg-sky-100 text-sky-900"
               }`}>
@@ -203,7 +204,7 @@ export function BuyerPesananClient({
           {/* Search Box */}
           <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
+            <LocalizedInput
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -271,22 +272,22 @@ export function BuyerPesananClient({
                 </p>
                 {hasBalance && (
                   <p className="mt-2 text-xs font-semibold text-[#255b70] dark:text-sky-200">
-                    DP {formatIDR(order.amount_paid)} diterima
+                    <LocalizedText text={"DP"} />{" "}{formatIDR(order.amount_paid)}{" "}<LocalizedText text={"diterima"} />
                     {order.balance_deadline && ` \u00b7 Pelunasan ${deadlineDate.format(new Date(order.balance_deadline))} WIB`}
                   </p>
                 )}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-slate-100 pt-3 dark:border-neutral-800">
                   <div>
-                    <span className="block text-xs text-slate-600 dark:text-neutral-400">{hasBalance ? "Sisa tagihan" : "Total pesanan"}</span>
+                    <span className="block text-xs text-slate-600 dark:text-neutral-400"><LocalizedText text={hasBalance ? "Sisa tagihan" : "Total pesanan"} /></span>
                     <strong className="text-base text-slate-900 dark:text-neutral-100">{formatIDR(hasBalance ? order.remaining_amount : order.total_amount)}</strong>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-                    {paid && <Link href={detail + "/nota"} className={secondaryAction}>Nota</Link>}
-                    <Link href={detail} className={secondaryAction}>Lihat detail</Link>
+                    {paid && <Link href={detail + "/nota"} className={secondaryAction}><LocalizedText text={"Nota"} /></Link>}
+                    <Link href={detail} className={secondaryAction}><LocalizedText text={"Lihat detail"} /></Link>
                     {(canPayInitial || canPayBalance) && (
                       <Link href={`/pesanan/${encodeURIComponent(order.id)}#pembayaran`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-3.5 text-center text-sm leading-tight font-bold text-white hover:bg-[#255b70]">
                         <CreditCard size={16} className="shrink-0" aria-hidden="true" />
-                        {canPayBalance ? "Lanjut pelunasan" : order.locked_initial_payment ? "Lanjut bayar" : "Pilih pembayaran"}
+                        <LocalizedText text={canPayBalance ? "Lanjut pelunasan" : order.locked_initial_payment ? "Lanjut bayar" : "Pilih pembayaran"} />
                       </Link>
                     )}
                   </div>

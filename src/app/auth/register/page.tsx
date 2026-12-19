@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -105,9 +106,9 @@ function RegisterForm() {
           <CheckCircle2 size={32} />
         </div>
         <div>
-          <h2 className="text-2xl font-black text-[#192127]">Pendaftaran Berhasil!</h2>
+          <h2 className="text-2xl font-black text-[#192127]"><LocalizedText text={"Pendaftaran Berhasil!"} /></h2>
           <p className="mt-2 text-sm text-[#53606a] leading-relaxed">
-            Akun Anda telah berhasil dibuat untuk <strong>{email}</strong>. Silakan periksa email jika diperlukan konfirmasi, atau langsung masuk ke akun Anda.
+            <LocalizedText text={"Akun Anda telah berhasil dibuat untuk"} />{" "}<strong>{email}</strong><LocalizedText text={". Silakan periksa email jika diperlukan konfirmasi, atau langsung masuk ke akun Anda."} />
           </p>
         </div>
         <div className="pt-2">
@@ -115,7 +116,7 @@ function RegisterForm() {
             href={loginHref}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#f4bd42] px-4 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] shadow-xs transition"
           >
-            <span>Masuk Sekarang</span>
+            <span><LocalizedText text={"Masuk Sekarang"} /></span>
             <ArrowRight size={16} />
           </Link>
         </div>
@@ -134,8 +135,8 @@ function RegisterForm() {
 
       <form onSubmit={handleRegister} className="space-y-4">
         <label className="block text-sm font-semibold">
-          Nama Lengkap
-          <input
+          <LocalizedText text={"Nama Lengkap"} />
+          <LocalizedInput
             className={inputClass}
             type="text"
             placeholder="Contoh: Budi Santoso"
@@ -147,7 +148,7 @@ function RegisterForm() {
         </label>
 
         <label className="block text-sm font-semibold">
-          Nomor WhatsApp / Telepon
+          <LocalizedText text={"Nomor WhatsApp / Telepon"} />
           <input
             className={inputClass}
             type="tel"
@@ -159,8 +160,8 @@ function RegisterForm() {
         </label>
 
         <label className="block text-sm font-semibold">
-          Alamat Email
-          <input
+          <LocalizedText text={"Alamat Email"} />
+          <LocalizedInput
             className={inputClass}
             type="email"
             placeholder="nama@email.com"
@@ -173,7 +174,7 @@ function RegisterForm() {
         </label>
 
         <label className="block text-sm font-semibold">
-          Kata Sandi (Minimal 6 karakter)
+          <LocalizedText text={"Kata Sandi (Minimal 6 karakter)"} />
           <span className="relative block">
             <input
               className={`${inputClass} pr-12`}
@@ -197,7 +198,7 @@ function RegisterForm() {
         </label>
 
         <label className="block text-sm font-semibold">
-          Ulangi Kata Sandi
+          <LocalizedText text={"Ulangi Kata Sandi"} />
           <span className="relative block">
             <input
               className={`${inputClass} pr-12`}
@@ -225,14 +226,14 @@ function RegisterForm() {
           disabled={loading || !email.trim() || !password || !fullName.trim()}
           className="min-h-11 w-full rounded-lg bg-[#f4bd42] px-3 text-sm font-extrabold text-[#192127] hover:bg-[#f6cc6c] disabled:opacity-60 transition cursor-pointer"
         >
-          {loading ? "Memproses…" : "Daftar Sekarang"}
+          <LocalizedText text={loading ? "Memproses…" : "Daftar Sekarang"} />
         </button>
       </form>
 
       <p className="mt-4 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">
-        Sudah memiliki akun?{" "}
+        <LocalizedText text={"Sudah memiliki akun?"} />{" "}
         <Link href={loginHref} className="font-bold text-[#805211] hover:underline">
-          Masuk
+          <LocalizedText text={"Masuk"} />
         </Link>
       </p>
     </>
@@ -251,7 +252,7 @@ export default function RegisterPage() {
           <TrooperBrand />
         </Link>
         <p className="hidden max-w-md text-4xl font-bold tracking-tight lg:block">
-          Jelajahi Banyuwangi dengan Jeep Trooper.
+          <LocalizedText text={"Jelajahi Banyuwangi dengan Jeep Trooper."} />
         </p>
       </aside>
       <div className="flex justify-center px-5 py-7 sm:px-9 sm:py-12 lg:items-center">
@@ -260,14 +261,14 @@ export default function RegisterPage() {
             href="/"
             className="mb-5 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[#805211] hover:underline"
           >
-            <ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda
+            <ArrowLeft size={16} aria-hidden="true" />{" "}<LocalizedText text={"Kembali ke beranda"} />
           </Link>
           <div className="rounded-2xl border border-[#dedfda] bg-white p-5 shadow-sm sm:p-8">
-            <h1 className="text-3xl font-extrabold tracking-tight">Daftar Akun Baru</h1>
+            <h1 className="text-3xl font-extrabold tracking-tight"><LocalizedText text={"Daftar Akun Baru"} /></h1>
             <p className="mb-6 mt-2 text-sm leading-relaxed text-[#53606a]">
-              Buat akun pelanggan untuk memesan trip Jeep Trooper 4x4 dan kelola pesanan Anda.
+              <LocalizedText text={"Buat akun pelanggan untuk memesan trip Jeep Trooper 4x4 dan kelola pesanan Anda."} />
             </p>
-            <Suspense fallback={<p role="status">Memuat formulir…</p>}>
+            <Suspense fallback={<p role="status"><LocalizedText text={"Memuat formulir…"} /></p>}>
               <RegisterForm />
             </Suspense>
           </div>

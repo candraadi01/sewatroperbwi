@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useEffect, useRef } from "react";
 import { MapPin, Compass } from "lucide-react";
 import { BANYUWANGI_PRESET_COORDS } from "@/lib/utils/destinations";
@@ -130,10 +131,10 @@ export function CoordinateMapPicker({
         <div>
           <h4 className="text-xs font-black text-slate-800 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
             <MapPin size={14} className="text-[#8a510b]" />
-            <span>Titik Koordinat Lokasi Armada di Peta Banyuwangi</span>
+            <span><LocalizedText text={"Titik Koordinat Lokasi Armada di Peta Banyuwangi"} /></span>
           </h4>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Pilih wilayah preset atau klik/geser pin mobil di Google Maps agar armada ini tampil di lokasi yang tepat pada Katalog Buyer.
+            <LocalizedText text={"Pilih wilayah preset atau klik/geser pin mobil di Google Maps agar armada ini tampil di lokasi yang tepat pada Katalog Buyer."} />
           </p>
         </div>
       </div>
@@ -170,9 +171,9 @@ export function CoordinateMapPicker({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="space-y-1">
           <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-300">
-            Label Lokasi Peta
+            <LocalizedText text={"Label Lokasi Peta"} />
           </label>
-          <input
+          <LocalizedInput
             type="text"
             value={locationLabel}
             onChange={(e) =>
@@ -189,7 +190,7 @@ export function CoordinateMapPicker({
 
         <div className="space-y-1">
           <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-300">
-            Latitude
+            <LocalizedText text={"Latitude"} />
           </label>
           <input
             type="text"
@@ -208,7 +209,7 @@ export function CoordinateMapPicker({
 
         <div className="space-y-1">
           <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-300">
-            Longitude
+            <LocalizedText text={"Longitude"} />
           </label>
           <input
             type="text"

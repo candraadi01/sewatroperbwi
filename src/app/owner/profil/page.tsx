@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
@@ -42,11 +43,11 @@ export default async function OwnerProfilPage() {
       {/* Header */}
       <div className="pb-4 border-b border-[#e4ebef]">
         <Link href="/owner" className="text-xs font-bold text-[#327691] hover:underline">
-          ← Kembali ke Dashboard Pemilik
+          <LocalizedText text={"← Kembali ke Dashboard Pemilik"} />
         </Link>
-        <h1 className="heading-1 mt-2">Profil Pemilik, Kontak Usaha & Rekening Bank</h1>
+        <h1 className="heading-1 mt-2"><LocalizedText text={"Profil Pemilik, Kontak Usaha & Rekening Bank"} /></h1>
         <p className="text-sm text-neutral-500 mt-1">
-          Kelola profil dan rekening pencairan Anda.
+          <LocalizedText text={"Kelola profil dan rekening pencairan Anda."} />
         </p>
       </div>
 

@@ -1,12 +1,13 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { getFaqs } from "@/lib/services/content";
 export default async function Page() {
   const rows = await getFaqs();
   return (
     <div className="container-app py-12 md:py-16 max-w-3xl">
-      <p className="eyebrow">Sebelum berangkat</p>
+      <p className="eyebrow"><LocalizedText text={"Sebelum berangkat"} /></p>
       <h1 className="section-heading mt-3">
-        Pertanyaan yang sering ditanyakan.
+        <LocalizedText text={"Pertanyaan yang sering ditanyakan."} />
       </h1>
       <div className="mt-8 divide-y divide-neutral-200">
         {rows.map((f) => (
@@ -22,11 +23,11 @@ export default async function Page() {
       </div>
       {!rows.length && (
         <p className="mt-7 text-neutral-600">
-          Pertanyaan dan jawaban sedang disiapkan pengelola.
+          <LocalizedText text={"Pertanyaan dan jawaban sedang disiapkan pengelola."} />
         </p>
       )}
       <Link href="/kontak" className="action-link-secondary mt-8">
-        Tanyakan ke admin
+        <LocalizedText text={"Tanyakan ke admin"} />
       </Link>
     </div>
   );

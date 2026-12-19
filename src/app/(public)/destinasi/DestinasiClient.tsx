@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import styles from "@/components/landing/cinematic.module.css";
 import { useState } from "react";
 import Image from "next/image";
@@ -34,13 +35,13 @@ export function DestinasiClient({
         {/* Header Section */}
         <div className="max-w-3xl">
           <span className="inline-block px-3 py-1 bg-[var(--gold-wash)] text-[color:var(--gold)] rounded-full text-xs font-bold uppercase tracking-wider mb-2">
-            Panduan Destinasi Banyuwangi
+            <LocalizedText text={"Panduan Destinasi Banyuwangi"} />
           </span>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[color:var(--ink)] tracking-tight">
-            Destinasi Wisata Pilihan di Banyuwangi
+            <LocalizedText text={"Destinasi Wisata Pilihan di Banyuwangi"} />
           </h1>
           <p className="mt-3 text-[color:var(--mist)] text-xs sm:text-sm md:text-base leading-relaxed">
-            Eksplorasi keindahan alam Banyuwangi mulai dari kawah vulkanik api biru, padang savana liar, hutan kanopi magis, hingga pantai eksotis bersama layanan Sewa Jeep Trooper 4x4 terpercaya.
+            <LocalizedText text={"Eksplorasi keindahan alam Banyuwangi mulai dari kawah vulkanik api biru, padang savana liar, hutan kanopi magis, hingga pantai eksotis bersama layanan Sewa Jeep Trooper 4x4 terpercaya."} />
           </p>
         </div>
 
@@ -64,7 +65,7 @@ export function DestinasiClient({
 
         {/* Counter */}
         <p className="mt-6 text-xs text-[color:var(--mist)] font-medium">
-          Menampilkan <span className="text-[color:var(--gold)] font-bold">{filteredDestinations.length}</span> destinasi wisata pilihan
+          <LocalizedText text={"Menampilkan"} />{" "}<span className="text-[color:var(--gold)] font-bold">{filteredDestinations.length}</span>{" "}<LocalizedText text={"destinasi wisata pilihan"} />
         </p>
 
         {/* Destination Cards Grid */}
@@ -134,7 +135,7 @@ export function DestinasiClient({
                   href={`/sewa?q=${dest.queryParam || dest.name}`}
                   className="w-full bg-[var(--raised)] hover:bg-[var(--gold)] hover:text-[color:var(--on-gold)] text-[color:var(--gold)] font-bold text-xs py-2.5 rounded-xl transition duration-200 flex items-center justify-center gap-1.5 border border-[var(--line)] hover:border-[var(--gold)]"
                 >
-                  <span>Lihat Paket Jeep Tour</span>
+                  <span><LocalizedText text={"Lihat Paket Jeep Tour"} /></span>
                   <ArrowRight size={13} />
                 </Link>
               </div>
@@ -146,10 +147,10 @@ export function DestinasiClient({
         <div className="mt-14 bg-gradient-to-r from-[#26241c] via-[#242623] to-[#191f24] rounded-2xl p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-md">
           <div className="space-y-1 text-center sm:text-left">
             <h3 className="text-lg sm:text-xl font-black">
-              Ingin Custom Rute atau Gabungkan Beberapa Destinasi?
+              <LocalizedText text={"Ingin Custom Rute atau Gabungkan Beberapa Destinasi?"} />
             </h3>
             <p className="text-xs sm:text-sm text-slate-100 max-w-xl">
-              Armada Jeep Trooper 4x4 kami siap melayani rute fleksibel antar destinasi favorit pilihan Anda di Banyuwangi raya.
+              <LocalizedText text={"Armada Jeep Trooper 4x4 kami siap melayani rute fleksibel antar destinasi favorit pilihan Anda di Banyuwangi raya."} />
             </p>
           </div>
 
@@ -157,7 +158,7 @@ export function DestinasiClient({
             href="/sewa"
             className="px-6 py-3 bg-[var(--surface)] text-[color:var(--gold)] hover:bg-[var(--raised)] rounded-xl font-extrabold text-xs sm:text-sm transition shrink-0 shadow-xs"
           >
-            Pilih Sewa Jeep Sekarang
+            <LocalizedText text={"Pilih Sewa Jeep Sekarang"} />
           </Link>
         </div>
       </div>

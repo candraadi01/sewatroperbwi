@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { getContent } from "@/lib/services/content";
 import { ArticleCards } from "@/components/landing/ArticleSection";
@@ -19,10 +20,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
     <div className={`${styles.landing} ${styles.publicPageBackdrop} min-h-screen py-7 md:py-12`}>
       <div className={styles.container}>
         <div className={styles.sectionHeader}>
-          <div><h1 className={styles.pageHeading}>Artikel Wisata Banyuwangi</h1><p>Tips perjalanan dan panduan memilih destinasi.</p></div>
+          <div><h1 className={styles.pageHeading}><LocalizedText text={"Artikel Wisata Banyuwangi"} /></h1><p><LocalizedText text={"Tips perjalanan dan panduan memilih destinasi."} /></p></div>
         </div>
         {categories.length > 0 && <nav className={styles.categoryFilters} aria-label="Kategori artikel">
-          <Link href="/artikel" aria-current={!selectedCategory ? "page" : undefined}>Semua</Link>
+          <Link href="/artikel" aria-current={!selectedCategory ? "page" : undefined}><LocalizedText text={"Semua"} /></Link>
           {categories.map((category) => (
             <Link key={category} href={`/artikel?kategori=${encodeURIComponent(category)}`} aria-current={selectedCategory === category ? "page" : undefined}>{category}</Link>
           ))}

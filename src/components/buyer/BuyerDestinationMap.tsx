@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -311,11 +312,11 @@ export function BuyerDestinationMap({
             <span className="w-2 h-2 rounded-full bg-[#f4bd42] animate-pulse shrink-0" />
             <h3 className="font-extrabold text-xs sm:text-base text-[#192127] flex items-center gap-1.5 truncate">
               <MapPin size={15} className="text-[#8a510b] shrink-0" />
-              <span>Peta Sebaran Armada Trooper</span>
+              <span><LocalizedText text={"Peta Sebaran Armada Trooper"} /></span>
             </h3>
           </div>
           <p className="text-[11px] sm:text-xs text-[#52606b] mt-0.5 hidden xs:block">
-            Menampilkan <strong>{plottedProducts.length}</strong> armada Trooper di titik lokasi masing-masing.
+            <LocalizedText text={"Menampilkan"} />{" "}<strong>{plottedProducts.length}</strong>{" "}<LocalizedText text={"armada Trooper di titik lokasi masing-masing."} />
           </p>
         </div>
 
@@ -326,7 +327,7 @@ export function BuyerDestinationMap({
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#dbe0e4] bg-white hover:bg-[#faefd9] text-xs font-bold text-[#8a510b] transition cursor-pointer"
           >
             <Layers size={13} />
-            <span>{mapType === "roadmap" ? "Mode Satelit" : "Mode Peta"}</span>
+            <span><LocalizedText text={mapType === "roadmap" ? "Mode Satelit" : "Mode Peta"} /></span>
           </button>
 
           <button
@@ -335,7 +336,7 @@ export function BuyerDestinationMap({
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#dbe0e4] bg-white hover:bg-[#f6f6f3] text-xs font-bold text-[#192127] transition cursor-pointer"
           >
             {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-            <span>{isFullscreen ? "Kecilkan" : "Tampilan Penuh"}</span>
+            <span><LocalizedText text={isFullscreen ? "Kecilkan" : "Tampilan Penuh"} /></span>
           </button>
 
           <button
@@ -344,7 +345,7 @@ export function BuyerDestinationMap({
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-xs font-bold text-neutral-700 transition cursor-pointer"
             title="Tutup Peta"
           >
-            <span>Tutup</span>
+            <span><LocalizedText text={"Tutup"} /></span>
             <X size={14} />
           </button>
         </div>
@@ -366,7 +367,7 @@ export function BuyerDestinationMap({
           )}
         >
           <Globe size={13} className="shrink-0" />
-          <span>Seluruh Banyuwangi</span>
+          <span><LocalizedText text={"Seluruh Banyuwangi"} /></span>
         </button>
 
         {BANYUWANGI_DESTINATIONS.map((dest) => {
@@ -444,7 +445,7 @@ export function BuyerDestinationMap({
                   <span>·</span>
                   <span className="inline-flex items-center gap-0.5">
                     <Users size={11} className="text-[#8a510b] shrink-0" />
-                    <span>Max {activePlotted.product.passenger_capacity || 6} Org</span>
+                    <span><LocalizedText text={"Max"} />{" "}{activePlotted.product.passenger_capacity || 6}{" "}<LocalizedText text={"Org"} /></span>
                   </span>
                 </div>
               </div>
@@ -452,7 +453,7 @@ export function BuyerDestinationMap({
 
             <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
               <div>
-                <span className="block text-[9px] sm:text-[10px] text-[#52606b]">Mulai dari</span>
+                <span className="block text-[9px] sm:text-[10px] text-[#52606b]"><LocalizedText text={"Mulai dari"} /></span>
                 <strong className="text-xs sm:text-sm font-black text-[#192127]">
                   {formatIDR(activePlotted.product.base_price || 750000)}
                 </strong>
@@ -465,14 +466,14 @@ export function BuyerDestinationMap({
                   rel="noopener noreferrer"
                   className="px-2 py-1 rounded-lg border border-[#dbe0e4] text-[10px] sm:text-[11px] font-bold text-[#8a510b] hover:bg-[#faefd9] flex items-center gap-1 transition"
                 >
-                  <span>Maps</span>
+                  <span><LocalizedText text={"Maps"} /></span>
                   <ExternalLink size={10} />
                 </a>
                 <Link
                   href={activeProductUrl}
                   className="px-2.5 py-1 rounded-lg bg-[#f4bd42] hover:bg-[#ffd276] text-[#151510] font-extrabold text-[10px] sm:text-[11px] transition flex items-center gap-1 shrink-0 shadow-2xs"
                 >
-                  <span>Booking</span>
+                  <span><LocalizedText text={"Booking"} /></span>
                   <ArrowRight size={11} />
                 </Link>
               </div>

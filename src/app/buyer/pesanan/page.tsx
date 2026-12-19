@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { requireBuyer } from "@/lib/auth/helpers";
 import { getOwnBookings } from "@/lib/services/booking";
 import { BuyerPortalLayout } from "@/components/layout/BuyerPortalLayout";
@@ -15,7 +16,7 @@ export default async function BuyerPesananPage({ searchParams }: { searchParams:
   return (
     <BuyerPortalLayout user={user} activeMenu="pesanan">
       {typeof submitted === "string" && orders.some((order) => order.id === submitted) &&
-        <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Pengajuan booking terkirim. Pantau statusnya di Pesanan Saya.</p>}
+        <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><LocalizedText text={"Pengajuan booking terkirim. Pantau statusnya di Pesanan Saya."} /></p>}
       <BuyerPesananClient orders={orders} requestedAt={new Date().getTime()} />
     </BuyerPortalLayout>
   );

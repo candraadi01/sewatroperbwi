@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { ContentRow } from "@/lib/services/content";
@@ -22,7 +23,7 @@ export function ArticleCards({ articles }: { articles: ContentRow[] }) {
             </Link>
             <div className={styles.compactBody}>
               {article.category_name && <p className={styles.categoryLabel}>{article.category_name}</p>}
-              <h3><Link href={`/artikel/${article.slug}`}>{article.title}</Link></h3>
+              <h3><Link href={`/artikel/${article.slug}`}><LocalizedText text={article.title} /></Link></h3>
               {article.excerpt && <p className={styles.compactDescription}>{article.excerpt}</p>}
               <Link href={`/artikel/${article.slug}`} className={styles.textAction}>{t("articles_read", "Baca artikel")} <ArrowRight size={14} /></Link>
             </div>

@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { requireAdmin } from "@/lib/auth/helpers";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { createClient } from "@/lib/supabase/server";
@@ -59,13 +60,13 @@ export default async function AdminPenarikanPage() {
     <div className="space-y-6">
       <div className="pb-4 border-b border-[#e4ebef] dark:border-neutral-800">
         <span className="text-xs font-bold text-[#327691] uppercase tracking-wider">
-          Keuangan & Payout Mitra
+          <LocalizedText text={"Keuangan & Payout Mitra"} />
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1e293b] dark:text-neutral-100 mt-1">
-          Penarikan Dana Pemilik Armada
+          <LocalizedText text={"Penarikan Dana Pemilik Armada"} />
         </h1>
         <p className="text-sm text-[#64748b] dark:text-neutral-400 mt-1">
-          Verifikasi dan konfirmasi transfer pencairan saldo dompet pemilik armada Jeep Trooper.
+          <LocalizedText text={"Verifikasi dan konfirmasi transfer pencairan saldo dompet pemilik armada Jeep Trooper."} />
         </p>
       </div>
 

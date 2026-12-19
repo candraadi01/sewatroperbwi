@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useLanguage } from "@/lib/i18n/context";
 import { Megaphone } from "lucide-react";
 
@@ -31,7 +32,7 @@ export function NewsTicker() {
           </span>
           <span className="sm:hidden inline-flex items-center gap-1 text-[10.5px] font-black text-white tracking-wider uppercase whitespace-nowrap drop-shadow-md">
             <Megaphone size={11} className="text-white" />
-            <span>INFO</span>
+            <span><LocalizedText text={"INFO"} /></span>
           </span>
         </div>
 

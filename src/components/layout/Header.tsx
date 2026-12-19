@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -112,7 +113,7 @@ export function Header({ user }: { user?: HeaderUser | null }) {
                   // A document request revalidates the session when crossing into a protected portal.
                   <a key={href} href={href} className={styles.navLink} onClick={() => setAccountOpen(false)}>{label}</a>
                 ))}
-                <button type="button" className={styles.navLink} onClick={logout}><LogOut size={16} /> Keluar</button>
+                <button type="button" className={styles.navLink} onClick={logout}><LogOut size={16} />{" "}<LocalizedText text={"Keluar"} /></button>
               </div>
             )}
           </div>

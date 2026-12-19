@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { MessageCircle, X } from "lucide-react";
 
@@ -24,7 +25,7 @@ export function FloatingWhatsApp({
       {showTooltip && (
         <div className="mb-2 bg-white text-neutral-800 text-xs py-2 px-3.5 rounded-2xl shadow-xl border border-neutral-200 flex items-center gap-2 animate-bounce transition-all">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block" />
-          <span className="font-medium">Butuh Bantuan Cepat? Chat WhatsApp kami</span>
+          <span className="font-medium"><LocalizedText text={"Butuh Bantuan Cepat? Chat WhatsApp kami"} /></span>
           <button
             onClick={(e) => {
               e.preventDefault();
@@ -54,7 +55,7 @@ export function FloatingWhatsApp({
 
         {/* Hover Label */}
         <span className="absolute right-16 bg-neutral-900 text-white text-xs px-2.5 py-1.5 rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow pointer-events-none">
-          Hubungi Admin Sekarang
+          <LocalizedText text={"Hubungi Admin Sekarang"} />
         </span>
       </a>
     </div>

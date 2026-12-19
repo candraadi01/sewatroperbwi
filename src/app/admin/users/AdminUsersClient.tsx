@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
 import { useState } from "react";
 import { Search, UserCheck, UserX } from "lucide-react";
 
@@ -39,19 +40,19 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#e4ebef] dark:border-neutral-800">
         <div>
           <span className="text-xs font-bold text-[#327691] tracking-wider uppercase">
-            Akses & Keamanan Hak Pengguna
+            <LocalizedText text={"Akses & Keamanan Hak Pengguna"} />
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-[#263b46] dark:text-neutral-100 tracking-tight mt-1">
-            Manajemen Pengguna (Users)
+            <LocalizedText text={"Manajemen Pengguna (Users)"} />
           </h1>
           <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-            Pantau dan kelola akun seluruh pengguna terdaftar (Pelanggan, Mitra Armada, dan Administrator).
+            <LocalizedText text={"Pantau dan kelola akun seluruh pengguna terdaftar (Pelanggan, Mitra Armada, dan Administrator)."} />
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="px-3.5 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200">
-            Total {initialUsers.length} Terdaftar
+            <LocalizedText text={"Total"} />{" "}{initialUsers.length}{" "}<LocalizedText text={"Terdaftar"} />
           </span>
         </div>
       </div>
@@ -59,15 +60,15 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
       {/* Ringkasan Role */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 shadow-2xs">
-          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">Total Pelanggan (Buyer)</p>
+          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400"><LocalizedText text={"Total Pelanggan (Buyer)"} /></p>
           <p className="text-2xl font-black text-[#263b46] dark:text-neutral-100 mt-1">{totalBuyers}</p>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 shadow-2xs">
-          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">Mitra Pemilik (Owner)</p>
+          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400"><LocalizedText text={"Mitra Pemilik (Owner)"} /></p>
           <p className="text-2xl font-black text-[#327691] mt-1">{totalOwners}</p>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 shadow-2xs">
-          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">Administrator</p>
+          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400"><LocalizedText text={"Administrator"} /></p>
           <p className="text-2xl font-black text-purple-600 mt-1">{totalAdmins}</p>
         </div>
       </div>
@@ -76,7 +77,7 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
+          <LocalizedInput
             type="text"
             placeholder="Cari nama, email, nomor HP..."
             value={search}
@@ -96,7 +97,7 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
                   : "bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-[#263b46] dark:hover:text-neutral-200"
               }`}
             >
-              {r === "all" ? "Semua" : r === "buyer" ? "Buyer" : r === "owner" ? "Owner" : "Admin"}
+              <LocalizedText text={r === "all" ? "Semua" : r === "buyer" ? "Buyer" : r === "owner" ? "Owner" : "Admin"} />
             </button>
           ))}
         </div>
@@ -108,17 +109,17 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
           <table className="w-full min-w-[560px] text-left text-xs sm:text-sm">
             <thead className="bg-[#f8fafc] dark:bg-neutral-800/60 text-[#53636d] dark:text-neutral-400 uppercase tracking-wider text-[11px] border-b border-[#e4ebef] dark:border-neutral-800">
               <tr>
-                <th className="py-3.5 px-4 font-bold">Nama & Email</th>
-                <th className="py-3.5 px-4 font-bold">Role Hak Akses</th>
-                <th className="py-3.5 px-4 font-bold">Status Akun</th>
-                <th className="py-3.5 px-4 font-bold">Terdaftar</th>
+                <th className="py-3.5 px-4 font-bold"><LocalizedText text={"Nama & Email"} /></th>
+                <th className="py-3.5 px-4 font-bold"><LocalizedText text={"Role Hak Akses"} /></th>
+                <th className="py-3.5 px-4 font-bold"><LocalizedText text={"Status Akun"} /></th>
+                <th className="py-3.5 px-4 font-bold"><LocalizedText text={"Terdaftar"} /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f0f4f6] dark:divide-neutral-800">
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-8 text-center text-neutral-400">
-                    Tidak ditemukan pengguna yang sesuai pencarian.
+                    <LocalizedText text={"Tidak ditemukan pengguna yang sesuai pencarian."} />
                   </td>
                 </tr>
               ) : (
@@ -168,12 +169,12 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
                         {u.account_status === "active" ? (
                           <>
                             <UserCheck size={12} />
-                            <span>Aktif</span>
+                            <span><LocalizedText text={"Aktif"} /></span>
                           </>
                         ) : (
                           <>
                             <UserX size={12} />
-                            <span>Diblokir</span>
+                            <span><LocalizedText text={"Diblokir"} /></span>
                           </>
                         )}
                       </span>

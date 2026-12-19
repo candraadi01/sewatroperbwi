@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -167,11 +168,11 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
           <div className="flex min-h-14 items-center justify-between gap-2 border-b border-slate-200 px-3 dark:border-neutral-800">
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-[#263b46] dark:text-neutral-100">
-                Notifikasi
+                <LocalizedText text={"Notifikasi"} />
               </span>
               {unreadCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 text-[10px] font-bold">
-                  {unreadCount} baru
+                  {unreadCount}{" "}<LocalizedText text={"baru"} />
                 </span>
               )}
               {loading && <Loader2 size={13} className="animate-spin text-neutral-400" />}
@@ -209,7 +210,7 @@ export function PortalNotification({ role, userId }: PortalNotificationProps) {
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-neutral-400">
                 <CheckCircle2 size={32} className="mx-auto text-emerald-500/70 mb-2" />
-                <p role="status" className="text-sm text-neutral-700 dark:text-neutral-200">{loading ? "Memuat notifikasi…" : error ? "Buka kembali untuk mencoba lagi." : "Belum ada notifikasi."}</p>
+                <p role="status" className="text-sm text-neutral-700 dark:text-neutral-200"><LocalizedText text={loading ? "Memuat notifikasi…" : error ? "Buka kembali untuk mencoba lagi." : "Belum ada notifikasi."} /></p>
               </div>
             ) : (
               notifications.map((item) => (

@@ -549,6 +549,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       await db.exec(await readFile(new URL("044_fleet_package_details.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("045_fleet_submission_controls.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("046_owner_catalog_management.sql", migrations), "utf8"));
+      await db.exec(await readFile(new URL("047_owner_pickup_areas.sql", migrations), "utf8"));
       async function asFleetActor<T>(actor: string, run: () => Promise<T>) {
         await db.exec("SAVEPOINT fleet_actor");
         await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
@@ -892,6 +893,20 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         await asFleetActor(owner, () => selectColors(["Biru tua"]));
         const { rows: [setting] } = await db.query<{ value: unknown }>("SELECT value FROM site_settings WHERE key=$1", [key]);
         assert.deepEqual(setting.value, { available: ["Biru tua"], custom: [{ name: "Biru tua", swatch: "#123456" }] });
+      });
+
+      await fleetTest.test("Owner manages pickup choices only for their published fleet", async () => {
+        const {rows:[own]}=await db.query<{id:string}>("SELECT id FROM products WHERE fleet_vehicle_id=$1",[id]);
+        const add=(productId:string)=>db.query("SELECT owner_save_pickup_area($1,NULL,'save','Uji Owner','Catatan',25000)",[productId]);
+        await rejectsAs(buyer,()=>add(own.id),/Owner required/);
+        await rejectsAs(otherOwner,()=>add(own.id),/Vehicle unavailable/);
+        await rejectsAs(owner,()=>add(product),/Vehicle unavailable/);
+        await asFleetActor(owner,()=>add(own.id));
+        const {rows:[area]}=await db.query<{id:string}>("SELECT id FROM pickup_zones WHERE product_id=$1 AND name='Uji Owner'",[own.id]);
+        await asFleetActor(owner,()=>db.query("SELECT owner_save_pickup_area($1,$2,'save','Uji revisi','',0)",[own.id,area.id]));
+        assert.deepEqual((await db.query("SELECT name,additional_cost FROM pickup_zones WHERE id=$1",[area.id])).rows,[{name:"Uji revisi",additional_cost:0}]);
+        await asFleetActor(owner,()=>db.query("SELECT owner_save_pickup_area($1,$2,'remove','','',0)",[own.id,area.id]));
+        assert.deepEqual((await db.query("SELECT is_active FROM pickup_zones WHERE id=$1",[area.id])).rows,[{is_active:false}]);
       });
 
       await fleetTest.test("pickup areas isolate publications, validate prices and preserve referenced rows", async () => {

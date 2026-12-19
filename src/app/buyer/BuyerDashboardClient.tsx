@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import styles from "@/components/landing/cinematic.module.css";
 import { ProductCard } from "@/components/ProductCard";
@@ -80,7 +81,7 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts, reques
             className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#327691] hover:bg-[#2c6881] text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0"
           >
             <Globe size={15} />
-            <span>Ke Beranda Website</span>
+            <span><LocalizedText text={"Ke Beranda Website"} /></span>
           </Link>
         </div>
 
@@ -179,7 +180,7 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts, reques
                   </span>
                   <div className="min-w-0">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#327691] dark:text-[#8abbd0] block">
-                      Trip Berikutnya
+                      <LocalizedText text={"Trip Berikutnya"} />
                     </span>
                     <h3 className="wrap-anywhere text-base sm:text-lg font-black text-slate-900 dark:text-neutral-100">
                       {nextTrip.product_name}
@@ -244,7 +245,7 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts, reques
                   href={`/buyer/pesanan/${nextTrip.id}`}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-200 text-xs font-bold transition border border-slate-200 dark:border-neutral-700"
                 >
-                  <span>Detail Pemesanan</span>
+                  <span><LocalizedText text={"Detail Pemesanan"} /></span>
                 </Link>
 
                 {/* Tombol Nota / Kwitansi saat booking dikonfirmasi atau dibayar */}
@@ -254,7 +255,7 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts, reques
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition"
                   >
                     <ReceiptText size={14} />
-                    <span>Nota / Kwitansi</span>
+                    <span><LocalizedText text={"Nota / Kwitansi"} /></span>
                   </Link>
                 )}
 
@@ -284,10 +285,10 @@ export function BuyerDashboardClient({ user, orders, recommendedProducts, reques
           <div className="rounded-3xl bg-white dark:bg-neutral-900 border border-[#e4ebef] dark:border-neutral-800 p-6 sm:p-8 shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-1 max-w-lg">
               <h3 className="text-xl sm:text-2xl font-black text-[#1e293b] dark:text-neutral-100">
-                Jelajahi Destinasi Banyuwangi
+                <LocalizedText text={"Jelajahi Destinasi Banyuwangi"} />
               </h3>
               <p className="text-xs sm:text-sm text-[#64748b] dark:text-neutral-400">
-                Kawah Ijen, Baluran, Sukamade, dan destinasi lainnya bersama driver berpengalaman.
+                <LocalizedText text={"Kawah Ijen, Baluran, Sukamade, dan destinasi lainnya bersama driver berpengalaman."} />
               </p>
             </div>
             <Link

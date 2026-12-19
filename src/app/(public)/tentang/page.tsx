@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -81,7 +82,7 @@ export default async function TentangPage() {
         <div className="container-app">
           <div className="max-w-3xl">
             <span className="inline-block px-3 py-1 bg-[#e9f3f7] text-[#327691] rounded-full text-xs font-bold uppercase tracking-wider mb-3">
-              Tentang Kami
+              <LocalizedText text={"Tentang Kami"} />
             </span>
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[#263b46] tracking-tight leading-tight">
               {settings.about_title || "Menghadirkan Petualangan 4x4 Terbaik di Banyuwangi"}
@@ -96,23 +97,23 @@ export default async function TentangPage() {
           <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 pt-8 border-t border-[#e4ebef]">
             <div>
               <p className="text-2xl sm:text-3xl md:text-4xl font-black text-[#327691]">1.500+</p>
-              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1">Trip Sukses</p>
+              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1"><LocalizedText text={"Trip Sukses"} /></p>
             </div>
             <div>
               <p className="text-2xl sm:text-3xl md:text-4xl font-black text-[#2c6881]">
                 {settings.about_fleet_info || "15+ Unit"}
               </p>
-              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1">Armada 4x4 Siap Jalan</p>
+              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1"><LocalizedText text={"Armada 4x4 Siap Jalan"} /></p>
             </div>
             <div>
               <p className="text-2xl sm:text-3xl md:text-4xl font-black text-[#254958]">
                 {settings.about_experience_years || "8+ Tahun"}
               </p>
-              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1">Pengalaman Layanan</p>
+              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1"><LocalizedText text={"Pengalaman Layanan"} /></p>
             </div>
             <div>
               <p className="text-2xl sm:text-3xl md:text-4xl font-black text-amber-500">4.9 / 5</p>
-              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1">Rating Kepuasan</p>
+              <p className="text-xs sm:text-sm text-[#53636d] font-semibold mt-1"><LocalizedText text={"Rating Kepuasan"} /></p>
             </div>
           </div>
         </div>
@@ -134,10 +135,10 @@ export default async function TentangPage() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 text-white">
                 <span className="inline-block px-2.5 py-1 rounded bg-[#327691] text-white text-[10px] font-extrabold uppercase tracking-wide mb-1.5">
-                  Armada Trooper 4x4
+                  <LocalizedText text={"Armada Trooper 4x4"} />
                 </span>
                 <p className="text-sm sm:text-base font-bold drop-shadow-sm">
-                  Tangguh di Aspal, Unggul di Jalur Offroad & Bebatuan
+                  <LocalizedText text={"Tangguh di Aspal, Unggul di Jalur Offroad & Bebatuan"} />
                 </p>
               </div>
             </div>
@@ -145,33 +146,31 @@ export default async function TentangPage() {
             {/* Story Content */}
             <div className="space-y-4">
               <span className="text-xs font-bold uppercase tracking-wider text-[#327691]">
-                Cerita Kami
+                <LocalizedText text={"Cerita Kami"} />
               </span>
               <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[#263b46] leading-tight">
-                Tumbuh Bersama Komunitas Warga & Penggiat Wisata Lokal
+                <LocalizedText text={"Tumbuh Bersama Komunitas Warga & Penggiat Wisata Lokal"} />
               </h2>
               <p className="text-xs sm:text-sm text-[#53636d] leading-relaxed">
                 {settings.about_story ||
                   "Bermula dari kecintaan mendalam terhadap alam Banyuwangi dan keinginan memberdayakan ekonomi lokal, kami membentuk jaringan pengemudi dan mekanik Jeep 4x4 yang mengedepankan standar keselamatan tinggi, kenyamanan berkendara, dan etika ramah lingkungan."}
               </p>
               <p className="text-xs sm:text-sm text-[#53636d] leading-relaxed">
-                Bagi kami, setiap perjalanan bukan sekadar mengantar dari titik A ke titik B,
-                melainkan menyajikan cerita, kehangatan khas masyarakat Osing, serta petualangan
-                yang akan Anda kenang seumur hidup.
+                <LocalizedText text={"Bagi kami, setiap perjalanan bukan sekadar mengantar dari titik A ke titik B, melainkan menyajikan cerita, kehangatan khas masyarakat Osing, serta petualangan yang akan Anda kenang seumur hidup."} />
               </p>
 
               <div className="pt-2 space-y-2">
                 <div className="flex items-center gap-2 text-xs sm:text-sm text-[#263b46] font-semibold">
                   <CheckCircle2 size={16} className="text-[#327691] shrink-0" />
-                  <span>Komitmen zero incident dengan briefing keselamatan sebelum trip</span>
+                  <span><LocalizedText text={"Komitmen zero incident dengan briefing keselamatan sebelum trip"} /></span>
                 </div>
                 <div className="flex items-center gap-2 text-xs sm:text-sm text-[#263b46] font-semibold">
                   <CheckCircle2 size={16} className="text-[#327691] shrink-0" />
-                  <span>Driver memahami spot foto estetik di setiap titik wisata</span>
+                  <span><LocalizedText text={"Driver memahami spot foto estetik di setiap titik wisata"} /></span>
                 </div>
                 <div className="flex items-center gap-2 text-xs sm:text-sm text-[#263b46] font-semibold">
                   <CheckCircle2 size={16} className="text-[#327691] shrink-0" />
-                  <span>Peralatan recovery darurat siap sedia di setiap kendaraan</span>
+                  <span><LocalizedText text={"Peralatan recovery darurat siap sedia di setiap kendaraan"} /></span>
                 </div>
               </div>
             </div>
@@ -184,13 +183,13 @@ export default async function TentangPage() {
         <div className="container-app">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-bold uppercase tracking-wider text-[#327691]">
-              Komitmen Kami
+              <LocalizedText text={"Komitmen Kami"} />
             </span>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[#263b46] mt-1">
-              Mengapa Berwisata Bersama Kami?
+              <LocalizedText text={"Mengapa Berwisata Bersama Kami?"} />
             </h2>
             <p className="text-xs sm:text-sm text-[#53636d] mt-2">
-              Kenyamanan dan kepuasan Anda adalah prioritas utama dalam setiap kilometer perjalanan.
+              <LocalizedText text={"Kenyamanan dan kepuasan Anda adalah prioritas utama dalam setiap kilometer perjalanan."} />
             </p>
           </div>
 
@@ -218,13 +217,13 @@ export default async function TentangPage() {
         <div className="container-app">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-bold uppercase tracking-wider text-[#327691]">
-              Tim & Kru Lapangan
+              <LocalizedText text={"Tim & Kru Lapangan"} />
             </span>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[#263b46] mt-1">
-              Orang-Orang di Balik Kemudi
+              <LocalizedText text={"Orang-Orang di Balik Kemudi"} />
             </h2>
             <p className="text-xs sm:text-sm text-[#53636d] mt-2">
-              Kru profesional yang mendedikasikan tenaga dan pengalamannya demi perjalanan terbaik Anda.
+              <LocalizedText text={"Kru profesional yang mendedikasikan tenaga dan pengalamannya demi perjalanan terbaik Anda."} />
             </p>
           </div>
 
@@ -261,7 +260,7 @@ export default async function TentangPage() {
 
                 <div className="p-4 pt-0">
                   <div className="border-t border-[#e4ebef] pt-2 flex items-center justify-between text-[11px] text-[#327691] font-semibold">
-                    <span>Sewa Jeep BWI Team</span>
+                    <span><LocalizedText text={"Sewa Jeep BWI Team"} /></span>
                     <Car size={13} />
                   </div>
                 </div>
@@ -276,10 +275,10 @@ export default async function TentangPage() {
         <div className="bg-gradient-to-r from-[#254958] via-[#2c6881] to-[#327691] rounded-2xl p-8 sm:p-12 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="max-w-xl text-center md:text-left">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black">
-              Siap Jelajahi Keindahan Banyuwangi?
+              <LocalizedText text={"Siap Jelajahi Keindahan Banyuwangi?"} />
             </h2>
             <p className="text-xs sm:text-sm text-slate-100 mt-2">
-              Pilih paket rute Jeep Trooper Anda sekarang dan nikmati liburan seru tanpa repot.
+              <LocalizedText text={"Pilih paket rute Jeep Trooper Anda sekarang dan nikmati liburan seru tanpa repot."} />
             </p>
           </div>
 
@@ -288,14 +287,14 @@ export default async function TentangPage() {
               href="/sewa"
               className="w-full sm:w-auto px-6 py-3 bg-white text-[#254958] hover:bg-[#f4f9fb] font-bold text-xs sm:text-sm rounded-xl transition shadow-xs flex items-center justify-center gap-2 text-center"
             >
-              <span>Pilih Paket Jeep</span>
+              <span><LocalizedText text={"Pilih Paket Jeep"} /></span>
               <ArrowRight size={16} />
             </Link>
             <Link
               href="/destinasi"
               className="w-full sm:w-auto px-6 py-3 bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm rounded-xl transition border border-white/30 text-center"
             >
-              <span>Lihat Destinasi</span>
+              <span><LocalizedText text={"Lihat Destinasi"} /></span>
             </Link>
           </div>
         </div>

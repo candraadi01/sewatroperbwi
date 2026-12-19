@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import { useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
@@ -19,7 +20,7 @@ export function OwnerFleetDialog({ title, trigger, className, invalid, children 
           <h2 className="wrap-break-word text-lg font-extrabold">{title}</h2>
           <button type="button" onClick={() => dialog.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 hover:bg-slate-50 dark:border-neutral-700 dark:hover:bg-neutral-800" aria-label="Tutup formulir"><X size={18} aria-hidden="true" /></button>
         </div>
-        {invalid && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-2.5 text-sm text-rose-900 dark:bg-rose-950 dark:text-rose-200">Perubahan belum tersimpan. Periksa data armada.</p>}
+        {invalid && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-2.5 text-sm text-rose-900 dark:bg-rose-950 dark:text-rose-200"><LocalizedText text={"Perubahan belum tersimpan. Periksa data armada."} /></p>}
         {children}
       </dialog>
     </>
