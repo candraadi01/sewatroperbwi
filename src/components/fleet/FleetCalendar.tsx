@@ -19,6 +19,7 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
   catalogId: string; portal: "admin" | "owner"; month: string; days: Day[]; today: string;
 }) {
   const [selection, select] = useState<{ day: string; range: boolean }>();
+  const [checked, setChecked] = useState<string[]>([]);
   const panel = useRef<HTMLDialogElement>(null);
   const monthDate = new Date(month + "-01T00:00:00Z");
   const firstDay = (monthDate.getUTCDay() + 6) % 7;
@@ -73,7 +74,7 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
   return <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
     <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-4 dark:border-neutral-800 dark:bg-neutral-900" aria-label="Kalender katalog">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-600 dark:text-neutral-300">Pilih hari untuk mengubah jadwal armada.</p>
+        <p className="text-xs text-slate-600 dark:text-neutral-300">Centang tanggal satu per satu, lalu pilih status dan simpan.</p>
         {editableFrom <= last && <button type="button" onClick={() => chooseDate(editableFrom, true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#256278] px-3 text-sm font-bold text-white hover:bg-[#1b4d60]"><CalendarRange size={16} aria-hidden="true" /> Atur rentang tanggal</button>}
       </div>
       <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 border-b border-slate-100 pb-3 text-xs font-semibold dark:border-neutral-800">
@@ -86,13 +87,22 @@ export function FleetCalendar({ catalogId, portal, month, days, today }: {
           const number=index+1, iso=month+"-"+String(number).padStart(2,"0");
           const kind = lookup.get(iso)?.kind ?? "available";
           const tone = kind === "available" || kind === "booking" ? tones[kind] : tones.closed;
-          return <button key={iso} type="button" onClick={() => chooseDate(iso)}
-            aria-label={`${dayDate.format(new Date(`${iso}T00:00:00Z`))}, ${status[kind] ?? tone.label}`} aria-pressed={iso === selected} aria-current={iso === today ? "date" : undefined}
-            className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border text-xs font-bold tabular-nums hover:border-[#327691] sm:min-h-14 sm:text-sm ${tone.fill} ${tone.text} ${iso === selected || iso === today ? "border-[#327691] dark:border-sky-400" : "border-transparent"} ${iso === selected ? "ring-1 ring-inset ring-[#327691] dark:ring-sky-400" : ""}`}>
-            {number}<span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+          return <button key={iso} type="button" disabled={iso < today || kind === "booking"} onClick={() => setChecked(old => old.includes(iso) ? old.filter(date => date !== iso) : [...old, iso])}
+            aria-label={`${dayDate.format(new Date(`${iso}T00:00:00Z`))}, ${status[kind] ?? tone.label}`} aria-pressed={checked.includes(iso)} aria-current={iso === today ? "date" : undefined}
+            className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border text-xs font-bold tabular-nums hover:border-[#327691] sm:min-h-14 sm:text-sm ${tone.fill} ${tone.text} ${checked.includes(iso) || iso === today ? "border-[#327691] dark:border-sky-400" : "border-transparent"} ${checked.includes(iso) ? "ring-1 ring-inset ring-[#327691] dark:ring-sky-400" : ""}`}>
+            {number}{checked.includes(iso) && <Check size={14} aria-hidden="true" />}<span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
           </button>;
         })}
       </div>
+      <form action={saveVehicleCalendar} className="mt-4 space-y-3 rounded-xl border border-slate-200 p-3">
+        <input type="hidden" name="catalogId" value={catalogId} /><input type="hidden" name="portal" value={portal} /><input type="hidden" name="month" value={month} />
+        <input type="hidden" name="start" value={checked[0] ?? today} /><input type="hidden" name="end" value={checked[0] ?? today} />
+        {checked.map(date => <input key={date} type="hidden" name="dates" value={date} />)}
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>{checked.length} tanggal dipilih</strong><button type="button" className="text-sm underline" onClick={() => setChecked([])}>Hapus pilihan</button></div>
+        <label className="block text-sm">Status tanggal terpilih<select name="kind" className={field}>{Object.entries(status).filter(([key])=>key!=="booking").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="block text-sm">Catatan (opsional)<input name="note" maxLength={500} className={field} /></label>
+        <button disabled={!checked.length} className="min-h-11 w-full rounded-xl bg-[#256278] px-3 font-bold text-white disabled:opacity-50">Simpan tanggal terpilih</button>
+      </form>
     </section>
     <aside className="hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs xl:block dark:border-neutral-800 dark:bg-neutral-900">
       <div className="mb-3 grid size-10 place-items-center rounded-xl bg-[#e7f2f6] text-[#255f74] dark:bg-sky-950 dark:text-sky-200"><CalendarDays size={20} aria-hidden="true" /></div>

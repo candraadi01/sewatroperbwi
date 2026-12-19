@@ -1,38 +1,60 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
-import { Upload } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
+
+const maxPhotos = 5;
 
 export function FleetPhotoInput({ admin, photo, gallery }: { admin: boolean; photo: string; gallery: string }) {
-  const [cover, setCover] = useState(photo);
-  const [photos, setPhotos] = useState(gallery);
+  const [photos, setPhotos] = useState(() => [...new Set([photo, ...gallery.split(/\r?\n/)].filter(Boolean))]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function upload(file: File, additional: boolean) {
+
+  async function upload(files: File[]) {
+    if (files.length > maxPhotos - photos.length) {
+      setError("Maksimal 5 foto per armada.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const data = new FormData();
-      data.append("file", file);
-      const res = await fetch(admin ? "/api/admin/upload" : "/api/owner/upload", { method: "POST", body: data });
-      const result = await res.json();
-      if (!res.ok || !result.url) throw new Error(result.error || "Foto belum dapat diunggah.");
-      if (additional) setPhotos((old) => [old.trim(), result.url].filter(Boolean).join("\n"));
-      else setCover(result.url);
+      for (const file of files) {
+        if (file.size > 3000000 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+          throw new Error("Gunakan JPG, PNG, atau WebP maksimal 3 MB per foto.");
+        }
+        const data = new FormData();
+        data.append("file", file);
+        const response = await fetch(admin ? "/api/admin/upload" : "/api/owner/upload", { method: "POST", body: data, credentials: "same-origin" });
+        const result = await response.json();
+        if (!response.ok || !result.url) throw new Error(result.error || "Foto belum dapat diunggah.");
+        setPhotos(old => [...old, result.url]);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Foto belum dapat diunggah.");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
-  const field = "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:bg-neutral-900";
+
   return <div className="space-y-3 text-sm">
-    <label className="block space-y-1"><span>Foto utama</span><input className={field} name="photo" value={cover} required maxLength={500} onChange={(e) => setCover(e.target.value)} placeholder="URL foto atau unggah foto" /></label>
-    {/^(?:https:\/\/res\.cloudinary\.com\/|\/images\/)[^\s]+$/.test(cover) && (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={cover} alt="Pratinjau foto utama" className="aspect-video max-h-40 rounded-xl object-cover" />
-    )}
-    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3"><Upload size={16} /> {busy ? "Mengunggah…" : "Unggah foto utama"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file, false); e.target.value = ""; }} /></label>
-    <label className="block space-y-1"><span>Galeri foto tambahan (satu URL per baris)</span><textarea name="gallery" className={field} maxLength={4000} rows={3} value={photos} onChange={(e) => setPhotos(e.target.value)} /></label>
-    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3"><Upload size={16} /> Tambah foto galeri<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file, true); e.target.value = ""; }} /></label>
+    <div className="flex items-center justify-between gap-2"><span className="font-semibold">Foto armada atau paket</span><span className="text-xs text-slate-500">{photos.length}/{maxPhotos} foto</span></div>
+    <p className="text-xs text-slate-600">Minimal 1, maksimal 5 foto. JPG, PNG atau WebP, maksimal 3 MB per foto. Foto pertama menjadi foto utama.</p>
+    <input type="hidden" name="photo" value={photos[0] ?? ""} />
+    <input type="hidden" name="gallery" value={photos.slice(1).join("\n")} />
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {photos.map((url, index) => <div key={url + index} className="relative overflow-hidden rounded-xl border border-slate-200">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={index === 0 ? "Foto utama" : "Foto tambahan " + index} className="aspect-video w-full object-cover" />
+        <button type="button" disabled={busy} onClick={() => setPhotos(old => old.filter((_, i) => i !== index))} aria-label={"Hapus foto " + (index + 1)} className="absolute right-1 top-1 grid size-9 place-items-center rounded-full bg-black/65 text-white"><X size={16} /></button>
+        {index === 0 ? <span className="absolute bottom-1 left-1 rounded bg-black/65 px-2 py-1 text-xs text-white">Utama</span> : <button type="button" disabled={busy} onClick={() => setPhotos(old => [old[index], ...old.filter((_, i) => i !== index)])} className="w-full px-2 py-2 text-xs font-semibold">Jadikan utama</button>}
+      </div>)}
+      {photos.length < maxPhotos && <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-400 p-2 text-center text-xs font-semibold">
+        <ImagePlus size={24} /> {busy ? "Mengunggah..." : "Pilih foto"}
+        <input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) void upload(files); }} />
+      </label>}
+    </div>
     {error && <p role="alert" className="text-red-700">{error}</p>}
+    {busy && <p role="status" className="text-slate-600">Tunggu unggahan selesai sebelum menyimpan.</p>}
+    <input className="sr-only" aria-label="Foto wajib diunggah" tabIndex={-1} value={photos.length && !busy ? "ok" : ""} onChange={() => {}} required />
   </div>;
 }

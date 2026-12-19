@@ -545,7 +545,9 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       for (const file of ["027_fleet_publication_and_calendar.sql", "028_fleet_booking_allocation.sql", "029_fleet_earnings_and_payouts.sql", "030_booking_cancellation_and_sandbox_refunds.sql", "031_direct_fleet_booking.sql", "032_payment_deadlines_and_late_reconciliation.sql", "033_package_fleet_availability.sql"]) {
         await db.exec(await readFile(new URL(file, migrations), "utf8"));
       }
+      await db.exec(await readFile(new URL("039_owner_fleet_color_selection.sql", migrations), "utf8"));
       await db.exec(await readFile(new URL("044_fleet_package_details.sql", migrations), "utf8"));
+      await db.exec(await readFile(new URL("045_fleet_submission_controls.sql", migrations), "utf8"));
       async function asFleetActor<T>(actor: string, run: () => Promise<T>) {
         await db.exec("SAVEPOINT fleet_actor");
         await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
@@ -568,9 +570,11 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         gallery: "/images/trooper-reference.jpg",
       });
       const { rows: [{ id }] } = await asFleetActor(owner, () => db.query<{id:string}>(
-        "SELECT owner_save_fleet_vehicle(NULL,$1::jsonb,true) AS id", [draft],
+        "SELECT save_fleet_submission(NULL,$1::jsonb,'submit',0,'',ARRAY['hijau'],'2027-12-10','2027-12-11','maintenance','Servis') AS id", [draft],
       ));
       assert.deepEqual((await asFleetActor(buyer, () => db.query("SELECT id FROM fleet_vehicles"))).rows, []);
+      assert.deepEqual((await db.query("SELECT value->'available' AS colors FROM site_settings WHERE key=$1", ["fleet_colors:armada:"+id])).rows,[{colors:["hijau"]}]);
+      assert.equal((await db.query("SELECT kind FROM fleet_calendar_days WHERE vehicle_id=$1 AND service_date='2027-12-10'",[id])).rows.length,1);
       const catalog = () => db.query("SELECT id,sale_price FROM public_fleet_catalog(NULL,6)");
       assert.deepEqual((await catalog()).rows, []);
       const review = (price: number) => db.query("SELECT admin_review_fleet_vehicle($1,$2::jsonb,'approve',$3,'')", [id,draft,price]);
@@ -784,7 +788,6 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       for (const file of [
         "035_publication_pickup_areas.sql", "036_article_views_and_scheduled_visibility.sql",
         "037_buyer_cancel_unpaid_booking.sql", "038_seed_empty_publication_pickups.sql",
-        "039_owner_fleet_color_selection.sql",
         "040_admin_catalog_publication.sql",
       ]) {
         await db.exec(await readFile(new URL(file, migrations), "utf8"));
@@ -861,7 +864,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
 
       await fleetTest.test("Owner can select available colors only for their own fleet", async () => {
         const key = "fleet_colors:armada:" + id;
-        await db.query("INSERT INTO site_settings(key,value) VALUES ($1,$2::jsonb)", [
+        await db.query("INSERT INTO site_settings(key,value) VALUES ($1,$2::jsonb) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [
           key, JSON.stringify({ available: ["putih"], custom: [{ name: "Biru tua", swatch: "#123456" }] }),
         ]);
         const selectColors = (colors: string[]) => db.query("SELECT owner_set_fleet_colors($1,$2::text[])", [id, colors]);

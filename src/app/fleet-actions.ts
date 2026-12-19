@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { requireAdmin, requireOwner } from "@/lib/auth/helpers";
+import { readFleetColors } from "@/lib/fleet-color-options";
 import { idSchema } from "@/lib/validations/requests";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { revalidatePath } from "next/cache";
@@ -20,8 +21,26 @@ const details = z.object({
   excluded_facilities: z.string().trim().max(800).optional(),
   departure_times: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?:,\s*(?:[01]\d|2[0-3]):[0-5]\d)*$/).max(800).optional(),
   min_booking_hours: z.coerce.number().int().min(0).max(72).optional(),
-  gallery: z.string().trim().max(4000).optional(),
+  gallery: z.string().trim().max(4000).refine(value => value.split(/\r?\n/).filter(Boolean).length <= 4).optional(),
 });
+function publicationOptions(form: FormData) {
+  const schedule = z.object({
+    start: z.union([z.literal(""), z.iso.date()]),
+    end: z.union([z.literal(""), z.iso.date()]),
+    kind: z.enum(["available", "offline", "personal", "maintenance"]),
+    note: z.string().max(500),
+  }).safeParse({
+    start: form.get("schedule_start") ?? "", end: form.get("schedule_end") ?? "",
+    kind: form.get("schedule_kind") ?? "available", note: form.get("schedule_note") ?? "",
+  });
+  if (!schedule.success || (schedule.data.end && !schedule.data.start)) return null;
+  return {
+    p_colors: form.has("color_selection") ? readFleetColors(form.getAll("colors")) : null,
+    p_start: schedule.data.start || null, p_end: schedule.data.end || null,
+    p_kind: schedule.data.kind, p_note: schedule.data.note,
+  };
+}
+
 function disposition(path: string, ok: boolean): never {
   if (ok) {
     revalidatePath("/owner/armada");
@@ -30,6 +49,7 @@ function disposition(path: string, ok: boolean): never {
     revalidatePath("/sewa", "layout");
     revalidatePath("/admin/produk");
     revalidatePath("/owner/jadwal");
+    revalidatePath("/admin/jadwal");
   }
   redirect(path + (ok ? "?result=saved" : "?result=invalid"));
 }
@@ -37,6 +57,7 @@ function disposition(path: string, ok: boolean): never {
 export async function saveOwnerVehicle(form: FormData) {
   await requireOwner("/owner/armada");
   const data = Object.fromEntries(form);
+  if (!data.service_kind) data.service_kind = String(data.route_name ?? "").trim() ? "paket_rute" : "harian";
   const parsed = details.extend({
     id: z.union([uuid, z.literal("")]),
     owner_base_price: z.coerce.number().int().positive().max(100_000_000),
@@ -45,13 +66,18 @@ export async function saveOwnerVehicle(form: FormData) {
   if (!parsed.success) disposition("/owner/armada", false);
   const { id, operation, ...vehicle } = parsed.data;
   const db = await createClient();
-  const result = await db.rpc("owner_save_fleet_vehicle", { p_id: id || null, p_details: vehicle, p_submit: operation === "submit" });
+  const options = publicationOptions(form);
+  if (!options) disposition("/owner/armada", false);
+  const result = await db.rpc("save_fleet_submission", {
+    p_id: id || null, p_details: vehicle, p_action: operation, p_sale: 0, p_reason: "", ...options,
+  });
   disposition("/owner/armada", !result.error);
 }
 
 export async function reviewFleetVehicle(form: FormData) {
   await requireAdmin();
   const input = Object.fromEntries(form);
+  if (!input.service_kind) input.service_kind = String(input.route_name ?? "").trim() ? "paket_rute" : "harian";
   const parsed = z.object({ id: uuid, operation: z.enum(["approve", "edit", "reject", "deactivate"]),
     reason: z.string().trim().max(500),
   }).safeParse(input);
@@ -62,7 +88,10 @@ export async function reviewFleetVehicle(form: FormData) {
   const vehicle = details.safeParse(input);
   if ((approval && (!vehicle.success || !salePrice.success)) || (operation === "reject" && !reason)) disposition("/admin/armada", false);
   const db = await createClient();
-  const result = await db.rpc("admin_review_fleet_vehicle", {
+  const options = publicationOptions(form);
+  if (approval && !options) disposition("/admin/armada", false);
+  const result = await db.rpc("save_fleet_submission", {
+    ...(options ?? { p_colors: null, p_start: null, p_end: null, p_kind: "available", p_note: "" }),
     p_id: id, p_details: vehicle.success ? vehicle.data : {}, p_action: operation, p_sale: salePrice.data ?? 0, p_reason: reason,
   });
   disposition("/admin/armada", !result.error);
@@ -87,12 +116,17 @@ export async function saveVehicleCalendar(form: FormData) {
   const { data: vehicle, error: vehicleError } = await fleet.maybeSingle();
   if (vehicleError || !vehicle) redirect(path + "&result=invalid");
 
-  const { error } = await db.rpc("set_fleet_calendar_days", { p_id: vehicle.id, p_start: v.start, p_end: v.end, p_kind: v.kind, p_note: v.note });
+  const dates = z.array(z.iso.date()).max(31).safeParse(form.getAll("dates"));
+  if (!dates.success || dates.data.some(date => !date.startsWith(v.month + "-"))) redirect(path + "&result=invalid");
+  const { error } = dates.data.length
+    ? await db.rpc("set_fleet_selected_days", { p_id: vehicle.id, p_dates: dates.data, p_kind: v.kind, p_note: v.note })
+    : await db.rpc("set_fleet_calendar_days", { p_id: vehicle.id, p_start: v.start, p_end: v.end, p_kind: v.kind, p_note: v.note });
   if (!error) {
     revalidatePath("/armada");
     revalidatePath("/sewa", "layout");
     revalidatePath("/admin/jadwal");
     revalidatePath("/owner/jadwal");
+    revalidatePath("/admin/jadwal");
   }
   const result = error?.message === "Vehicle already reserved" ? "booked" : error ? "invalid" : "saved";
   redirect(path + "&result=" + result);

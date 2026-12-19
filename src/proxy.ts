@@ -16,6 +16,8 @@ export const config = {
     "/admin/:path*",
     "/buyer/:path*",
     "/owner/:path*",
+    "/api/owner/upload",
+    "/api/admin/upload",
     "/sewa/:path*",
     "/armada",
     "/destinasi/:path*",

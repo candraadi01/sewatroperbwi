@@ -12,9 +12,9 @@ export async function uploadPhoto(request: Request, owner = false) {
   try {
     assertSameOrigin(request);
     const user = await getAuthUser();
-    if (!user || !(owner ? user.roles.includes("owner") : user.roles.includes("admin")))
+    if (!user || !(owner ? (user.roles.includes("owner") || user.roles.includes("admin")) : user.roles.includes("admin")))
       throw new RequestError("Akses tidak diizinkan.", 403);
-    if (owner) await rateLimit("owner-upload:" + user.id, 12, 3600);
+    if (owner) await rateLimit("owner-upload:" + user.id, 30, 3600);
     const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
       key = process.env.CLOUDINARY_API_KEY,
       secret = process.env.CLOUDINARY_API_SECRET;
