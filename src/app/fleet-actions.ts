@@ -14,17 +14,28 @@ const details = z.object({
   seats: z.coerce.number().int().min(1).max(20), photo: z.string().trim().min(1).max(500),
   rental_hours: z.coerce.number().int().min(1).max(72), driver_included: z.enum(["yes","no"]).transform(value => value === "yes"),
   description: z.string().trim().min(10).max(2000), facilities: z.string().trim().max(800),
+  service_kind: z.enum(["harian", "paket_rute"]).optional(),
+  route_name: z.string().trim().max(500).optional(),
+  short_description: z.string().trim().max(180).optional(),
+  excluded_facilities: z.string().trim().max(800).optional(),
+  departure_times: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?:,\s*(?:[01]\d|2[0-3]):[0-5]\d)*$/).max(800).optional(),
+  min_booking_hours: z.coerce.number().int().min(0).max(72).optional(),
+  gallery: z.string().trim().max(4000).optional(),
 });
 function disposition(path: string, ok: boolean): never {
   if (ok) {
     revalidatePath("/owner/armada");
     revalidatePath("/admin/armada");
     revalidatePath("/armada");
+    revalidatePath("/sewa", "layout");
+    revalidatePath("/admin/produk");
+    revalidatePath("/owner/jadwal");
   }
   redirect(path + (ok ? "?result=saved" : "?result=invalid"));
 }
 
 export async function saveOwnerVehicle(form: FormData) {
+  await requireOwner("/owner/armada");
   const data = Object.fromEntries(form);
   const parsed = details.extend({
     id: z.union([uuid, z.literal("")]),
@@ -39,6 +50,7 @@ export async function saveOwnerVehicle(form: FormData) {
 }
 
 export async function reviewFleetVehicle(form: FormData) {
+  await requireAdmin();
   const input = Object.fromEntries(form);
   const parsed = z.object({ id: uuid, operation: z.enum(["approve", "edit", "reject", "deactivate"]),
     reason: z.string().trim().max(500),

@@ -36,6 +36,9 @@ import { getProductDestinationPoints } from "@/lib/utils/destinations";
 
 function resolveTrooperImages(row: ProductRow): string[] {
   const existingFirst = row.cover_image_url || row.images?.[0] || "";
+  if (row.fleet_vehicle_id && existingFirst) {
+    return [...new Set([existingFirst, ...(row.gallery_images ?? [])])];
+  }
   const s = ((row.slug || "") + " " + (row.name || "")).toLowerCase();
 
   // Jika gambar pertama sudah merupakan foto mobil Trooper valid (bukan kawah belerang / artikel / foto kerbau tanpa mobil)
@@ -153,7 +156,7 @@ export const getProducts = cache(
             "*,pricing_rules(base_price,is_active,priority,date_start,date_end,applicable_days,price_unit)",
           )
           .eq("status", "active");
-        if (!options?.includeFleet) query = query.is("fleet_vehicle_id", null);
+        if (!options?.includeFleet) query = query.or("fleet_vehicle_id.is.null,service_type.eq.paket_rute");
         if (options?.serviceType)
           query = query.eq("service_type", options.serviceType);
         const { data, error } = await query.order("sort_order").order("name").order("id").limit(200);

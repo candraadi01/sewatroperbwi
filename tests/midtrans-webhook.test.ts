@@ -545,6 +545,7 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       for (const file of ["027_fleet_publication_and_calendar.sql", "028_fleet_booking_allocation.sql", "029_fleet_earnings_and_payouts.sql", "030_booking_cancellation_and_sandbox_refunds.sql", "031_direct_fleet_booking.sql", "032_payment_deadlines_and_late_reconciliation.sql", "033_package_fleet_availability.sql"]) {
         await db.exec(await readFile(new URL(file, migrations), "utf8"));
       }
+      await db.exec(await readFile(new URL("044_fleet_package_details.sql", migrations), "utf8"));
       async function asFleetActor<T>(actor: string, run: () => Promise<T>) {
         await db.exec("SAVEPOINT fleet_actor");
         await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
@@ -562,6 +563,9 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         name: "Trooper Uji", model: "Isuzu 4x4", seats: 6, photo: "/images/trooper-reference.jpg",
         description: "Armada pengujian berkualitas untuk perjalanan wisata", facilities: "AC",
         owner_base_price: 350000, rental_hours: 12, driver_included: true,
+        service_kind: "paket_rute", route_name: "Baluran", short_description: "Paket wisata Baluran",
+        excluded_facilities: "Tiket masuk", departure_times: "08:00, 13:00", min_booking_hours: 24,
+        gallery: "/images/trooper-reference.jpg",
       });
       const { rows: [{ id }] } = await asFleetActor(owner, () => db.query<{id:string}>(
         "SELECT owner_save_fleet_vehicle(NULL,$1::jsonb,true) AS id", [draft],
@@ -596,6 +600,8 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       await rejectsAs(owner, () => review(425000), /Admin required/);
       await rejectsAs(admin, () => review(349999), /below owner agreement/);
       await asFleetActor(admin, () => review(425000));
+      const publishedDetails = (await db.query("SELECT service_type,route_name,default_start_time,excluded_facilities,gallery_images FROM products WHERE fleet_vehicle_id=$1", [id])).rows[0];
+      assert.deepEqual(publishedDetails, {service_type:"paket_rute",route_name:"Baluran",default_start_time:"08:00, 13:00",excluded_facilities:["Tiket masuk"],gallery_images:["/images/trooper-reference.jpg"]});
       assert.deepEqual((await catalog()).rows, [{ id, sale_price: 425000 }]);
 
       const slot = (kind: string) => db.query("SELECT set_fleet_calendar_days($1,'2027-01-01','2027-01-01',$2,'Uji')", [id,kind]);

@@ -4,8 +4,11 @@ import { CalendarDays, CarFront, ChevronDown, ClipboardCheck, Clock3, MapPin, Pa
 import { reviewFleetVehicle, saveOwnerVehicle } from "@/app/fleet-actions";
 import { formatIDR } from "@/lib/utils/currency";
 import { OwnerFleetDialog } from "./OwnerFleetDialog";
+import { TimeListEditor } from "@/components/admin/TimeListEditor";
+import { FleetPhotoInput } from "./FleetPhotoInput";
 
-type VehicleDetails = { name: string; model: string; seats: number; photo: string; description: string; facilities: string; owner_base_price: number; rental_hours: number; driver_included: boolean; sale_price?: number };
+type VehicleDetails = { name: string; model: string; seats: number; photo: string; description: string; facilities: string; owner_base_price: number; rental_hours: number; driver_included: boolean; sale_price?: number;
+  service_kind?: "harian" | "paket_rute"; route_name?: string; short_description?: string; excluded_facilities?: string; departure_times?: string; min_booking_hours?: number; gallery?: string };
 export type FleetVehicle = { id: string; draft: VehicleDetails; published: VehicleDetails | null; publication_status: string; rejection_reason: string | null; is_fixture: boolean; ownerName?: string | null; updated_at?: string };
 const status: Record<string,string> = { draft: "Draf", pending: "Menunggu peninjauan", published: "Terbit", rejected: "Ditolak", inactive: "Nonaktif" };
 const tones: Record<string, string> = {
@@ -67,7 +70,7 @@ function OwnerFleet({ vehicles, result }: { vehicles: FleetVehicle[]; result?: s
           <h1 id="owner-fleet-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Armada saya</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-neutral-300">{vehicles.length} kendaraan · {vehicles.filter((vehicle) => vehicle.published).length} terbit</p>
         </div>
-        <OwnerFleetDialog key={vehicles.length} title="Tambah kendaraan" invalid={result === "invalid"} trigger={<><Plus size={17} aria-hidden="true" /> Tambah kendaraan</>} className={primary}><VehicleForm /></OwnerFleetDialog>
+        <OwnerFleetDialog key={vehicles.length} title="Ajukan paket atau armada" invalid={result === "invalid"} trigger={<><Plus size={17} aria-hidden="true" /> Tambah publikasi</>} className={primary}><VehicleForm /></OwnerFleetDialog>
       </header>
       {result && <p role="status" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-neutral-800 dark:bg-neutral-900">{result === "saved" ? "Perubahan tersimpan." : "Perubahan belum tersimpan. Periksa data armada."}</p>}
       {vehicles.length ? <div className="grid gap-2.5 min-[370px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
@@ -158,18 +161,29 @@ function VehicleForm({ vehicle, admin }: { vehicle?: FleetVehicle; admin?: boole
   return <form action={admin ? reviewFleetVehicle : saveOwnerVehicle} className="mt-4 space-y-4">
     <input type="hidden" name="id" value={vehicle?.id ?? ""} />
     {admin && vehicle?.publication_status !== "pending" && <input type="hidden" name="reason" value="" />}
-    <fieldset disabled={readOnly} className="grid gap-3 lg:grid-cols-2">
-      <label className="space-y-1 text-sm"><span>Nama kendaraan</span><input className={input} name="name" required maxLength={100} defaultValue={info?.name} /></label>
+    <fieldset disabled={readOnly} className="min-w-0 grid gap-3 sm:grid-cols-2">
+      <h3 className="font-bold sm:col-span-2">Informasi publikasi</h3>
+      <label className="space-y-1 text-sm"><span>Nama paket atau armada</span><input className={input} name="name" required maxLength={100} defaultValue={info?.name} /></label>
       <label className="space-y-1 text-sm"><span>Tipe</span><input className={input} name="model" required maxLength={100} defaultValue={info?.model} /></label>
+      <label className="space-y-1 text-sm"><span>Jenis publikasi</span><select className={input} name="service_kind" defaultValue={info?.service_kind ?? "harian"}><option value="harian">Sewa Jeep harian</option><option value="paket_rute">Paket wisata rute</option></select></label>
+      <label className="space-y-1 text-sm"><span>Destinasi / rute</span><input className={input} name="route_name" maxLength={500} placeholder="Contoh: Kawah Ijen & Baluran" defaultValue={info?.route_name} /></label>
+      <div className="sm:col-span-2"><FleetPhotoInput admin={Boolean(admin)} photo={info?.photo ?? ""} gallery={info?.gallery ?? ""} /></div>
+      <label className="space-y-1 text-sm sm:col-span-2"><span>Ringkasan paket</span><textarea className={input} name="short_description" maxLength={180} rows={2} defaultValue={info?.short_description} /></label>
+      <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2">Tarif & kapasitas</h3>
       <label className="space-y-1 text-sm"><span>Kapasitas peserta</span><input className={input} type="number" name="seats" min={1} max={20} required defaultValue={info?.seats} /></label>
-      <label className="space-y-1 text-sm"><span>URL foto</span><input className={input} name="photo" placeholder="/images/trooper-reference.jpg" required defaultValue={info?.photo} /></label>
       <label className="space-y-1 text-sm"><span>Durasi untuk tarif ini (jam)</span><input className={input} type="number" name="rental_hours" min={1} max={72} required defaultValue={info?.rental_hours} /></label>
       <label className="space-y-1 text-sm"><span>Sopir</span><select className={input} name="driver_included" required defaultValue={info ? (info.driver_included ? "yes" : "no") : ""}><option value="">Pilih jenis sewa</option><option value="yes">Dengan sopir</option><option value="no">Lepas kunci</option></select></label>
       {admin ? <p className="self-end text-sm">Harga dasar disepakati <strong>{formatIDR(info?.owner_base_price ?? 0)}</strong></p>
         : <label className="space-y-1 text-sm"><span>Harga dasar Owner (Rp)</span><input className={input} type="number" name="owner_base_price" min={1} max={100000000} required defaultValue={info?.owner_base_price} /></label>}
       {admin && <label className="space-y-1 text-sm"><span>Harga jual (Rp)</span><input className={input} type="number" name="sale_price" min={info?.owner_base_price ?? 1} max={100000000} required defaultValue={vehicle?.published?.sale_price ?? ""} /></label>}
-      <label className="block space-y-1 text-sm lg:col-span-2"><span>Fasilitas</span><textarea className={input} name="facilities" maxLength={800} defaultValue={info?.facilities} rows={2} /></label>
-      <label className="block space-y-1 text-sm lg:col-span-2"><span>Deskripsi</span><textarea className={input} name="description" required minLength={10} maxLength={2000} defaultValue={info?.description} rows={3} /></label>
+      <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2">Jadwal keberangkatan</h3>
+      <div className="sm:col-span-2"><p className="mb-1 text-sm">Jam keberangkatan (WIB)</p><TimeListEditor name="departure_times" initialValue={info?.departure_times ?? "08:00"} compact /></div>
+      <label className="space-y-1 text-sm"><span>Minimal pesan sebelum trip (jam)</span><input className={input} type="number" name="min_booking_hours" min={0} max={72} required defaultValue={info?.min_booking_hours ?? 24} /></label>
+      <h3 className="border-t border-slate-200 pt-3 font-bold sm:col-span-2">Fasilitas & deskripsi</h3>
+      <label className="block space-y-1 text-sm"><span>Termasuk harga (satu per baris)</span><textarea className={input} name="facilities" maxLength={800} defaultValue={info?.facilities} rows={3} /></label>
+      <label className="block space-y-1 text-sm"><span>Di luar harga (satu per baris)</span><textarea className={input} name="excluded_facilities" maxLength={800} defaultValue={info?.excluded_facilities} rows={3} /></label>
+      <label className="block space-y-1 text-sm sm:col-span-2"><span>Deskripsi lengkap</span><textarea className={input} name="description" required minLength={10} maxLength={2000} defaultValue={info?.description} rows={4} /></label>
+      {!admin && <p className="sm:col-span-2 text-xs text-slate-600">Harga jual dan area jemput diperiksa Admin. Setelah terbit, atur tanggal tersedia melalui Jadwal.</p>}
     </fieldset>
     {admin && vehicle?.publication_status === "pending" && <label className="block space-y-1 text-sm"><span>Alasan jika pengajuan ditolak</span><textarea className={input} name="reason" maxLength={500} rows={2} /></label>}
     <div className="flex flex-wrap gap-2">
