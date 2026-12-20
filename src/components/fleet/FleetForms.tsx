@@ -1,5 +1,6 @@
 import { LocalizedText, LocalizedInput, LocalizedOption } from "@/lib/i18n/LocalizedText";
 import Image from "next/image";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, CarFront, ChevronDown, ClipboardCheck, Clock3, MapPin, Palette, Pencil, Plus, Users } from "lucide-react";
 import { reviewFleetVehicle, saveOwnerVehicle, requestOwnerFleetPrice } from "@/app/fleet-actions";
@@ -13,7 +14,7 @@ import { readFleetColorSettings } from "@/lib/fleet-color-options";
 
 type VehicleDetails = { name: string; model: string; seats: number; photo: string; description: string; facilities: string; owner_base_price: number; rental_hours: number; driver_included: boolean; sale_price?: number;
   service_kind?: "harian" | "paket_rute"; route_name?: string; short_description?: string; excluded_facilities?: string; departure_times?: string; min_booking_hours?: number; gallery?: string };
-export type FleetVehicle = { id: string; draft: VehicleDetails; published: VehicleDetails | null; publication_status: string; rejection_reason: string | null; is_fixture: boolean; ownerName?: string | null; updated_at?: string };
+export type FleetVehicle = { id: string; draft: VehicleDetails; published: VehicleDetails | null; publication_status: string; rejection_reason: string | null; is_fixture: boolean; ownerName?: string | null; ownerEmail?: string | null; ownerActive?: boolean; catalogReady?: boolean; updated_at?: string };
 const status: Record<string,string> = { draft: "Draf", pending: "Menunggu peninjauan", published: "Terbit", rejected: "Ditolak", inactive: "Nonaktif" };
 const tones: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
@@ -31,7 +32,7 @@ const panel = card + " p-4 sm:p-5";
 const cardGrid = "grid items-start gap-3 md:grid-cols-2 sm:gap-4";
 const wibDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 
-export function FleetForms({ vehicles, admin, result }: { vehicles: FleetVehicle[]; admin?: boolean; result?: string }) {
+export function FleetForms({ vehicles, admin, result, ownerFilter }: { vehicles: FleetVehicle[]; admin?: boolean; result?: string; ownerFilter?: ReactNode }) {
   if (!admin) return <OwnerFleet vehicles={vehicles} result={result} />;
   const pending = vehicles.filter((vehicle) => vehicle.publication_status === "pending");
   const others = vehicles.filter((vehicle) => vehicle.publication_status !== "pending" && (vehicle.publication_status !== "draft" || !!vehicle.published));
@@ -41,6 +42,7 @@ export function FleetForms({ vehicles, admin, result }: { vehicles: FleetVehicle
         <h1 className="heading-1"><LocalizedText text={"Publikasi Armada"} /></h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-neutral-300"><LocalizedText text={"Tinjau pengajuan Owner, sesuaikan isi katalog, dan tetapkan harga jual sebelum terbit."} /></p>
       </header>
+      {ownerFilter}
       {result && <p role="status" className="rounded-xl border border-slate-300 px-4 py-3 text-sm"><LocalizedText text={result === "saved" ? "Perubahan tersimpan." : "Perubahan ditolak. Periksa data dan status publikasi."} /></p>}
       <section aria-labelledby="pending-fleet" className="space-y-3">
         <h2 id="pending-fleet" className="flex items-center gap-2 text-lg font-bold"><ClipboardCheck size={19} aria-hidden="true" /><LocalizedText text={"Pengajuan Owner"} />{" "}<span className="rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-900">{pending.length}</span></h2>
@@ -125,17 +127,21 @@ function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
   const vehicleId = encodeURIComponent(vehicle.id);
   const salePrice = vehicle.published?.sale_price;
   return (
-    <article className={card + (pending ? " border-amber-300 dark:border-amber-800" : "")}>
+    <article id={"publication-"+vehicle.id} className={card + " scroll-mt-24 " + (pending ? " border-amber-300 dark:border-amber-800" : "")}>
       <div className="space-y-3 p-3.5 sm:p-4">
         <div className="flex items-start gap-3">
           <VehiclePhoto photo={draft.photo} sizes="(max-width: 640px) 80px, 112px" className="aspect-[4/3] w-20 rounded-xl sm:w-28" />
           <div className="min-w-0 flex-1">
             <h3 className="wrap-break-word text-base font-bold sm:text-lg">{draft.name}</h3>
             <p className="text-sm wrap-break-word text-slate-600 dark:text-neutral-300">{draft.model}</p>
-            <p className="mt-0.5 text-xs wrap-break-word text-slate-600 dark:text-neutral-300"><LocalizedText text={"Owner"} />{" "}{vehicle.ownerName || "belum diketahui"}</p>
+            <div className="mt-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs dark:bg-neutral-800">
+              <p className="font-semibold text-[#255b70] dark:text-sky-300"><LocalizedText text="Pemilik armada"/></p>
+              <p className="mt-0.5 wrap-break-word font-bold">{vehicle.ownerName || "Owner"}</p>
+              {vehicle.ownerEmail && <p className="wrap-break-word text-slate-600 dark:text-neutral-300">{vehicle.ownerEmail}</p>}
+            </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <span className={"rounded-full px-2 py-1 text-xs font-semibold " + (tones[vehicle.publication_status] ?? neutral)}>{status[vehicle.publication_status] ?? vehicle.publication_status}</span>
-              {vehicle.is_fixture && <span className={"rounded-full px-2 py-1 text-xs font-semibold " + neutral}><LocalizedText text={"Demo"} /></span>}
+              {vehicle.is_fixture && <span className={"rounded-full px-2 py-1 text-xs font-semibold " + neutral}><LocalizedText text="Demo · khusus pengujian" /></span>}
             </div>
           </div>
         </div>
@@ -151,7 +157,9 @@ function VehicleReviewCard({ vehicle }: { vehicle: FleetVehicle }) {
         </dl>
         {vehicle.published && vehicle.publication_status !== "published" && <p className="text-xs text-slate-600 dark:text-neutral-300"><LocalizedText text={"Versi yang disetujui sebelumnya masih tampil."} /></p>}
         {vehicle.rejection_reason && <p className="rounded-xl bg-red-50 p-2.5 text-xs text-red-800 dark:bg-red-950/40 dark:text-red-200"><LocalizedText text={"Alasan penolakan:"} />{" "}{vehicle.rejection_reason}</p>}
+        {vehicle.published && <p className="text-xs font-semibold text-slate-600 dark:text-neutral-300"><LocalizedText text={vehicle.is_fixture ? "Publikasi demo hanya tersedia untuk pengujian." : vehicle.ownerActive === false ? "Tidak tayang karena akun Owner tidak aktif." : vehicle.catalogReady === false ? "Publikasi belum tersinkron ke katalog." : "Tayang di katalog publik."}/></p>}
         <div className="flex flex-wrap gap-2">
+          {vehicle.published && !vehicle.is_fixture && vehicle.ownerActive !== false && vehicle.catalogReady !== false && <Link href={`/sewa/armada-${vehicle.id}`} className={button}><LocalizedText text="Lihat katalog publik"/></Link>}
           {vehicle.published && <Link className={button} href={`/admin/jadwal?vehicle=${vehicleId}`}><CalendarDays size={16} aria-hidden="true" /><LocalizedText text={"Jadwal"} /></Link>}
           <Link className={button} href={`/admin/warna-armada?kind=armada&id=${vehicleId}`}><Palette size={16} aria-hidden="true" /><LocalizedText text={"Atur warna"} /></Link>
           {vehicle.published && <Link className={button} href={`/admin/penjemputan?vehicleId=${vehicleId}`}><MapPin size={16} aria-hidden="true" /><LocalizedText text={"Area jemput"} /></Link>}

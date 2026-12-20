@@ -24,6 +24,10 @@ export function ProductCard({
   compact = false,
   readOnly = false,
   onEdit,
+  manageHref,
+  ownerLabel,
+  ownerEmail,
+  publicationLabel,
 }: {
   product: Product;
   date?: string;
@@ -34,6 +38,10 @@ export function ProductCard({
   readOnly?: boolean;
   needsConfirmation?: boolean;
   onEdit?: () => void;
+  manageHref?: string;
+  ownerLabel?: string;
+  ownerEmail?: string;
+  publicationLabel?: string;
 }) {
   const { language, t } = useLanguage();
   const query = new URLSearchParams();
@@ -46,7 +54,7 @@ export function ProductCard({
   }
   const mainImage = rawImg;
 
-  const badgeText = p.badge_label || (p.is_featured ? t("package_favorite", "Paket Favorit") : null);
+  const badgeText = p.is_demo_fleet ? "Demo" : p.badge_label || (p.is_featured ? t("package_favorite", "Paket Favorit") : null);
   const durationDisplay =
     p.duration_text ||
     (p.duration_minutes
@@ -63,14 +71,19 @@ export function ProductCard({
     <article className={`${styles.compactCard} ${styles.compactProduct}`}>
       {showRibbon && <span className={styles.bestSellerRibbon}><span><b><LocalizedText text={"Best Seller"} /></b></span></span>}
       <div className={styles.compactPhoto}>
-        {!onEdit && <Link href={productUrl} className="absolute inset-0 z-10" aria-label={p.name} />}
+        {!onEdit && !manageHref && <Link href={productUrl} className="absolute inset-0 z-10" aria-label={p.name} />}
         <Image src={mainImage} alt="" fill sizes="(max-width: 600px) 34vw, (max-width: 1000px) 45vw, 28vw"
           className="object-cover" unoptimized={mainImage.startsWith("https://") && !mainImage.startsWith("https://res.cloudinary.com/")} />
         {!showRibbon && badgeText && badgeText !== p.name &&
           <span className={styles.photoBadge}>{badgeText}</span>}
       </div>
       <div className={styles.compactBody}>
-        <h3>{onEdit ? p.name : <Link href={productUrl}><LocalizedText text={p.name} /></Link>}</h3>
+        <h3>{onEdit || manageHref ? p.name : <Link href={productUrl}><LocalizedText text={p.name} /></Link>}</h3>
+        {ownerLabel && <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700">
+          <p className="font-semibold"><LocalizedText text="Pemilik"/> · {ownerLabel}</p>
+          {ownerEmail && <p className="mt-0.5 wrap-break-word">{ownerEmail}</p>}
+          {publicationLabel && <p className="mt-1 text-[11px] font-bold text-[#255b70]"><LocalizedText text={publicationLabel}/></p>}
+        </div>}
         <div className={styles.compactMeta}>
           {cardLocation && <span><MapPin size={14} aria-hidden="true" /><LocalizedText text={cardLocation} /></span>}
           <span><Clock size={14} aria-hidden="true" />{durationDisplay}</span>
@@ -80,7 +93,7 @@ export function ProductCard({
             {listedPrice > 0 && <small>*{t("price_starting_from", "Mulai")}</small>}
             <strong>{listedPrice > 0 ? <span className={styles.compactPrice}>{formatIDR(listedPrice)}<span className={styles.compactPriceUnit}>{t("per_jeep", " / Jeep")}</span></span> : t("price_check", "Cek tarif")}</strong>
           </div>
-          {onEdit ? <button type="button" className={styles.primary} onClick={onEdit} aria-label={`Edit paket ${p.name}`}>
+          {manageHref ? <Link href={manageHref} className={styles.primary}><Pencil size={14} aria-hidden="true"/><LocalizedText text="Kelola publikasi"/></Link> : onEdit ? <button type="button" className={styles.primary} onClick={onEdit} aria-label={`Edit paket ${p.name}`}>
             <Pencil size={14} aria-hidden="true" />{" "}<LocalizedText text={"Edit paket"} />
           </button> : <Link className={styles.primary} href={productUrl} aria-label={`Lihat ${p.name}`}>
             {isClosed || readOnly ? (language === "id" ? "Detail" : t("buyer_btn_detail", "Detail")) : (language === "id" ? "Booking" : t("tour_book_btn", "Booking"))} <ArrowRight size={14} />

@@ -646,7 +646,11 @@ export function ResourceEditor({
 
       {resourceKey === "produk" && !selected && (
         <div className={`${catalogStyles.landing} grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3`}>
-          {rows.map((row) => <ProductCard key={String(row.id)} product={row.catalog_card as Product} compact onEdit={() => start(row)} />)}
+          {rows.map(row => <ProductCard key={String(row.id)} product={row.catalog_card as Product} compact
+            ownerLabel={String(row.owner_label ?? "Admin")} ownerEmail={String(row.owner_email ?? "")}
+            publicationLabel={row.fleet_fixture ? "Demo · khusus pengujian" : row.owner_inactive ? "Owner tidak aktif" : row.status === "active" && row.is_owner_approved && !row.is_sample_data ? "Tayang di katalog publik" : "Tidak tayang"}
+            manageHref={row.fleet_vehicle_id ? `/admin/armada?owner=${encodeURIComponent(String(row.owner_id))}#publication-${encodeURIComponent(String(row.fleet_vehicle_id))}` : undefined}
+            onEdit={row.fleet_vehicle_id ? undefined : ()=>start(row)}/>)}
         </div>
       )}
 

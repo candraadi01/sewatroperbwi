@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/server";
 import { resources } from "@/lib/admin/resources";
+import { FleetOwnerFilter } from "./FleetOwnerFilter";
+import { getAdminFleetOwnership } from "@/lib/services/admin-fleet-ownership";
 import { ResourceEditor } from "./ResourceEditor";
 import { getSiteSettings } from "@/lib/services/settings";
 import { gallerySectionType, isGalleryImage } from "@/lib/gallery";
@@ -12,20 +14,24 @@ export async function ResourcePage({
   name,
   page = 1,
   showUnpublished = false,
+  owner,
 }: {
   name: string;
   page?: number;
   showUnpublished?: boolean;
+  owner?: string;
 }) {
   await requireAdmin();
   const config = resources[name];
   if (!config) notFound();
   const db = await createClient();
+  const ownership = name === "produk" ? await getAdminFleetOwnership().catch(() => null) : null;
+  const selectedOwner = owner === "admin" || (owner && ownership?.owners.has(owner)) ? owner : "";
   const offset = (Math.max(1, page) - 1) * 30;
   let rows: Record<string, unknown>[] = [],
     errorMessage = "",
     hasMore = false;
-  const pageHref = (number: number) => `?page=${number}${showUnpublished ? "&status=nonaktif" : ""}`;
+  const pageHref = (number: number) => `?page=${number}${showUnpublished ? "&status=nonaktif" : ""}${selectedOwner ? "&owner="+encodeURIComponent(selectedOwner) : ""}`;
   if (name === "site")
     rows = [{ id: "site-settings", ...(await getSiteSettings()) }];
   else {
@@ -38,7 +44,9 @@ export async function ResourcePage({
       .range(offset, offset + 30);
     if (name === "bisnis") query = query.eq("is_current", true);
     if (name === "produk") {
-      query = query.is("fleet_vehicle_id", null).order("name").order("id");
+      query = query.order("name").order("id");
+      if (selectedOwner === "admin") query = query.is("fleet_vehicle_id",null);
+      else if (selectedOwner) query = query.in("fleet_vehicle_id",ownership?.vehicles.filter(vehicle=>vehicle.owner_id===selectedOwner).map(vehicle=>vehicle.id) ?? []);
       query = showUnpublished ? query.neq("status", "active") : query.eq("status", "active");
     }
     if (name === "galeri") query = query.eq("section_type", gallerySectionType).order("id");
@@ -77,9 +85,16 @@ export async function ResourcePage({
             .filter((p) => p.is_active && !p.date_start && !p.date_end && !p.applicable_days)
             .sort((a, b) => b.priority - a.priority)[0];
           const savedCoord = coordMap[String(r.id)] || coordMap[String(r.slug)];
+          const fleet = ownership?.vehicles.find(vehicle => vehicle.id === r.fleet_vehicle_id);
+          const profile = fleet && ownership?.owners.get(fleet.owner_id);
           return {
             ...r,
             catalog_card: mapProduct(r as unknown as ProductRow),
+            owner_label: fleet ? profile?.full_name || "Owner" : "Admin",
+            owner_email: profile?.email ?? "",
+            owner_id: fleet?.owner_id ?? "",
+            fleet_fixture: fleet?.is_fixture ?? false,
+            owner_inactive: fleet ? profile?.canPublish !== true : false,
             base_price: price?.base_price ?? 0,
             latitude: savedCoord?.lat !== undefined ? String(savedCoord.lat) : "",
             longitude: savedCoord?.lng !== undefined ? String(savedCoord.lng) : "",
@@ -120,9 +135,10 @@ export async function ResourcePage({
           </Link>
         )}
       </header>}
-      {errorMessage ? (
+      {name === "produk" && ownership && <FleetOwnerFilter owners={ownership.owners} selected={selectedOwner} action="/admin/produk" includeAdmin status={showUnpublished ? "nonaktif" : undefined}/>}
+      {(errorMessage || (name === "produk" && !ownership)) ? (
         <div className="notice-error" role="alert">
-          {errorMessage}
+          {errorMessage || "Identitas pemilik belum dapat dimuat."}
         </div>
       ) : (
         <ResourceEditor
@@ -131,7 +147,7 @@ export async function ResourcePage({
           config={config}
           rows={rows}
           options={options}
-          canOrderCatalog={name === "produk" && !showUnpublished && rows.length > 0}
+          canOrderCatalog={name === "produk" && !showUnpublished && (!selectedOwner || selectedOwner === "admin") && rows.some(row => !row.fleet_vehicle_id)}
         />
       )}
       <nav className="flex justify-between text-sm">

@@ -896,6 +896,48 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
         assert.deepEqual(setting.value, { available: ["Biru tua"], custom: [{ name: "Biru tua", swatch: "#123456" }] });
       });
 
+      await db.exec(await readFile(new URL("049_fleet_catalog_visibility.sql", migrations), "utf8"));
+      await fleetTest.test("approved public fleet is visible while drafts, demo and suspended owners stay protected", async () => {
+        const productFor = (vehicleId:string) => db.query<{id:string}>("SELECT id FROM products WHERE fleet_vehicle_id=$1",[vehicleId]);
+        const {rows:[real]}=await productFor(id);
+        const {rows:[demo]}=await db.query<{id:string}>("SELECT p.id FROM products p JOIN fleet_vehicles v ON v.id=p.fleet_vehicle_id WHERE v.is_fixture AND v.published IS NOT NULL LIMIT 1");
+        const publicRows=()=>db.query("SELECT id FROM products WHERE id=ANY($1::uuid[]) ORDER BY id",[[real.id,demo.id]]);
+        await db.exec("SET LOCAL ROLE anon");
+        try {
+          assert.deepEqual((await publicRows()).rows,[{id:real.id}]);
+          assert.equal((await db.query<{allowed:boolean}>("SELECT has_function_privilege('anon','public.public_fleet_catalog(date,integer,boolean)','EXECUTE') AS allowed")).rows[0].allowed,false);
+        } finally { await db.exec("RESET ROLE"); }
+        assert.deepEqual((await asFleetActor(buyer,publicRows)).rows,[{id:real.id}]);
+        assert.equal((await asFleetActor(admin,publicRows)).rows.length,2);
+        await db.exec("SAVEPOINT hidden_owner");
+        try {
+          await db.query("UPDATE profiles SET account_status='blocked' WHERE id=$1",[owner]);
+          await db.exec("SET LOCAL ROLE anon");
+          assert.deepEqual((await publicRows()).rows,[]);
+        } finally { await db.exec("ROLLBACK TO hidden_owner; RELEASE SAVEPOINT hidden_owner; RESET ROLE"); }
+      });
+
+      await fleetTest.test("approved daily rental appears immediately and deactivation hides it", async () => {
+        await db.exec("SAVEPOINT daily_publication");
+        try {
+          const payload=JSON.stringify({...JSON.parse(draft),name:"Armada Harian Uji",service_kind:"harian",route_name:""});
+          const {rows:[daily]}=await asFleetActor(owner,()=>db.query<{id:string}>("SELECT owner_save_fleet_vehicle(NULL,$1::jsonb,true) AS id",[payload]));
+          const publicDaily=()=>db.query("SELECT name,service_type FROM products WHERE fleet_vehicle_id=$1",[daily.id]);
+          await db.exec("SET LOCAL ROLE anon");
+          try { assert.deepEqual((await publicDaily()).rows,[]); } finally { await db.exec("RESET ROLE"); }
+          await asFleetActor(admin,()=>db.query("SELECT admin_review_fleet_vehicle($1,$2::jsonb,'approve',425000,'')",[daily.id,payload]));
+          await db.exec("SET LOCAL ROLE anon");
+          try { assert.deepEqual((await publicDaily()).rows,[{name:"Armada Harian Uji",service_type:"harian_sopir"}]); } finally { await db.exec("RESET ROLE"); }
+          await db.query("UPDATE products SET status='inactive' WHERE fleet_vehicle_id=$1",[daily.id]);
+          await db.query("UPDATE fleet_vehicles SET published=published WHERE id=$1",[daily.id]);
+          await db.exec("SET LOCAL ROLE anon");
+          try { assert.equal((await publicDaily()).rows.length,1); } finally { await db.exec("RESET ROLE"); }
+          await asFleetActor(admin,()=>db.query("SELECT admin_review_fleet_vehicle($1,'{}','deactivate',0,'')",[daily.id]));
+          await db.exec("SET LOCAL ROLE anon");
+          try { assert.deepEqual((await publicDaily()).rows,[]); } finally { await db.exec("RESET ROLE"); }
+        } finally { await db.exec("ROLLBACK TO daily_publication; RELEASE SAVEPOINT daily_publication; RESET ROLE"); }
+      });
+
       await fleetTest.test("Owner manages pickup choices only for their published fleet", async () => {
         const {rows:[own]}=await db.query<{id:string}>("SELECT id FROM products WHERE fleet_vehicle_id=$1",[id]);
         const add=(productId:string)=>db.query("SELECT owner_save_pickup_area($1,NULL,'save','Uji Owner','Catatan',25000)",[productId]);

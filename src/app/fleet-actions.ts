@@ -43,6 +43,9 @@ function publicationOptions(form: FormData) {
 
 function disposition(path: string, ok: boolean): never {
   if (ok) {
+    revalidatePath("/");
+    revalidatePath("/buyer/katalog");
+    revalidatePath("/buyer");
     revalidatePath("/owner/armada");
     revalidatePath("/admin/armada");
     revalidatePath("/armada");

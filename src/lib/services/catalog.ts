@@ -5,6 +5,8 @@ import {
   SAMPLE_CATEGORIES,
   SAMPLE_PICKUP_ZONES,
 } from "./products-data";
+import { canSeeDemoFleet } from "./fleet-demo";
+import { createAdminClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { resolveProductCoordinates } from "@/lib/utils/destinations";
@@ -155,18 +157,39 @@ export const getProducts = cache(
           .select(
             "*,pricing_rules(base_price,is_active,priority,date_start,date_end,applicable_days,price_unit)",
           )
-          .eq("status", "active");
-        if (!options?.includeFleet) query = query.or("fleet_vehicle_id.is.null,service_type.eq.paket_rute");
+          .eq("status", "active").eq("is_owner_approved", true).eq("is_sample_data", false);
+        if (options?.includeFleet === false) query = query.is("fleet_vehicle_id", null);
         if (options?.serviceType)
           query = query.eq("service_type", options.serviceType);
-        const { data, error } = await query.order("sort_order").order("name").order("id").limit(200);
-        if (error || !data) {
-          console.warn("[getProducts] Gagal memuat dari database, beralih ke data sampel:", error?.message);
-          items = SAMPLE_PRODUCTS.filter((p) => p.status === "published");
-        } else {
-          items = (data as ProductRow[]).map(mapProduct);
+        query = query.order("sort_order").order("name").order("id");
+        items = [];
+        for (let offset = 0; ; offset += 200) {
+          const { data, error } = await query.range(offset, offset + 199);
+          if (error || !data) throw new Error(error?.message || "Catalog unavailable");
+          items.push(...(data as ProductRow[]).map(mapProduct));
+          if (data.length < 200) break;
         }
-
+        // Sandbox-only test users may inspect demo fleets. Public reads remain anon-scoped.
+        if (options?.includeFleet !== false && await canSeeDemoFleet()) {
+          try {
+            const admin = await createAdminClient();
+            const { data: fixtures } = await admin.from("fleet_vehicles")
+              .select("id,profiles!inner(account_status)").eq("is_fixture", true)
+              .not("published", "is", null).eq("profiles.account_status", "active");
+            if (fixtures?.length) {
+              let demoQuery = admin.from("products").select("*,pricing_rules(base_price,is_active,priority,date_start,date_end,applicable_days,price_unit)")
+                .eq("status", "active").eq("is_owner_approved", true).eq("is_sample_data", false)
+                .in("fleet_vehicle_id", fixtures.map(({ id }) => id));
+              if (options?.serviceType) demoQuery = demoQuery.eq("service_type", options.serviceType);
+              const { data: demoRows } = await demoQuery;
+              for (const row of (demoRows ?? []) as ProductRow[]) {
+                if (!items.some(item => item.id === row.id)) items.push({ ...mapProduct(row), is_demo_fleet: true });
+              }
+            }
+          } catch {
+            // Unavailable sandbox data must not hide the live catalogue.
+          }
+        }
         // Load saved custom product coordinates from site_settings if available
         try {
           const { data: coordSetting } = await createPublicClient()
@@ -214,16 +237,8 @@ export const getProducts = cache(
           });
         }
       } catch (err) {
-        console.warn("[getProducts] Exception database, beralih ke data sampel:", err);
-        items = SAMPLE_PRODUCTS.filter((p) => p.status === "published").map((item) => {
-          const resolved = resolveProductCoordinates(item);
-          return {
-            ...item,
-            latitude: item.latitude ?? resolved.lat,
-            longitude: item.longitude ?? resolved.lng,
-            location_label: item.location_label || resolved.label,
-          };
-        });
+        console.warn("[getProducts] Katalog belum dapat dimuat:", err);
+        items = [];
       }
     }
     if (!isSupabaseConfigured()) {
@@ -349,7 +364,7 @@ const SLUG_ALIASES: Record<string, string> = {
 
 export const getProductBySlug = cache(
   async (slug: string): Promise<Product | null> => {
-    const products = await getProducts({ includeFleet: slug.startsWith("armada-") });
+    const products = await getProducts();
     // 1. Cocokkan langsung dengan slug produk di database
     let found = products.find((p) => p.slug === slug);
     if (found) return found;
@@ -382,7 +397,7 @@ export const getProductById = cache(
     const products = await getProducts({ includeFleet: true });
     const found = products.find((p) => p.id === id);
     if (found) return found;
-    return SAMPLE_PRODUCTS.find((p) => p.id === id) ?? null;
+    return isSupabaseConfigured() ? null : SAMPLE_PRODUCTS.find((p) => p.id === id) ?? null;
   },
 );
 export const getCategories = cache(async (): Promise<ProductCategory[]> => {

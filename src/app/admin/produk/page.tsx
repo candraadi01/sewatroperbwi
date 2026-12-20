@@ -2,8 +2,8 @@ import { LocalizedText } from "@/lib/i18n/LocalizedText";
 import Link from "next/link";
 import { TourOperations } from "@/components/admin/TourOperations";
 import { ResourcePage } from "@/components/admin/ResourcePage";
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string }> }) {
-  const { page: requested, status } = await searchParams;
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string; owner?: string }> }) {
+  const { page: requested, status, owner } = await searchParams;
   const page = Number(requested);
   const showUnpublished = status === "nonaktif";
   return (
@@ -16,7 +16,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           Draf &amp; nonaktif
         </Link>
       </nav>
-      <ResourcePage name="produk" showUnpublished={showUnpublished} page={Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1000) : 1} />
+      <ResourcePage name="produk" owner={owner} showUnpublished={showUnpublished} page={Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1000) : 1} />
     </TourOperations>
   );
 }

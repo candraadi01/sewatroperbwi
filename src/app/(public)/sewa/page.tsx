@@ -56,7 +56,7 @@ export default async function Catalog({
     destination: destinasi,
     duration: durasi,
     serviceType: service,
-    includeFleet: Boolean(date),
+    includeFleet: true,
     sort: sort as "popular" | "price_asc" | "price_desc" | "duration_asc",
   }), getDestinations(), getPassengerOptions()]);
   const candidates = matches.filter((product) => (!date || !product.is_sample_data) &&
