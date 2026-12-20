@@ -122,13 +122,13 @@ export function LoginForm({ admin, testAccounts }: {
           ))}
         </div>
       )}
-      {selected === "owner" && <p className="mb-4 text-sm text-[#53606a]"><LocalizedText text={"Gunakan akun yang sudah memiliki akses Owner."} /></p>}
+      {selected === "owner" && <p className="mb-4 text-sm text-[#53606a]"><LocalizedText text={"Masuk dengan akun Owner atau daftar sebagai mitra baru."} /></p>}
       {error && <div role="alert" className="mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
         <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div>
           <p>{error}</p>
-          {selected === "buyer" && error === invalidCredentialsMessage && (
-            <p className="mt-2"><LocalizedText text={"Belum punya akun?"} />{" "}<Link href={registerHref} className="font-bold underline"><LocalizedText text={"Daftar sebagai Buyer"} /></Link></p>
+          {selected !== "admin" && error === invalidCredentialsMessage && (
+            <p className="mt-2"><LocalizedText text={"Belum punya akun?"} />{" "}<Link href={registerHref} className="font-bold underline"><LocalizedText text={selected === "owner" ? "Daftar sebagai Owner" : "Daftar sebagai Buyer"} /></Link></p>
           )}
         </div>
       </div>}
@@ -173,7 +173,7 @@ export function LoginForm({ admin, testAccounts }: {
         {!adminMode && <button type="button" disabled={!!pending} onClick={() => { setMethod(method === "password" ? "link" : "password"); setError(""); setNotice(""); }} className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#805211] hover:underline"><Mail size={15} /><LocalizedText text={method === "password" ? "Masuk lewat link email" : "Gunakan kata sandi"} /></button>}
       </form>
       <div className="mt-4 flex flex-wrap justify-between gap-3 border-t border-[#e0e3e0] pt-4 text-sm text-[#53606a]">
-        {selected === "buyer" && <p><LocalizedText text={"Belum punya akun?"} />{" "}<Link href={registerHref} className="font-bold text-[#805211] hover:underline"><LocalizedText text={"Daftar"} /></Link></p>}
+        {selected !== "admin" && <p><LocalizedText text={"Belum punya akun?"} />{" "}<Link href={registerHref} className="font-bold text-[#805211] hover:underline"><LocalizedText text={selected === "owner" ? "Daftar sebagai Owner" : "Daftar"} /></Link></p>}
         {selected === "owner" && returnTo !== "/" && <Link href="/auth/login" className="font-semibold hover:underline"><LocalizedText text={"Pilih portal lain"} /></Link>}
         <Link href={adminMode ? "/auth/login" : "/auth/admin"} className="ml-auto font-semibold hover:underline">
           <LocalizedText text={adminMode ? "Masuk Buyer atau Owner" : "Akses Admin"} />

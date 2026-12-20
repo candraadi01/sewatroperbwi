@@ -1,6 +1,7 @@
 import { safeRedirectPath } from "@/lib/security/redirect";
 
 export function loginPortal(path: string) {
+  if (path === "/auth/owner-enroll") return "owner";
   if (/^\/admin(?:[/?#]|$)/.test(path)) return "admin";
   if (/^\/owner(?:[/?#]|$)/.test(path)) return "owner";
   return "buyer";
@@ -8,6 +9,7 @@ export function loginPortal(path: string) {
 
 export function loginDestination(next: string | null, roles: readonly string[]) {
   const target = safeRedirectPath(next);
+  if (target === "/auth/owner-enroll") return target;
   if (target !== "/") {
     const portal = loginPortal(target);
     if (portal === "admin" && !roles.includes("admin")) return "/akses-ditolak?portal=admin";

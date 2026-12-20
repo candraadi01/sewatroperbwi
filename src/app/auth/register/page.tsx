@@ -14,7 +14,9 @@ const inputClass =
   "mt-1.5 min-h-11 w-full rounded-lg border border-[#cfd6d9] bg-[#f8faf9] px-3 text-base text-[#192127] focus-visible:outline-2 focus-visible:outline-[#946021]";
 
 function RegisterForm() {
-  const destination = safeRedirectPath(useSearchParams().get("redirectTo"));
+  const requested = safeRedirectPath(useSearchParams().get("redirectTo"));
+  const owner = /^\/owner(?:[/?#]|$)/.test(requested) || requested === "/auth/owner-enroll";
+  const destination = owner ? "/auth/owner-enroll" : requested;
   const loginHref = destination === "/" ? "/auth/login" : "/auth/login?redirectTo=" + encodeURIComponent(destination);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -28,6 +30,17 @@ function RegisterForm() {
   const [success, setSuccess] = useState(false);
 
   const supabase = createClient();
+
+  async function registerGoogle() {
+    setLoading(true); setError("");
+    try {
+      const callback = new URL("/auth/callback", window.location.origin);
+      callback.searchParams.set("next", destination === "/" ? "/buyer" : destination);
+      const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: callback.href, skipBrowserRedirect: true } });
+      if (error || !data.url) throw new Error("Pendaftaran Google belum dapat dibuka. Coba lagi.");
+      window.location.assign(data.url);
+    } catch (e) { setError(e instanceof Error ? e.message : "Pendaftaran belum berhasil."); setLoading(false); }
+  }
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -133,6 +146,13 @@ function RegisterForm() {
         </p>
       )}
 
+      <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-[#f1f3ef] p-1 text-center text-sm font-bold">
+        <Link href="/auth/register?redirectTo=%2Fbuyer" aria-current={!owner ? "page" : undefined} className="grid min-h-11 place-items-center rounded-lg aria-[current=page]:bg-white aria-[current=page]:shadow-sm">Buyer</Link>
+        <Link href="/auth/register?redirectTo=%2Fowner" aria-current={owner ? "page" : undefined} className="grid min-h-11 place-items-center rounded-lg aria-[current=page]:bg-white aria-[current=page]:shadow-sm">Owner</Link>
+      </div>
+      <p className="mb-4 text-sm text-[#53606a]"><LocalizedText text={owner ? "Daftar sebagai mitra untuk mengelola armada, jadwal, dan transaksi. Publikasi armada melalui persetujuan Admin." : "Buat akun pelanggan untuk memesan perjalanan dan mengelola pesanan."}/></p>
+      <button type="button" disabled={loading} onClick={()=>void registerGoogle()} className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#cfd6d9] px-3 text-sm font-bold hover:bg-[#f3f4f2] disabled:opacity-60"><span aria-hidden="true" className="text-base font-black text-[#3469cd]">G</span><LocalizedText text="Daftar dengan Google"/></button>
+      <p className="mb-4 text-center text-xs text-[#53606a]"><LocalizedText text="atau daftar dengan email"/></p>
       <form onSubmit={handleRegister} className="space-y-4">
         <label className="block text-sm font-semibold">
           <LocalizedText text={"Nama Lengkap"} />
@@ -266,7 +286,7 @@ export default function RegisterPage() {
           <div className="rounded-2xl border border-[#dedfda] bg-white p-5 shadow-sm sm:p-8">
             <h1 className="text-3xl font-extrabold tracking-tight"><LocalizedText text={"Daftar Akun Baru"} /></h1>
             <p className="mb-6 mt-2 text-sm leading-relaxed text-[#53606a]">
-              <LocalizedText text={"Buat akun pelanggan untuk memesan trip Jeep Trooper 4x4 dan kelola pesanan Anda."} />
+              <LocalizedText text={"Pilih jenis akun sesuai kebutuhan Anda."} />
             </p>
             <Suspense fallback={<p role="status"><LocalizedText text={"Memuat formulir…"} /></p>}>
               <RegisterForm />

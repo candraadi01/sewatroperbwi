@@ -9,6 +9,7 @@ import { loginDestination } from "../src/lib/auth/login-destination";
 import { GET as getAvailability } from "../src/app/api/schedule/availability/route";
 import { GET as authCallback } from "../src/app/auth/callback/route";
 import { POST as switchDemo } from "../src/app/api/auth/switch-demo/route";
+import { POST as enrollOwner } from "../src/app/api/account/owner-enroll/route";
 import { POST as changePassword } from "../src/app/api/account/password/route";
 import { POST as simulatePayment } from "../src/app/api/payments/[code]/simulate/route";
 import { mapBooking, preparePayment, type PaymentAttempt, type StoredBooking } from "../src/lib/services/booking";
@@ -37,6 +38,13 @@ test("changing a password requires an active session and a same-origin request",
     assert.equal(response.status, status);
     assert.equal(response.headers.has("set-cookie"), false);
   }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+test("owner enrollment requires a signed-in account and same-origin request", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", () => assert.fail("Unauthenticated enrollment must not write to Supabase"));
+  const byOrigin = (origin: string) => enrollOwner(new Request("https://example.test/api/account/owner-enroll", { method: "POST", headers: { origin } }));
+  assert.equal((await byOrigin("https://other.test")).status, 403);
+  assert.equal((await byOrigin("https://example.test")).status, 401);
   assert.equal(fetch.mock.callCount(), 0);
 });
 test("legacy demo switch cannot create a session in development or production", (t) => {
@@ -157,6 +165,7 @@ test("login keeps safe return destinations and chooses the portal by verified ro
   assert.equal(loginDestination("/buyer/checkout?quote_id=abc", ["buyer", "owner"]), "/buyer/checkout?quote_id=abc");
   assert.equal(loginDestination("/owner/jadwal", ["buyer"]), "/akses-ditolak?portal=owner");
   assert.equal(loginDestination("/owner/jadwal", ["owner"]), "/owner/jadwal");
+  assert.equal(loginDestination("/auth/owner-enroll", ["buyer"]), "/auth/owner-enroll");
   assert.equal(loginDestination("/admin", ["owner"]), "/akses-ditolak?portal=admin");
   assert.equal(loginDestination("/admin", ["admin"]), "/admin");
 });
