@@ -897,6 +897,43 @@ test("Midtrans webhook verifies and applies payment transitions", async (t) => {
       });
 
       await db.exec(await readFile(new URL("049_fleet_catalog_visibility.sql", migrations), "utf8"));
+      await db.exec(await readFile(new URL("050_booking_alternative_offers.sql", migrations), "utf8"));
+      await fleetTest.test("alternative offer is scoped, rechecks fleet, and opens one payment on Buyer acceptance", async () => {
+        await db.exec("SAVEPOINT alternative_test");
+        try {
+          const search = () => db.query<{id:string}>("SELECT id FROM admin_booking_alternative_candidates($1,'2027-03-06','08:00')",[rental.id]);
+          await rejectsAs(owner, search, /Admin required/);
+          assert.deepEqual((await asFleetActor(admin,search)).rows,[{id}]);
+          const send = () => db.query("SELECT admin_offer_booking_alternative($1,'2027-03-06','08:00',$2::uuid[],'Jadwal alternatif',48)",[rental.id,[id]]);
+          await rejectsAs(buyer,send,/Admin required/);
+          await asFleetActor(admin,send);
+          const offers = () => db.query<{id:string}>("SELECT id FROM booking_alternative_offers WHERE booking_id=$1 AND status='pending'",[rental.id]);
+          assert.deepEqual((await asFleetActor(owner,offers)).rows,[]);
+          const {rows:[offer]}=await asFleetActor(buyer,offers);
+          const accept = () => db.query("SELECT buyer_respond_booking_alternative($1,true)",[offer.id]);
+          await rejectsAs(owner,accept,/Buyer required|query returned no rows/);
+          await asFleetActor(owner,()=>db.query("SELECT set_fleet_calendar_days($1,'2027-03-06','2027-03-06','maintenance','Uji')",[id]));
+          await rejectsAs(buyer,accept,/Fleet unavailable/);
+          await asFleetActor(owner,()=>db.query("SELECT set_fleet_calendar_days($1,'2027-03-06','2027-03-06','available','')",[id]));
+          await asFleetActor(buyer,accept);
+          await asFleetActor(buyer,accept);
+          assert.deepEqual((await db.query("SELECT status,service_date::text AS date,total_amount FROM bookings WHERE id=$1",[rental.id])).rows,[{status:"approved",date:"2027-03-06",total_amount:425000}]);
+          assert.deepEqual((await db.query("SELECT purpose,expected_amount FROM payment_attempts WHERE booking_id=$1",[rental.id])).rows,[{purpose:"dp",expected_amount:127500}]);
+          assert.deepEqual((await db.query("SELECT service_date::text AS date FROM fleet_calendar_days WHERE booking_id=$1",[rental.id])).rows,[{date:"2027-03-06"}]);
+          await db.exec("SET LOCAL ROLE service_role");
+          const { rows:[originalPackage] } = await directlyBook(randomUUID(),packageProduct.product_id,"2027-03-07");
+          await db.exec("RESET ROLE");
+          const otherDraft = JSON.stringify({...JSON.parse(draft),name:"Trooper Alternatif"});
+          const {rows:[replacement]}=await asFleetActor(owner,()=>db.query<{id:string}>("SELECT owner_save_fleet_vehicle(NULL,$1::jsonb,true) AS id",[otherDraft]));
+          await asFleetActor(admin,()=>db.query("SELECT admin_review_fleet_vehicle($1,$2::jsonb,'approve',425000,'')",[replacement.id,otherDraft]));
+          await asFleetActor(admin,()=>db.query("SELECT admin_set_fleet_package_vehicles($1,$2::uuid[])",[packageProduct.product_id,[id,replacement.id]]));
+          await asFleetActor(admin,()=>db.query("SELECT admin_offer_booking_alternative($1,'2027-03-07','08:00',$2::uuid[],'Ganti Jeep',48)",[originalPackage.id,[replacement.id]]));
+          const {rows:[replacementOffer]}=await asFleetActor(buyer,()=>db.query<{id:string}>("SELECT id FROM booking_alternative_offers WHERE booking_id=$1 AND status='pending'",[originalPackage.id]));
+          await asFleetActor(buyer,()=>db.query("SELECT buyer_respond_booking_alternative($1,true)",[replacementOffer.id]));
+          assert.deepEqual((await db.query("SELECT vehicle_id FROM fleet_calendar_days WHERE booking_id=$1",[originalPackage.id])).rows,[{vehicle_id:replacement.id}]);
+          assert.equal((await state(originalPackage)).status,"approved");
+        } finally { await db.exec("ROLLBACK TO alternative_test; RELEASE SAVEPOINT alternative_test"); }
+      });
       await fleetTest.test("approved public fleet is visible while drafts, demo and suspended owners stay protected", async () => {
         const productFor = (vehicleId:string) => db.query<{id:string}>("SELECT id FROM products WHERE fleet_vehicle_id=$1",[vehicleId]);
         const {rows:[real]}=await productFor(id);

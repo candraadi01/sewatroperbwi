@@ -1,4 +1,4 @@
-﻿import type { QueuedEmail } from "./transactional-email";
+import type { QueuedEmail } from "./transactional-email";
 
 function escapeHtml(value: string) {
   const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -6,6 +6,7 @@ function escapeHtml(value: string) {
 }
 
 const statuses = [
+  { prefix: "Tawaran alternatif", label: "Tawaran jadwal", tone: "warning" },
   { prefix: "Pengajuan baru", label: "Perlu ditinjau", tone: "warning" },
   { prefix: "Pengajuan diterima", label: "Menunggu peninjauan", tone: "info" },
   { prefix: "Pesanan disetujui", label: "Disetujui", tone: "success" },

@@ -5,6 +5,8 @@ import { ArrowLeft, Calendar, FileText, MapPin, MessageCircle, Users } from "luc
 import { getFleetColorDisplay } from "@/lib/fleet-color-options";
 import { midtransIsLive } from "@/lib/midtrans/mode";
 import { BookingCancellation } from "@/components/booking/BookingCancellation";
+import { BookingAlternativeOffer, type BookingAlternative } from "@/components/booking/BookingAlternativeOffer";
+import { createClient } from "@/lib/supabase/server";
 import { PaymentButton } from "@/components/PaymentButton";
 import { requireBuyer } from "@/lib/auth/helpers";
 import { getBookingPaymentState } from "@/lib/booking-payment-state";
@@ -41,6 +43,8 @@ export default async function Order({ params, searchParams }: {
   if (!b) notFound();
 
   const status = b.booking_status;
+  const db = await createClient();
+  const { data: alternative } = status === "pending_review" ? await db.from("booking_alternative_offers").select("id,service_date,start_time,vehicle_names,reason,expires_at,status").eq("booking_id",b.database_id).eq("status","pending").maybeSingle() : {data:null};
   const requestedAt = new Date().getTime();
   const paid = b.amount_paid > 0;
   const { initialExpired, canPayInitial, hasBalance, balanceExpired } = getBookingPaymentState(b, requestedAt);
@@ -69,6 +73,7 @@ export default async function Order({ params, searchParams }: {
           {cancelled && b.rejection_reason && <p className="mt-2 break-words text-sm text-slate-700">{b.rejection_reason}</p>}
         </header>
 
+        {alternative && <BookingAlternativeOffer key={alternative.id} offer={alternative as BookingAlternative} total={b.total_amount} requestedAt={requestedAt}/>}
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <section id="pembayaran" className={panel + " scroll-mt-28 space-y-3 md:col-start-2 md:row-start-1"} aria-labelledby="payment-title">
             <h2 id="payment-title" className="font-extrabold"><LocalizedText text={"Pembayaran"} /></h2>

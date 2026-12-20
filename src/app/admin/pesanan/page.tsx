@@ -43,6 +43,7 @@ export default async function Orders({
 }) {
   await requireAdmin();
   const query = await searchParams;
+  const requestedAt = new Date().getTime();
   const q: Record<string, string | undefined> = {
     ...query,
     q: typeof query.q === "string" ? query.q.trim().slice(0, 100) : "",
@@ -59,6 +60,7 @@ export default async function Orders({
   const latePayments = Array.isArray(lateData) ? lateData as { booking_id: string; order_id: string; expected_amount: number }[] : [];
   const assignmentResult = bookings.length ? await db.from("fleet_booking_units").select("booking_id,vehicle_id,owner_base_price")
     .in("booking_id", bookings.map(booking => booking.database_id)) : { data: [] };
+  const { data: offers } = ids.length ? await db.from("booking_alternative_offers").select("booking_id,status,service_date,start_time,vehicle_names,expires_at,created_at").in("booking_id",ids).order("created_at",{ascending:false}) : {data:[]};
   const rows = bookings.filter(
     (b) =>
       (!q.status || b.booking_status === q.status) &&
@@ -102,6 +104,7 @@ export default async function Orders({
           const whatsapp = phoneDigits.startsWith("0") ? "62" + phoneDigits.slice(1) : phoneDigits;
           const cancellation = cancellations.data?.find((item) => item.booking_id === b.database_id);
           const pendingCancellation = cancellation?.status === "pending";
+          const offer = offers?.find(o=>o.booking_id===b.database_id);
           const newOrder = status === "pending_review";
           const needsReview = newOrder || status === "refund_pending" || pendingCancellation ||
             latePayments.some((item) => item.booking_id === b.database_id);
@@ -191,9 +194,10 @@ export default async function Orders({
                       </form>
                     </details>
                   )}
+                  {newOrder && offer && <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900"><strong><LocalizedText text={offer.status==="pending"?(Date.parse(offer.expires_at)>requestedAt?"Tawaran menunggu tanggapan":"Tawaran berakhir"):offer.status==="declined"?"Tawaran ditolak Buyer":"Tawaran sebelumnya"}/></strong><p>{offer.service_date} · {offer.start_time.slice(0,5)} WIB · {offer.vehicle_names.join(", ")}</p></div>}
                   <OrderActions
                     id={b.database_id}
-                    status={b.booking_status}
+                    status={b.booking_status} date={b.service_date} time={b.start_time || "08:00"} units={b.num_units} passengers={b.num_passengers}
                     key={b.booking_status}
                   />
                   {["pending_review","approved","pending_payment","payment_received","confirmed"].includes(b.booking_status) &&

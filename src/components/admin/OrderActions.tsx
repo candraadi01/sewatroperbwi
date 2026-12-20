@@ -1,22 +1,27 @@
 "use client";
 
 import { LocalizedText, LocalizedInput } from "@/lib/i18n/LocalizedText";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { CheckCircle2, X, XCircle, CalendarDays, ArrowLeft } from "lucide-react";
+import { AlternativeOfferForm } from "./AlternativeOfferForm";
 import { useRouter } from "next/navigation";
 
-type ActionMode = "status" | "approve" | "reject";
+type ActionMode = "status" | "approve" | "reject" | "offer";
 
 export function OrderActions({
   id,
-  status,
+  status, date, time, units, passengers,
 }: {
   id: string;
-  status: string;
+  status: string; date: string; time: string; units: number; passengers: number;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<ActionMode>("status");
   const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  function show(next: ActionMode) { setError(""); setMode(next); dialog.current?.showModal(); }
+  function done() { dialog.current?.close(); router.refresh(); }
 
   // Standard admin status transitions (post-approval flow)
   const next: Record<string, { value: string; label: string }[]> = {
@@ -52,8 +57,7 @@ export function OrderActions({
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Gagal mengubah status.");
-      router.refresh();
-      window.location.reload();
+      done();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mengubah status.");
     } finally {
@@ -82,8 +86,7 @@ export function OrderActions({
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Gagal menyetujui pesanan.");
-      router.refresh();
-      window.location.reload();
+      done();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menyetujui pesanan.");
     } finally {
@@ -107,8 +110,7 @@ export function OrderActions({
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Gagal menolak pesanan.");
-      router.refresh();
-      window.location.reload();
+      done();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menolak pesanan.");
     } finally {
@@ -116,127 +118,39 @@ export function OrderActions({
     }
   }
 
-  // Pending review: show approve / reject buttons
   if (status === "pending_review") {
-    return (
-      <div className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => setMode(mode === "approve" ? "status" : "approve")}
-            className={`py-2.5 px-3 rounded-xl font-black text-xs transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5 min-h-[44px] ${
-              mode === "approve"
-                ? "bg-[#263b46] text-white ring-2 ring-[#327691]"
-                : "bg-[#327691] hover:bg-[#263b46] text-white"
-            }`}
-          >
-            <span><LocalizedText text={"✓ Setujui"} /></span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode(mode === "reject" ? "status" : "reject")}
-            className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-colors cursor-pointer flex items-center justify-center gap-1.5 min-h-[44px] ${
-              mode === "reject"
-                ? "bg-rose-100 text-rose-900 border-rose-300 ring-2 ring-rose-200"
-                : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-            }`}
-          >
-            <span><LocalizedText text={"✕ Tolak"} /></span>
-          </button>
-        </div>
-
-        {mode === "approve" && (
-          <form
-            onSubmit={approve}
-            className="space-y-3 bg-white dark:bg-neutral-800 border-2 border-emerald-400 dark:border-emerald-600 rounded-xl p-3.5 shadow-sm"
-          >
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-200 uppercase tracking-wider mb-1">
-                <LocalizedText text={"Catatan untuk Buyer (Opsional)"} />
-              </label>
-              <LocalizedInput
-                name="note"
-                maxLength={1000}
-                placeholder="Armada ready & driver siap tepat waktu."
-                className="w-full text-xs font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-lg px-3 py-2 outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 dark:text-neutral-200 uppercase tracking-wider mb-1">
-                <LocalizedText text={"Batas Waktu Pembayaran (Jam)"} />
-              </label>
-              <input
-                name="expiresHours"
-                type="number"
-                min={1}
-                max={720}
-                defaultValue={48}
-                required
-                className="w-full text-xs font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#327691] rounded-lg px-3 py-2 outline-hidden"
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="text-xs text-rose-600 font-semibold">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#327691] hover:bg-[#263b46] text-white font-black text-xs shadow-xs transition cursor-pointer disabled:opacity-50 min-h-[44px] flex items-center justify-center gap-1.5"
-            >
-              {busy ? (
-                <>
-                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span><LocalizedText text={"Menyetujui…"} /></span>
-                </>
-              ) : (
-                <span><LocalizedText text={"Setujui pesanan"} /></span>
-              )}
-            </button>
-          </form>
-        )}
-
-        {mode === "reject" && (
-          <form
-            onSubmit={reject}
-            className="space-y-3 bg-white dark:bg-neutral-800 border-2 border-rose-300 dark:border-rose-700 rounded-xl p-3.5 shadow-sm"
-          >
-            <div>
-              <label className="block text-[11px] font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider mb-1">
-                <LocalizedText text={"Alasan Penolakan (Wajib)"} />
-              </label>
-              <LocalizedInput
-                name="reason"
-                required
-                maxLength={1000}
-                placeholder="Armada penuh untuk tanggal yang dipilih."
-                className="w-full text-xs font-semibold text-slate-900 bg-slate-50 focus:bg-white border border-slate-200 focus:border-rose-400 rounded-lg px-3 py-2 outline-hidden"
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="text-xs text-rose-600 font-semibold">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-xs transition cursor-pointer disabled:opacity-50 min-h-[44px] flex items-center justify-center gap-1.5"
-            >
-              <LocalizedText text={busy ? "Menolak…" : "Konfirmasi Penolakan"} />
-            </button>
-          </form>
-        )}
+    return <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" onClick={()=>show("approve")} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-3 text-sm font-bold text-white hover:bg-[#23566c]"><CheckCircle2 size={17}/><LocalizedText text="Setujui"/></button>
+        <button type="button" onClick={()=>show("reject")} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100"><XCircle size={17}/><LocalizedText text="Tolak"/></button>
       </div>
-    );
+      <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setMode("status");setError("");}} aria-label="Tinjau pesanan" className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 open:flex sm:inset-0 sm:m-auto sm:max-h-[88dvh] sm:rounded-3xl dark:bg-neutral-900 dark:text-neutral-100 motion-safe:open:animate-[order-dialog-enter_200ms_ease-out]">
+        <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 p-4 sm:p-5 dark:border-neutral-800">
+          <div className={`grid size-12 shrink-0 place-items-center rounded-2xl ${mode==="approve"?"bg-emerald-100 text-emerald-700":mode==="offer"?"bg-sky-100 text-sky-800":"bg-rose-100 text-rose-700"}`}>{mode==="approve"?<CheckCircle2 size={25}/>:mode==="offer"?<CalendarDays size={25}/>:<XCircle size={25}/>}</div>
+          <div className="min-w-0 flex-1"><h2 className="text-lg font-extrabold"><LocalizedText text={mode==="approve"?"Setujui pesanan":mode==="offer"?"Tawarkan alternatif":"Tinjau penolakan"}/></h2><p className="text-xs text-slate-500"><LocalizedText text="Konfirmasi tindakan untuk pelanggan"/></p></div>
+          <button type="button" disabled={busy} aria-label="Tutup" onClick={()=>dialog.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200"><X size={19}/></button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          {mode==="approve" && <form onSubmit={approve} className="space-y-4">
+            <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900"><LocalizedText text="Buyer akan menerima persetujuan dan dapat melanjutkan pembayaran."/></p>
+            <label className="admin-field"><LocalizedText text="Catatan untuk Buyer (opsional)"/><LocalizedInput name="note" maxLength={1000} placeholder="Armada siap untuk perjalanan."/></label>
+            <label className="admin-field"><LocalizedText text="Batas waktu pembayaran (jam)"/><input name="expiresHours" type="number" min={1} max={720} defaultValue={48} required/></label>
+            {error&&<p role="alert" className="notice-error">{error}</p>}
+            <button disabled={busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2c6881] px-4 font-bold text-white disabled:opacity-50"><CheckCircle2 size={18}/><LocalizedText text={busy?"Menyetujui…":"Konfirmasi persetujuan"}/></button>
+          </form>}
+          {mode==="reject" && <div className="space-y-4">
+            <button disabled={busy} type="button" onClick={()=>{setMode("offer");setError("");}} className="flex w-full items-start gap-3 rounded-2xl border border-[#2c6881] bg-sky-50 p-4 text-left text-[#245c70] dark:bg-neutral-800"><CalendarDays size={22} className="shrink-0"/><span><strong className="block"><LocalizedText text="Tawarkan jadwal atau armada lain"/></strong><span className="mt-1 block text-sm"><LocalizedText text="Buyer dapat menerima tawaran dan langsung membayar."/></span></span></button>
+            <form onSubmit={reject} className="space-y-4">
+              <label className="admin-field"><LocalizedText text="Alasan penolakan"/><textarea name="reason" required maxLength={1000} rows={3}/></label>
+              {error&&<p role="alert" className="notice-error">{error}</p>}
+              <button disabled={busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 font-bold text-white disabled:opacity-50"><XCircle size={18}/><LocalizedText text={busy?"Menolak…":"Tolak pesanan"}/></button>
+            </form>
+          </div>}
+          {mode==="offer" && <><button type="button" disabled={busy} onClick={()=>setMode("reject")} className="mb-3 inline-flex min-h-10 items-center gap-2 text-sm font-bold text-[#2c6881]"><ArrowLeft size={16}/><LocalizedText text="Kembali"/></button><AlternativeOfferForm id={id} date={date} time={time} units={units} passengers={passengers} busy={busy} setBusy={setBusy} onSuccess={done}/></>}
+        </div>
+      </dialog>
+    </div>;
   }
-
   // Approved: show reject option (buyer hasn't paid yet, admin can still cancel)
   if (status === "approved") {
     return (
