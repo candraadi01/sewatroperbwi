@@ -612,3 +612,28 @@ test("022 and 023 upgrade in place with quota, booking order and no legacy repla
     ]);
   });
 });
+
+test("transactional email adapts its status and action to the intended portal", async () => {
+  const config = { origin: "https://trooper.example.invalid", fromAddress: "booking@example.invalid", fromName: "Trooper" };
+  for (const [subject, target_path, role, action, label] of [
+    ["Pesanan disetujui TRP-01", "/pesanan/TRP-01", "Layanan Pelanggan", "Lihat pesanan saya", "Disetujui"],
+    ["Pengajuan baru TRP-02", "/admin/pesanan", "Portal Admin", "Kelola pesanan", "Perlu ditinjau"],
+    ["Permohonan pencairan baru", "/admin/penarikan", "Portal Admin", "Tinjau pencairan", "Perlu ditinjau"],
+    ["Dana pencairan telah ditransfer", "/owner/tarik-dana", "Portal Mitra", "Lihat pencairan dana", "Dana ditransfer"],
+    ["[Uji coba] DP diterima TRP-03", "/pesanan/TRP-03", "Layanan Pelanggan", "Lihat pesanan saya", "Transaksi uji coba"],
+  ]) {
+    const job = { id: ids.buyer, attempts: 1, email: "buyer@example.invalid", subject, target_path, body: "Rincian <aman>.\n\nCatatan tambahan & tenggat." };
+    assert.deepEqual(await sendTransactionalEmail(job, config, async (message) => {
+      const html = String(message.html);
+      assert.ok(html.includes(role));
+      assert.ok(html.includes(action));
+      assert.ok(html.includes(label));
+      assert.ok(html.includes(`href="${config.origin}${target_path}"`));
+      assert.match(html, /Rincian &lt;aman&gt;\.<\/p><p/);
+      assert.match(html, /Catatan tambahan &amp; tenggat\./);
+      assert.ok(String(message.text).includes(job.body));
+      assert.equal(message.subject, subject);
+      return { accepted: [job.email] };
+    }), { status: "sent" });
+  }
+});
